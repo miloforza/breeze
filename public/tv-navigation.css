@@ -1,0 +1,368 @@
+/* Loaded only by the Android television activity. */
+body.android-tv{--bg:#0b0e13;--panel:#10151d;--panel-alt:#171e28;--surface:#202a36;--ink:#f4f6fa;--muted:#b6bfcc;--faint:#8996a8;--border:#ffffff1a;--green:#86d3b4;--pink:#e2a8c8;--dot-paused:#f27480;--shadow:none;--panel-shadow:none;background:var(--bg);color:var(--ink);color-scheme:dark}
+html[data-theme=oled] body.android-tv{--bg:#000;--panel:#07090d;--panel-alt:#0f1218;--surface:#171c25;--border:#ffffff1f}
+body.android-tv :focus{outline:3px solid var(--accent)!important;outline-offset:3px!important;box-shadow:0 0 0 6px rgba(var(--accent-rgb,150,183,239),.28)!important}
+body.android-tv button,body.android-tv input,body.android-tv select,body.android-tv summary{scroll-margin:24px}
+body.android-tv .app-shell{height:100dvh;grid-template-rows:80px minmax(0,1fr) 84px;padding:0 24px 14px;gap:12px;background:var(--bg);background-image:none}
+body.android-tv .panel{box-shadow:none}
+body.android-tv .topbar{display:flex;gap:24px;padding:0;min-width:0;border:0;background:transparent}
+body.android-tv .topbar-leading{flex:0 0 168px;gap:0}
+body.android-tv .topbar-leading .brand{font-size:26px;padding-left:12px}
+body.android-tv .topbar-leading .brand>span:last-child{font-size:26px}
+body.android-tv .brand-mark,body.android-tv .navigation-buttons,body.android-tv #library-toggle,body.android-tv .top-actions,body.android-tv .bottom-navigation{display:none!important}
+body.android-tv .tv-only-label,body.android-tv .tv-only-tool{display:inline-flex!important}
+body.android-tv .topbar .search-wrap{flex:1;min-width:0;max-width:860px;height:50px;margin:0;padding:0 18px;border-radius:25px;background:var(--surface);border:1px solid var(--border);box-shadow:none}
+body.android-tv .topbar .search-wrap input{font-size:18px;color:var(--ink)}
+body.android-tv .search-wrap kbd{display:none}
+body.android-tv .search-suggestions{top:calc(100% + 10px);background:var(--panel-alt);border:1px solid #ffffff29;border-radius:18px;padding:8px;max-height:min(44dvh,320px);box-shadow:0 18px 48px #000b}
+body.android-tv .search-suggest-item{padding:11px 14px;gap:14px;border-radius:12px}
+body.android-tv .search-suggest-item:focus,body.android-tv .search-suggest-item.active{background:var(--accent-soft)}
+body.android-tv .search-suggest-icon{width:34px;height:34px;border-radius:10px;background:var(--surface)}
+body.android-tv .search-suggest-icon svg{width:17px;height:17px}
+body.android-tv .search-suggest-copy strong{font-size:17px}
+body.android-tv .search-suggest-sub{font-size:13px}
+
+/* Fixed 168px rail with icons stays clear of content focus rings and scrolling panes. */
+body.android-tv .tv-main-navigation{position:fixed;left:24px;top:96px;bottom:112px;width:168px;display:flex;flex-direction:column;align-items:stretch;gap:8px;z-index:10}
+body.android-tv .tv-main-navigation button{display:flex;align-items:center;justify-content:flex-start;gap:12px;min-height:50px;padding:12px 15px;text-align:left;border-radius:25px;color:var(--muted);background:transparent;font-size:16px;font-weight:600;white-space:nowrap}
+body.android-tv .tv-main-navigation .tv-nav-icon{display:flex;align-items:center;justify-content:center;flex:none}
+body.android-tv .tv-main-navigation button svg{width:21px;height:21px;flex:none}
+body.android-tv .tv-main-navigation button.active,body.android-tv .tv-main-navigation button[aria-current=page],body.android-tv .tv-main-navigation button[aria-pressed=true]{background:var(--accent-soft);color:var(--accent)}
+body.android-tv .tv-main-navigation [data-tv-view=settings]{margin-top:auto}
+body.android-tv .workspace,body.android-tv.library-open .workspace{display:block;min-width:0;margin-left:192px}
+body.android-tv .main-panel{height:100%;min-width:0;border:0;border-radius:0;background:var(--bg);background-image:none;box-shadow:none;overflow-x:hidden;scroll-padding:28px}
+body.android-tv .sidebar,body.android-tv.library-open .sidebar,body.android-tv .right-panel{display:none!important}
+body.android-tv .mode-tabs,body.android-tv .search-type-tabs,body.android-tv .search-filter,body.android-tv .main-footnote{display:none!important}
+body.android-tv .search-tools{padding:8px 16px 12px;border:0;gap:12px}
+body.android-tv .search-tools:empty{display:none}
+body.android-tv .tv-browse-tools{display:flex;align-items:center;gap:12px;padding:8px 16px 14px}
+body.android-tv .tv-browse-tools[hidden]{display:none!important}
+body.android-tv .tv-browse-picker,body.android-tv .tv-result-picker{font-size:16px;color:var(--ink)}
+body.android-tv .tv-browse-tools select{min-height:44px;max-width:260px;padding:9px 34px 9px 18px;border:1px solid var(--border);border-radius:22px;background:var(--surface);font:inherit;font-size:16px;color:var(--ink)}
+body.android-tv .tv-browse-tools select[hidden]{display:none!important}
+body.android-tv .search-results-heading{padding:12px 16px 18px}
+body.android-tv .search-results-heading h1{font-size:28px;line-height:1.3}
+body.android-tv .search-results-heading p{font-size:15px}
+
+/* Full-row TV focus highlighting across track lists (search, playlists, genres, favorites). */
+body.android-tv .track-table{padding:0 16px 28px}
+body.android-tv .track-head{display:none}
+body.android-tv .track-row{grid-template-columns:minmax(0,1fr) 72px;grid-template-rows:auto;gap:16px;min-height:86px;padding:10px 14px;border-radius:14px;border:1px solid transparent}
+body.android-tv .track-row>.track-main{grid-column:1;grid-row:1;display:flex;gap:16px;min-width:0;width:100%}
+body.android-tv .track-main>.track-copy{flex:1;display:block;width:0;min-width:0;text-align:left;padding:6px 4px}
+body.android-tv .track-main .track-art-actions{flex:0 0 62px;width:62px;height:62px}
+body.android-tv .track-main .cover{width:62px;height:62px;border-radius:8px}
+body.android-tv .track-title{display:block;font-size:18px;line-height:1.45;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink)}
+body.android-tv .track-artist{display:block;margin-top:3px;font-size:15px;line-height:1.4;color:var(--muted)}
+body.android-tv .track-catalog-detail{display:none}
+body.android-tv .track-row>.track-duration{grid-column:2;grid-row:1;font-size:15px}
+body.android-tv .track-number,body.android-tv .track-art-queue,body.android-tv .row-actions,body.android-tv .breeze-card-queue,body.android-tv .breeze-card-actions,body.android-tv .library-result>[data-library-menu],body.android-tv .podcast-episode-actions{display:none!important}
+body.android-tv .track-row:has(.track-copy:focus){background:var(--accent-soft);border-color:var(--accent);outline:3px solid var(--accent);outline-offset:-3px;box-shadow:0 0 0 5px rgba(var(--accent-rgb,150,183,239),.26)}
+body.android-tv .track-row>.track-main>.track-copy:focus{outline:none!important;box-shadow:none!important}
+body.android-tv .track-row:focus-within:not(:has(.track-copy:focus)),body.android-tv .breeze-queue-row:focus-within{background:var(--surface)}
+
+/* Home shelves, artwork cards, and 10-foot genre tiles with unclipped focus halos. */
+body.android-tv .breeze-home{padding:12px 16px 32px;background:var(--bg)}
+body.android-tv .breeze-home-header{margin-bottom:24px}
+body.android-tv .breeze-home-header h1{font-size:32px}
+body.android-tv .breeze-home-actions{gap:8px}
+body.android-tv .breeze-home-actions .icon-button{width:46px;height:46px;background:var(--panel-alt);border:1px solid var(--border);color:var(--ink)}
+body.android-tv .breeze-home-actions .icon-button svg{width:21px;height:21px}
+body.android-tv .breeze-home-header p,body.android-tv .breeze-section-head p{font-size:15px}
+body.android-tv .breeze-home-header .eyebrow,body.android-tv .breeze-home-note,body.android-tv .breeze-catalog-credit{display:none}
+body.android-tv .breeze-section-head h2{font-size:23px}
+body.android-tv .breeze-section-head .button{min-height:44px;padding:9px 18px;font-size:15px;border-radius:22px}
+body.android-tv .breeze-track-grid{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:184px;gap:24px;overflow-x:auto;padding:12px 14px;margin:-12px -14px;scroll-padding:16px}
+body.android-tv .breeze-track-art{aspect-ratio:1;border-radius:12px}
+body.android-tv .breeze-track-copy{padding-top:12px}
+body.android-tv .breeze-track-name{font-size:17px;line-height:1.4;min-height:24px;-webkit-line-clamp:2}
+body.android-tv .breeze-track-artist{font-size:14px;line-height:1.5}
+body.android-tv .breeze-card-duration{font-size:12px}
+body.android-tv .breeze-card-actions{visibility:hidden}
+body.android-tv .breeze-track-card:focus-within .breeze-card-actions{visibility:visible}
+body.android-tv .breeze-card-actions .icon-button{width:38px;height:38px}
+body.android-tv .breeze-card-actions .icon-button svg{width:19px;height:19px}
+body.android-tv .breeze-card-play{opacity:0}
+body.android-tv .breeze-track-art:focus .breeze-card-play{opacity:1;transform:none}
+body.android-tv .breeze-topic-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;padding:6px 4px;margin:-6px -4px}
+body.android-tv .breeze-topic{min-height:76px;padding:14px 16px;border-radius:14px;background:var(--panel-alt);border:1px solid var(--border)}
+body.android-tv .breeze-topic-0{background:linear-gradient(135deg,#182430,#233a3a)}
+body.android-tv .breeze-topic-1{background:linear-gradient(135deg,#1b202e,#322b44)}
+body.android-tv .breeze-topic-2{background:linear-gradient(135deg,#172330,#24374f)}
+body.android-tv .breeze-topic-3{background:linear-gradient(135deg,#1f232b,#3b352a)}
+body.android-tv .breeze-topic.selected{background:var(--accent-soft);border-color:var(--accent)}
+body.android-tv .breeze-topic>strong{font-size:17px;font-weight:650;line-height:1.3;max-width:82%}
+body.android-tv .breeze-topic>svg{width:30px;height:30px;opacity:.22}
+
+/* 0.6.23 Music-first genre view + playlists on TV */
+body.android-tv .genre-page{padding:12px 16px 10px}
+body.android-tv #genre-home{min-height:46px;padding:10px 18px;font-size:16px;border-radius:23px;background:var(--surface);color:var(--ink);border:1px solid var(--border)}
+body.android-tv .genre-heading{margin:16px 0 18px;align-items:center}
+body.android-tv .genre-heading p{font-size:12px;letter-spacing:1.8px}
+body.android-tv .genre-heading h1{font-size:34px;line-height:1.2}
+body.android-tv .genre-actions{gap:12px}
+body.android-tv .genre-actions .button{min-height:48px;padding:10px 22px;font-size:16px;border-radius:24px}
+body.android-tv .genre-actions .button svg{width:19px;height:19px}
+body.android-tv .genre-section-sub,body.android-tv .genre-section-head h2{padding:0;font-size:22px;margin:12px 0 14px}
+body.android-tv .genre-playlists-section{padding:12px 16px 32px}
+body.android-tv .genre-playlist-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:20px;padding:8px 6px;margin:-8px -6px}
+body.android-tv .genre-playlist-card{padding:10px;background:var(--panel-alt);border:1px solid var(--border);border-radius:14px}
+body.android-tv .genre-playlist-card strong{font-size:17px}
+body.android-tv .genre-playlist-card small{font-size:14px}
+body.android-tv .catalog-results{grid-template-columns:repeat(auto-fill,minmax(175px,1fr));gap:22px;padding:10px 16px 28px}
+body.android-tv .catalog-card{padding:14px;border-radius:16px}
+body.android-tv .catalog-card strong{font-size:17px;line-height:1.4}
+body.android-tv .catalog-card small{font-size:14px}
+
+/* Playlists, Library, Podcasts & Quran 10-foot proportions + GPU-free static hero washes */
+body.android-tv .hero{padding:20px 20px 22px;min-height:184px;border-radius:18px}
+body.android-tv .hero[data-hero-ambient=active]{background:radial-gradient(ellipse 92% 96% at 14% 38%,rgba(var(--hero-ambient-rgb),.26),rgba(var(--hero-ambient-rgb),.08) 54%,transparent 84%)}
+body.android-tv .catalog-hero[data-hero-ambient=active]{background:radial-gradient(ellipse 92% 96% at 16% 36%,rgba(var(--hero-ambient-rgb),.26),rgba(var(--hero-ambient-rgb),.08) 54%,transparent 84%);border-radius:18px;padding:18px 20px}
+html[data-theme=oled][data-oled-glow=off] body.android-tv .hero,html[data-theme=oled][data-oled-glow=off] body.android-tv .catalog-hero{background:#000}
+body.android-tv .hero-art{width:136px;height:136px;border-radius:16px}
+body.android-tv .hero-art.is-icon-hero{background:linear-gradient(145deg,var(--accent-soft),var(--surface));border:1px solid var(--border);display:grid;place-items:center}
+body.android-tv .hero-art .hero-icon-badge{width:64px;height:64px;border-radius:20px;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent)}
+body.android-tv .hero-art .hero-icon-badge svg{width:32px;height:32px}
+body.android-tv .hero-title{font-size:34px}
+body.android-tv .hero-description{font-size:15px;max-width:540px}
+body.android-tv .hero-meta{font-size:13px}
+body.android-tv .playlist-actions{padding:0 16px 20px;gap:12px}
+body.android-tv .primary-play{width:52px;height:52px}
+body.android-tv .playlist-actions #play-all{background:var(--accent);color:var(--accent-ink)}
+body.android-tv .playlist-actions #shuffle-button.active{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+body.android-tv .playlist-actions .button{min-height:44px;padding:10px 18px;font-size:15px;border-radius:22px}
+body.android-tv .playlist-actions .icon-button{width:44px;height:44px}
+body.android-tv .playlist-actions select{min-height:44px;font-size:15px;padding:8px 16px;max-width:200px}
+body.android-tv .library-page{padding:12px 16px 28px}
+body.android-tv .collection-heading h1{font-size:32px}
+body.android-tv .collection-heading .icon-button{width:46px;height:46px}
+body.android-tv .library-page h2{font-size:18px;margin:24px 0 12px}
+body.android-tv .library-search,body.android-tv .podcast-filter{max-width:600px;min-height:50px;padding:10px 16px;border-radius:25px}
+body.android-tv .library-search input,body.android-tv .podcast-filter input{font-size:17px}
+body.android-tv .library-collection{min-height:76px;padding:12px 14px;border-radius:14px}
+body.android-tv .library-art{width:52px;height:52px;border-radius:10px}
+body.android-tv .library-collection strong,body.android-tv .library-result-title strong{font-size:18px}
+body.android-tv .library-collection small,body.android-tv .library-result-title small{font-size:14px}
+body.android-tv .library-result{padding:10px 12px;border-radius:12px;min-height:78px}
+body.android-tv .podcast-heading{padding:12px 16px 20px}
+body.android-tv .podcast-heading h1{font-size:32px}
+body.android-tv .podcast-heading .button{min-height:44px;font-size:15px;padding:9px 18px;border-radius:22px}
+body.android-tv .podcast-shows{padding:12px 16px;grid-template-columns:repeat(auto-fill,minmax(175px,1fr));gap:20px}
+body.android-tv .podcast-show strong{font-size:17px}
+body.android-tv .podcast-show small{font-size:14px}
+body.android-tv .breeze-daily-surah{background:linear-gradient(125deg,#1d2f2b,#182623)}
+body.android-tv .breeze-daily-surah h2{font-size:32px}
+body.android-tv .breeze-daily-surah p{font-size:15px}
+body.android-tv .breeze-daily-surah .button{min-height:46px;font-size:16px;padding:10px 20px;border-radius:23px}
+body.android-tv .breeze-daily-surah>span[lang=ar]{color:#b5cfbd}
+body.android-tv .breeze-reciter-label{font-size:15px}
+body.android-tv .breeze-reciter-label select{min-height:44px;font-size:15px;padding:9px 14px}
+body.android-tv .breeze-surah-search{height:48px;font-size:16px;padding:10px 16px;border-radius:24px}
+body.android-tv .breeze-surah{min-height:66px;padding:14px 16px;border-radius:12px}
+body.android-tv .breeze-surah strong{font-size:16px}
+body.android-tv .breeze-surah small{font-size:13px}
+
+/* Television streams audio; storage actions remain available on phone only. */
+body.android-tv #settings-downloads,body.android-tv #download-current,body.android-tv #download-collection,body.android-tv #track-download,body.android-tv [data-playing-action=download],body.android-tv [data-library-view=offline],body.android-tv [data-library-view=downloads],body.android-tv [data-view=offline],body.android-tv [data-view=downloads],body.android-tv [data-main-view=downloads],body.android-tv #offline-page{display:none!important}
+
+/* Display-only Now Playing bar on TV (not D-pad focusable; open full-screen via Left rail -> Now playing) */
+body.android-tv .player-bar{grid-row:3;display:grid;grid-template-columns:minmax(0,1fr) minmax(320px,1.05fr) auto;grid-template-rows:1fr;align-items:center;gap:24px;height:auto;min-height:0;padding:10px 20px;border:1px solid var(--border);border-radius:18px;background:var(--panel);box-shadow:0 10px 28px #0007;overflow:visible;pointer-events:none}
+body.android-tv .player-track{grid-column:1;grid-row:1;min-width:0}
+body.android-tv .player-open{min-width:0}
+body.android-tv .player-cover{width:54px;height:54px;flex:none;border-radius:10px}
+body.android-tv .player-copy strong{font-size:17px;line-height:1.35}
+body.android-tv .player-copy span{font-size:14px;line-height:1.4}
+body.android-tv .player-center{grid-column:2;grid-row:1;display:flex;flex-direction:column;justify-content:center;min-width:0;gap:0}
+body.android-tv .player-bar .transport,body.android-tv .player-extras,body.android-tv #player-like{display:none!important}
+body.android-tv .progress-row{display:flex;grid-column:auto;grid-row:auto;gap:12px;font-size:13px}
+body.android-tv .progress-row>span{width:44px}
+body.android-tv .tv-context-hint{grid-column:3;grid-row:1;justify-self:end;font-size:13px;font-weight:600;color:var(--muted);background:var(--surface);border:1px solid var(--border);padding:7px 14px;border-radius:999px;white-space:nowrap}
+body.android-tv .tv-context-hint[hidden]{display:none!important}
+
+/* Queue & Generic Modals scaled cleanly for 10-foot viewing */
+body.android-tv .breeze-queue-backdrop{background:#000b}
+body.android-tv .breeze-queue-panel{width:min(880px,88vw);max-height:86dvh;border-radius:22px;background:var(--panel);border:1px solid var(--border);box-shadow:0 24px 72px #000b}
+body.android-tv .breeze-queue-header{padding:26px 28px 18px}
+body.android-tv .breeze-queue-header .eyebrow,body.android-tv .breeze-queue-explanation,body.android-tv .breeze-queue-footer>span{display:none}
+body.android-tv .breeze-queue-header h2{font-size:30px}
+body.android-tv .breeze-queue-header p{font-size:15px}
+body.android-tv .breeze-queue-close{width:46px;height:46px}
+body.android-tv .breeze-queue-toolbar{padding:0 28px 18px;gap:12px}
+body.android-tv .breeze-queue-toolbar .button{min-height:48px;padding:10px 18px;font-size:16px;border-radius:24px}
+body.android-tv .breeze-queue-toolbar .button svg{width:18px;height:18px}
+body.android-tv .breeze-queue-body{padding:20px 28px 16px;scroll-padding:24px}
+body.android-tv .breeze-queue-body h3,body.android-tv .breeze-queue-history>summary{font-size:18px;min-height:52px}
+body.android-tv .breeze-queue-history{padding:0 16px;border-radius:14px;background:var(--panel-alt)}
+body.android-tv .breeze-queue-history-clear{min-height:44px;padding:8px 16px;font-size:15px}
+body.android-tv .breeze-queue-current-track{padding:14px 16px;gap:16px;border-radius:14px}
+body.android-tv .breeze-queue-current-track>.queue-art,body.android-tv .breeze-queue-art{width:52px;height:52px;border-radius:9px}
+body.android-tv .breeze-queue-copy>strong,body.android-tv .breeze-queue-track-title{font-size:17px;line-height:1.4}
+body.android-tv .breeze-queue-copy>span,body.android-tv .breeze-queue-replay-label{font-size:14px}
+body.android-tv .breeze-queue-row{min-height:78px;padding:10px 8px;border-radius:12px}
+body.android-tv .breeze-queue-icon{width:46px;height:46px;border-radius:12px}
+body.android-tv .breeze-queue-icon svg{width:20px;height:20px}
+body.android-tv .breeze-queue-autoplay{font-size:16px;padding:14px 0}
+body.android-tv .breeze-queue-autoplay input{width:24px;height:24px}
+body.android-tv .breeze-queue-footer{padding:14px 28px}
+body.android-tv .breeze-queue-footer p{font-size:14px}
+
+body.android-tv .modal-backdrop{background:#000b}
+body.android-tv .modal-body{padding:4px 28px 28px;scroll-padding:28px}
+body.android-tv .modal{width:min(780px,86vw);max-height:86dvh;border-radius:22px;background:var(--panel);border-color:var(--border);box-shadow:0 24px 72px #000b}
+body.android-tv .modal-header{padding:24px 28px 16px}
+body.android-tv .modal-header h2{font-size:28px}
+body.android-tv .modal-header .icon-button{width:46px;height:46px}
+body.android-tv .modal-footer{padding:18px 28px;gap:12px}
+body.android-tv .modal .button,body.android-tv .modal .option-list>.button{min-height:48px;font-size:16px;padding:10px 20px;border-radius:24px}
+body.android-tv .modal .button svg{width:18px;height:18px}
+body.android-tv .settings-section{padding:20px 0}
+body.android-tv .settings-section h3{font-size:13px;letter-spacing:1.6px;margin-bottom:16px}
+body.android-tv .settings-actions{gap:10px;margin-bottom:18px}
+body.android-tv .setting-row{gap:24px;margin-bottom:18px}
+body.android-tv .setting-row strong,body.android-tv .setting-row label{font-size:17px}
+body.android-tv .setting-row small,body.android-tv .setting-row p,body.android-tv .form-hint,body.android-tv .notice p{font-size:14px;line-height:1.55;max-width:none}
+body.android-tv .field>label,body.android-tv .field-label,body.android-tv .field{font-size:16px}
+body.android-tv .field input:not([type=range]),body.android-tv .field select,body.android-tv .field textarea{min-height:48px;font-size:16px;padding:11px 16px;border-radius:12px}
+body.android-tv .switch{width:50px;height:28px;border-radius:28px;background:#2f3b4b;border:1px solid #ffffff29}
+body.android-tv .switch::after{width:20px;height:20px;left:3px;top:3px;background:#d6dfec}
+body.android-tv input.switch:checked,body.android-tv .switch:has(input:checked),body.android-tv .switch[aria-checked=true],body.android-tv .switch.active{background:var(--accent);border-color:var(--accent)}
+body.android-tv .switch:has(input:checked)::after,body.android-tv .switch[aria-checked=true]::after,body.android-tv .switch.active::after,body.android-tv input.switch:checked::after{transform:translateX(22px);background:var(--accent-ink,#0b0e13)}
+body.android-tv .appearance-intro strong{font-size:21px}
+body.android-tv .appearance-intro p{font-size:14px}
+body.android-tv .appearance-label,body.android-tv .appearance-value{font-size:13px}
+body.android-tv .appearance-panel .theme-options{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+body.android-tv .appearance-panel .theme-option{padding:12px;font-size:15px;border-radius:16px;gap:8px}
+body.android-tv .theme-preview{height:64px}
+body.android-tv .theme-option-label{font-size:15px}
+body.android-tv .theme-option-sub{font-size:12px}
+body.android-tv .appearance-panel .accent-options{grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:12px 10px}
+body.android-tv .accent-dot-wrap{width:48px;height:48px}
+body.android-tv .accent-swatch .accent-dot{width:34px;height:34px}
+body.android-tv .accent-caption{font-size:13px}
+body.android-tv .breeze-preference-chip{font-size:16px;padding:10px 18px;border-radius:24px;min-height:44px}
+body.android-tv .breeze-pref-group-label{font-size:13px;margin:18px 0 6px}
+body.android-tv .preset-button{font-size:16px;min-height:56px;border-radius:12px}
+body.android-tv .tv-version-unlock{width:100%;text-align:left;display:flex;align-items:center;gap:10px;font-size:14px;padding:14px 16px;border-radius:12px}
+body.android-tv .quick-guide{font-size:16px;line-height:1.7}
+
+/* Custom themed range tracks for Volume in Settings and Now Playing */
+body.android-tv .breeze-playing-volume>input,body.android-tv #settings-volume{appearance:none;-webkit-appearance:none;height:32px;background:transparent;cursor:pointer;border:0;padding:0}
+body.android-tv .breeze-playing-volume>input::-webkit-slider-runnable-track,body.android-tv #settings-volume::-webkit-slider-runnable-track{height:6px;border-radius:6px;background:linear-gradient(to right,var(--ink) 0 var(--volume-fill,70%),var(--border) var(--volume-fill,70%) 100%)}
+body.android-tv .breeze-playing-volume>input::-webkit-slider-thumb,body.android-tv #settings-volume::-webkit-slider-thumb{appearance:none;-webkit-appearance:none;width:16px;height:16px;margin-top:-5px;border-radius:50%;background:var(--ink);border:0}
+
+/* Landscape Now Playing with clean controls & readable telemetry */
+body.android-tv .breeze-now-playing{height:100dvh;max-height:100dvh;padding:24px 32px;overflow:hidden;background-color:var(--bg)}
+body.android-tv .breeze-playing-header{width:100%;min-height:48px;gap:16px}
+body.android-tv .breeze-playing-header .eyebrow,body.android-tv .breeze-playing-kind{display:none}
+body.android-tv .breeze-playing-header h2{font-size:18px}
+body.android-tv .breeze-playing-header>[data-playing-action=close]{display:flex;align-items:center;gap:10px;width:auto;min-width:118px;height:46px;justify-content:flex-start;padding:0 16px;border-radius:24px;font-size:16px;font-weight:600;background:var(--surface);border:1px solid var(--border)}
+body.android-tv .breeze-playing-brand{font-size:26px;width:118px}
+body.android-tv .breeze-playing-content{display:grid;grid-template-columns:minmax(0,.9fr) minmax(360px,1.15fr);grid-template-rows:minmax(0,1fr);align-items:center;gap:48px;width:min(1280px,100%);max-width:none;min-height:0;flex:1;margin:18px auto 0;padding:0}
+body.android-tv .breeze-playing-artwork{width:min(100%,calc(100dvh - 156px));height:auto;max-width:100%;max-height:100%;min-height:0;aspect-ratio:1;align-self:center;justify-self:center;border-radius:16px}
+body.android-tv .breeze-playing-details{width:100%;min-width:0;max-height:100%;padding:8px;overflow-x:hidden;overflow-y:auto;scroll-padding:16px}
+body.android-tv .breeze-playing-track{gap:10px;align-items:center}
+body.android-tv .breeze-playing-track h3{font-size:30px;line-height:1.22;letter-spacing:-.7px;margin:0 0 7px;-webkit-line-clamp:2}
+body.android-tv .breeze-playing-artist{font-size:17px;line-height:1.4;display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden}
+body.android-tv .breeze-playing-track>.breeze-playing-icon{width:46px;height:46px;min-height:46px;margin:0}
+body.android-tv .breeze-playing-meta{font-size:14px;line-height:1.4;min-height:18px;margin:12px 0 14px}
+body.android-tv .breeze-playing-progress>div:not(.breeze-seek-wrap){font-size:14px;line-height:1.4;margin:2px 0 0}
+body.android-tv .breeze-playing-transport{display:flex;justify-content:center;gap:clamp(10px,2vw,24px);margin:16px 0 14px}
+body.android-tv .breeze-playing-transport>.breeze-playing-icon{width:50px;height:50px;min-width:44px;min-height:50px;flex:none}
+body.android-tv .breeze-playing-transport .breeze-playing-icon svg{width:25px;height:25px}
+body.android-tv .breeze-playing-transport .active{color:var(--accent);background:var(--accent-soft)}
+body.android-tv .breeze-playing-transport sup{font-size:11px}
+body.android-tv .breeze-playing-toggle{width:64px;height:64px;min-height:64px;flex:none}
+body.android-tv .breeze-playing-tools{justify-content:center;gap:14px;flex-wrap:wrap;padding:0 0 12px;border-bottom:1px solid var(--border)}
+body.android-tv .breeze-playing-tool{min-height:46px;font-size:15px;padding:9px 16px;gap:9px;white-space:nowrap;background:var(--panel-alt);border:1px solid var(--border);color:var(--ink)}
+body.android-tv .breeze-playing-tool svg{width:20px;height:20px}
+body.android-tv .breeze-playing-volume{display:flex;padding-top:14px;font-size:14px;line-height:1.4;color:var(--muted)}
+body.android-tv .breeze-playing-volume>output{width:44px;font-size:14px}
+body.android-tv .breeze-playing-status{font-size:14px;line-height:1.4;margin:8px 0 0}
+@media(max-height:660px){body.android-tv .breeze-now-playing{padding:16px 28px}body.android-tv .breeze-playing-content{gap:32px;margin-top:10px}body.android-tv .breeze-playing-track h3{font-size:26px}body.android-tv .breeze-playing-meta{margin:9px 0 10px}body.android-tv .breeze-playing-transport{margin:12px 0 10px}body.android-tv .breeze-playing-tools{padding-bottom:8px}body.android-tv .breeze-playing-volume{padding-top:10px}body.android-tv .tv-main-navigation{gap:6px}body.android-tv .tv-main-navigation button{min-height:44px;padding-top:10px;padding-bottom:10px}}
+body.android-tv .toast-container{bottom:112px}
+@media(max-width:1000px){body.android-tv .app-shell{padding-right:18px;padding-left:18px;grid-template-rows:72px minmax(0,1fr) 78px;gap:10px}body.android-tv .tv-main-navigation{left:18px;top:86px;bottom:104px;width:152px}body.android-tv .topbar-leading{flex-basis:152px}body.android-tv .workspace,body.android-tv.library-open .workspace{margin-left:174px}body.android-tv .breeze-track-grid{grid-auto-columns:160px;gap:20px}body.android-tv .player-bar{gap:16px;padding:8px 14px;grid-template-columns:minmax(0,1fr) minmax(260px,1fr) auto}body.android-tv .player-cover{width:48px;height:48px}body.android-tv .track-row{min-height:80px}}
+
+body.android-tv #search-input:focus{outline:none!important;box-shadow:none!important}
+body.android-tv .search-wrap:focus-within{background:var(--surface);border-color:var(--accent);box-shadow:0 0 0 3px rgba(var(--accent-rgb,150,183,239),.28)}
+
+body.android-tv .breeze-playing-podcast{margin:-4px 0 12px;gap:10px}
+body.android-tv .breeze-playing-podcast-btn{min-height:46px;padding:8px 18px;border-radius:23px;font-size:16px;background:var(--panel-alt)}
+body.android-tv .breeze-playing-speed-menu{gap:8px;padding:8px 12px;border-radius:18px;background:var(--panel-alt)}
+body.android-tv .breeze-playing-speed-chip{min-height:42px;padding:7px 14px;border-radius:16px;font-size:15px}
+body.android-tv .eq-card{padding:18px;border-radius:16px;background:var(--panel-alt)}
+body.android-tv .eq-preset-field>span{font-size:15px;font-weight:600}
+body.android-tv .eq-reset-btn{min-height:48px;padding:10px 18px;font-size:15px;border-radius:12px}
+body.android-tv .eq-band-row{grid-template-columns:72px minmax(0,1fr) 64px;gap:14px;font-size:15px}
+body.android-tv .eq-band-val{font-size:14px}
+body.android-tv .eq-band-range{height:34px}
+body.android-tv .eq-band-range::-webkit-slider-runnable-track{height:6px;border-radius:6px;background:linear-gradient(to right,var(--ink) 0 var(--eq-fill,50%),var(--border) var(--eq-fill,50%) 100%)}
+body.android-tv .eq-band-range::-webkit-slider-thumb{width:18px;height:18px;margin-top:-6px}
+
+/* Phase 3B: Android TV 10-foot Karaoke Lyrics beside Album Art */
+body.android-tv .breeze-playing-content.has-lyrics{grid-template-columns:minmax(220px,.68fr) minmax(320px,.92fr) minmax(360px,1.2fr);gap:28px;width:min(1360px,100%)}
+body.android-tv .breeze-playing-content.has-lyrics .breeze-playing-artwork{display:block!important;width:min(100%,300px)}
+body.android-tv .breeze-playing-content.has-lyrics .together-tv-side{display:none!important}
+body.android-tv .breeze-playing-lyrics{grid-column:3;grid-row:1;width:100%;max-width:none;height:min(100%,calc(100dvh - 140px));background:var(--panel-alt);border-radius:20px}
+body.android-tv .breeze-lyrics-head{padding:14px 20px}
+body.android-tv .breeze-lyrics-head>strong{font-size:16px}
+body.android-tv .breeze-lyrics-hint{font-size:13px}
+body.android-tv .breeze-lyrics-close{width:42px;height:42px;min-height:42px}
+body.android-tv .breeze-lyrics-scroll{padding:22px 22px 32px}
+body.android-tv .breeze-lyrics-foot{padding:12px 20px;font-size:13px;gap:10px 14px}
+body.android-tv .breeze-lyrics-chip{min-height:40px;padding:6px 16px;font-size:15px}
+body.android-tv .breeze-lyrics-chip:focus{outline:3px solid var(--accent);outline-offset:2px}
+body.android-tv .breeze-lyrics-timing output{min-width:56px;font-size:15px}
+body.android-tv .breeze-lyric-line{font-size:21px;line-height:1.4;padding:10px 14px;border-radius:14px}
+body.android-tv .breeze-lyric-line.is-active{font-size:25px;color:#fff;background:var(--accent-soft)}
+body.android-tv .breeze-lyrics-plain{font-size:19px;line-height:1.6}
+body.android-tv .breeze-lyrics-empty{font-size:16px}
+body.android-tv .breeze-lyrics-empty strong{font-size:20px}
+
+/* Phase 3B: Android TV Ambient / Burn-In Saver */
+body.android-tv .tv-ambient-saver{position:fixed;inset:0;z-index:260;background:#000;display:grid;place-items:center;overflow:hidden;padding:48px;animation:fade-in .6s ease}
+body.android-tv .tv-ambient-saver[hidden]{display:none!important}
+body.android-tv .tv-ambient-card{display:flex;align-items:center;gap:28px;max-width:min(700px,78vw);padding:24px 30px;border-radius:22px;background:#080a0e;border:1px solid #ffffff12;transition:transform 1.2s ease-in-out}
+body.android-tv .tv-ambient-art{width:148px;height:148px;border-radius:16px;overflow:hidden;flex:none;background:#121720;display:grid;place-items:center;opacity:.92}
+body.android-tv .tv-ambient-art img{width:100%;height:100%;object-fit:cover}
+body.android-tv .tv-ambient-art svg{width:48px;height:48px;color:var(--muted)}
+body.android-tv .tv-ambient-copy{min-width:0;display:flex;flex-direction:column;gap:8px}
+body.android-tv .tv-ambient-status{display:inline-flex;align-items:center;gap:8px;font-size:13px;letter-spacing:1.4px;text-transform:uppercase;color:var(--green)}
+body.android-tv .tv-ambient-dot{width:8px;height:8px;border-radius:50%;background:var(--green);opacity:.85}
+body.android-tv .tv-ambient-copy strong{font-family:var(--display);font-size:28px;line-height:1.25;color:#e8eef7;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+body.android-tv .tv-ambient-copy span[data-ambient-artist]{font-size:18px;color:#98a4b6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body.android-tv .tv-ambient-hint{margin-top:6px;font-size:13px;color:#667285}
+body.android-tv.tv-ambient-active .app-shell,body.android-tv.tv-ambient-active .tv-main-navigation,body.android-tv.tv-ambient-active #breeze-now-playing,body.android-tv.tv-ambient-active .breeze-queue-backdrop{visibility:hidden!important}
+body.android-tv.tv-ambient-active *:not(.tv-ambient-card){animation:none!important}
+/* 0.6.29 Home quick picks on TV: 3x2, D-pad focus ring */
+body.android-tv .breeze-quick-picks{margin:0 0 30px}
+body.android-tv .breeze-quick-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+body.android-tv .breeze-quick-pick{height:76px;border-radius:14px;gap:14px;background:var(--panel-alt)}
+body.android-tv .breeze-quick-art{width:76px;height:76px}
+body.android-tv .breeze-quick-copy strong{font-size:17px}
+body.android-tv .breeze-quick-copy small{font-size:14px}
+body.android-tv .breeze-quick-pick:focus{outline:3px solid var(--accent);outline-offset:3px;background:var(--accent-soft)}
+/* 0.6.29 artist & album pages on TV (10-foot) */
+body.android-tv .catalog-page{padding:18px 36px 4px}
+body.android-tv .catalog-hero{gap:34px}
+body.android-tv .catalog-hero-art{width:220px;height:220px}
+body.android-tv .catalog-hero h1{font-size:42px}
+body.android-tv .catalog-hero-meta{font-size:17px}
+body.android-tv .catalog-hero-eyebrow{font-size:14px}
+body.android-tv .catalog-section-head h2{font-size:24px}
+body.android-tv .catalog-shelves{padding:4px 36px 40px}
+body.android-tv .catalog-shelf-row{grid-auto-columns:190px;gap:22px;padding:10px 8px 14px;margin:0 -8px}
+body.android-tv .catalog-shelf-card strong{font-size:16px}
+body.android-tv .catalog-shelf-card small{font-size:14px}
+body.android-tv .catalog-shelf-card:focus{outline:3px solid var(--accent);outline-offset:5px;border-radius:14px}
+body.android-tv .catalog-hero-artist-link:focus{outline:3px solid var(--accent);outline-offset:3px;border-radius:6px}
+/* 0.6.66: the singer and album names in the player (and the artist name on album pages) sit inside a one-line
+   clamp whose overflow cuts off an outside focus ring, so the remote's highlight was hard to see. The focused name
+   is filled with the accent colour instead; the padding is always there so focus does not shift the text. */
+body.android-tv .breeze-playing-artist-link,body.android-tv .catalog-hero-artist-link{padding:0 5px;border-radius:6px}
+body.android-tv .breeze-playing-artist-link:focus,body.android-tv .catalog-hero-artist-link:focus{outline:none!important;box-shadow:none!important;background:var(--accent);color:var(--accent-ink)!important;text-decoration:none}
+/* 0.6.68 (Gus): no volume bar on Android TV; the TV remote sets the loudness. */
+body.android-tv .breeze-playing-volume,body.android-tv .field:has(>#settings-volume),body.android-tv .player-extras .volume,body.android-tv .player-extras .volume-icon{display:none!important}
+
+/* 0.6.77 (Gus): Refresh sits with Settings at the bottom of the side menu. */
+body.android-tv .tv-main-navigation [data-tv-view=refresh]{margin-top:auto}
+body.android-tv .tv-main-navigation [data-tv-view=refresh]~[data-tv-view=settings]{margin-top:0}

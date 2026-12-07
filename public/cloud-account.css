@@ -1,0 +1,60 @@
+.drawer-profile{display:flex;align-items:center;gap:12px;min-width:0;flex:1;padding:6px;margin:-6px;border-radius:14px;text-align:left;transition:background .16s ease}
+.drawer-profile:hover,.drawer-profile:focus-visible{background:var(--accent-soft)}
+.drawer-profile-action{color:var(--muted);flex:none;margin-left:auto;padding-right:4px}
+.avatar{cursor:pointer}
+
+.cloud-account-shell{display:flex;flex-direction:column;gap:12px}
+.cloud-offline-note{display:flex;align-items:flex-start;gap:12px;padding:14px;border:1px solid var(--border);border-radius:12px;background:var(--surface)}
+.cloud-offline-note svg{width:20px;height:20px;flex:none;color:var(--accent);margin-top:2px}
+.cloud-offline-note strong{display:block;font-size:12px;margin-bottom:3px}
+.cloud-offline-note p{margin:0;font-size:11px;line-height:1.55;color:var(--muted)}
+
+.cloud-auth-tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;background:var(--surface);border:1px solid var(--border);border-radius:12px}
+.cloud-auth-tabs button{min-height:38px;border-radius:9px;font-size:12px;font-weight:600;color:var(--muted)}
+.cloud-auth-tabs button.active{background:var(--accent-soft);color:var(--ink)}
+
+.cloud-google-button{width:100%;min-height:42px;font-weight:650}
+.cloud-form-error{margin:4px 0 8px;padding:10px 12px;border-radius:10px;background:#cf4b581a;border:1px solid #cf4b5855;color:#cf4b58;font-size:12px;line-height:1.45}
+html[data-theme=dark] .cloud-form-error,html[data-theme=oled] .cloud-form-error{color:#f69aa3}
+
+.cloud-profile-card{display:flex;align-items:center;gap:14px;padding:14px;border:1px solid var(--border);border-radius:14px;background:var(--surface)}
+.cloud-profile-avatar{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;flex:none;background:var(--accent);color:var(--accent-ink);font-size:17px;font-weight:750}
+.cloud-profile-copy{min-width:0;flex:1}
+.cloud-profile-copy strong,.cloud-profile-copy small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cloud-profile-copy strong{font-size:15px}
+.cloud-profile-copy small{font-size:12px;color:var(--muted);margin-top:2px}
+.cloud-sync-pill{display:inline-flex;align-items:center;margin-top:6px;padding:3px 9px;border-radius:999px;font-size:11px;font-weight:600;background:var(--accent-soft);color:var(--ink)}
+.cloud-sync-pill[data-sync-state=synced]{color:var(--green)}
+.cloud-sync-pill[data-sync-state=offline]{color:var(--dot-paused,#cf4b58)}
+
+.cloud-tv-grid{display:grid;grid-template-columns:auto minmax(0,1fr);gap:24px;align-items:center;padding:8px 0}
+.cloud-tv-qr-box{width:196px;height:196px;padding:12px;border-radius:16px;background:#fff;color:#0b0e13;display:grid;place-items:center;flex:none}
+.cloud-tv-qr-box svg{width:100%;height:100%;display:block}
+.cloud-tv-copy{min-width:0}
+.cloud-tv-code{font-family:monospace;font-size:34px;font-weight:800;letter-spacing:4px;margin:4px 0 10px;color:var(--ink)}
+.cloud-tv-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+
+@media(max-width:600px){
+ .cloud-tv-grid{grid-template-columns:1fr;justify-items:center;text-align:center}
+ .cloud-tv-actions{justify-content:center}
+}
+
+/* 0.6.53: backup codes, change password, forgot password */
+.cloud-link-button{align-self:flex-start;margin:-8px 0 6px;padding:4px 0;font-size:12px;font-weight:600;color:var(--accent);background:none;text-decoration:underline;text-underline-offset:3px}
+.cloud-backup-lead{margin:0;font-size:12px;line-height:1.6;color:var(--ink)}
+.cloud-backup-codes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0;padding:12px;list-style:none;counter-reset:code;border:1px solid var(--border);border-radius:12px;background:var(--surface)}
+.cloud-backup-codes li{counter-increment:code;display:flex;flex-wrap:wrap;align-items:baseline;column-gap:6px;row-gap:0;min-width:0}
+.cloud-backup-codes li::before{content:counter(code) ".";font-size:11px;color:var(--muted);min-width:16px;text-align:right}
+.cloud-backup-codes code{white-space:nowrap;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:15px;font-weight:700;letter-spacing:1px;color:var(--ink);user-select:all}
+.cloud-backup-codes li.used code{text-decoration:line-through;color:var(--muted);font-weight:500}
+.cloud-backup-codes li small{flex-basis:100%;padding-left:22px;font-size:10px;line-height:1.2;color:var(--muted)}
+.cloud-backup-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.cloud-backup-actions .button{justify-content:center}
+.cloud-backup-warning{margin:0}
+.cloud-backup-confirm{display:flex;align-items:center;gap:10px;font-size:12px;font-weight:600;line-height:1.4;cursor:pointer}
+.cloud-backup-confirm input{width:20px;height:20px;flex:none;accent-color:var(--accent)}
+.cloud-backup-pick{display:flex;flex-wrap:wrap;gap:8px;margin:-6px 0 8px}
+.cloud-backup-pick p{width:100%;margin:0}
+.cloud-backup-pick code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:1px}
+#cloud-security-card .backup-actions .button{margin:0}
+@media(max-width:360px){.cloud-backup-codes{grid-template-columns:1fr}}

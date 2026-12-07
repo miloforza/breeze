@@ -1,0 +1,10 @@
+/* Native Windows controls remain owned by Electron; only the app's header is draggable. */
+html[data-window-chrome=windows] .topbar{app-region:drag;-webkit-app-region:drag;user-select:none;padding-right:max(148px,calc(100vw - env(titlebar-area-width,calc(100vw - 138px)) + 8px))}
+html[data-window-chrome=windows] .topbar :is(button,a,input,select,textarea,form,[role=button],[contenteditable=true]){app-region:no-drag;-webkit-app-region:no-drag}
+html[data-window-chrome=windows] .breeze-now-playing{padding-top:64px}
+html[data-window-chrome=windows] .breeze-now-playing::before{content:"";position:fixed;top:0;left:env(titlebar-area-x,0px);width:env(titlebar-area-width,calc(100vw - 138px));height:48px;app-region:drag;-webkit-app-region:drag;user-select:none}
+html[data-window-chrome=windows] .breeze-queue-backdrop{padding-top:58px}
+html[data-window-chrome=windows] .windows-downloads #track-list .track-number .track-index{display:none}
+html[data-window-chrome=windows] .windows-downloads #track-list .track-number .row-play-icon{display:grid;place-items:center}
+@media(min-width:1021px){html[data-window-chrome=windows] #queue-toggle{display:none!important}}
+@media(max-height:660px) and (min-width:761px){html[data-window-chrome=windows] .breeze-now-playing{padding-top:54px}}

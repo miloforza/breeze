@@ -1,0 +1,42 @@
+.together-shell{display:flex;flex-direction:column;gap:14px}
+.together-card,.together-invite-card{padding:14px;border:1px solid var(--border);border-radius:14px;background:var(--surface);display:flex;flex-direction:column;gap:12px}
+.together-invite-card{flex-direction:row;align-items:center;gap:18px}
+.together-qr-box{width:min(52vw,220px);aspect-ratio:1;height:auto;padding:8px;border-radius:12px;background:#fff;color:#0b0e13;flex:none;display:grid;place-items:center}
+.together-qr-box svg{shape-rendering:crispEdges;width:100%;height:100%;display:block}
+.together-invite-copy{min-width:0;flex:1}
+.together-code{display:block;font-family:monospace;font-size:28px;font-weight:800;letter-spacing:3px;margin:4px 0 10px;color:var(--ink)}
+.together-mode-switch{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.together-join-actions{display:flex;flex-wrap:wrap;gap:8px}
+.together-participants h3,.together-card h3{font-size:13px;font-weight:700;margin:0}
+.together-pill-list{display:flex;flex-wrap:wrap;gap:7px;margin-top:8px}
+.together-pill{display:inline-flex;align-items:center;gap:6px;padding:6px 11px;border-radius:999px;background:var(--accent-soft);color:var(--ink);font-size:12px;font-weight:600}
+.together-pill.is-host{border:1px solid var(--accent)}
+.together-kick{width:20px;height:20px;border-radius:50%;display:inline-grid;place-items:center;background:var(--surface);color:var(--muted);font-size:14px;line-height:1}
+.together-kick:hover{color:#cf4b58}
+.together-reactions-bar{display:flex;justify-content:space-between;gap:6px;padding:6px;border-radius:14px;background:var(--surface);border:1px solid var(--border)}
+.together-emoji-btn{flex:1;min-height:42px;border-radius:10px;font-size:20px;transition:transform .12s ease,background .12s ease}
+.together-emoji-btn:hover,.together-emoji-btn:focus-visible{background:var(--accent-soft);transform:scale(1.08)}
+
+.breeze-together-reactions{position:fixed;inset:0;pointer-events:none;z-index:130;overflow:hidden}
+.together-float-emoji{position:absolute;bottom:14%;display:inline-flex;align-items:center;gap:6px;padding:6px 11px;border-radius:999px;background:#10151dcc;color:#f4f6fa;backdrop-filter:blur(6px);font-size:22px;animation:together-float 2.1s ease-out forwards}
+.together-float-emoji small{font-size:11px;font-weight:600}
+@keyframes together-float{
+  0%{opacity:0;transform:translateY(16px) scale(.8)}
+  15%{opacity:1;transform:translateY(0) scale(1)}
+  100%{opacity:0;transform:translateY(-190px) scale(1.05)}
+}
+
+.together-tv-side[hidden]{display:none!important}
+body.android-tv .breeze-playing-content.has-together-tv{grid-template-columns:minmax(0,.78fr) minmax(340px,1.05fr) 244px;gap:28px;width:min(1320px,100%)}
+body.android-tv .together-tv-side{padding:18px 16px;border-radius:16px;background:var(--panel-alt);border:1px solid var(--border);display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px;align-self:center}
+body.android-tv .together-tv-qr{width:154px;height:154px;padding:8px;border-radius:12px;background:#fff;color:#0b0e13}
+body.android-tv .together-tv-qr svg{width:100%;height:100%;display:block}
+body.android-tv .together-tv-code{font-family:monospace;font-size:24px;font-weight:800;letter-spacing:3px;color:var(--ink)}
+body.android-tv .together-tv-mode{font-size:13px;color:var(--muted)}
+body.android-tv .together-tv-side .together-pill-list{justify-content:center}
+body.android-tv .together-shell .together-invite-card{padding:20px}
+
+@media(max-width:760px){
+ .breeze-playing-tools{flex-wrap:wrap!important;justify-content:center!important;gap:4px 6px!important}
+ .together-invite-card{flex-direction:column;text-align:center}
+}

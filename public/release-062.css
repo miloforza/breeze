@@ -1,0 +1,496 @@
+/* Platform layouts share the Breeze identity, with compact Android navigation. */
+:root{--safe-top:var(--breeze-safe-top,env(safe-area-inset-top,0px));--safe-bottom:var(--breeze-safe-bottom,env(safe-area-inset-bottom,0px));--dot-playing:#438d72;--dot-paused:#cf4b58}
+html[data-theme=dark],html[data-theme=oled]{--dot-playing:#8acbb3;--dot-paused:#f27480}
+html[data-theme=oled]{--dot-playing:#92d3bb}
+.brand-dot,.breeze-playing-brand>span{color:var(--ink);transition:color .18s ease}
+html[data-playback-state=playing] .brand-dot,html[data-playback-state=playing] .breeze-playing-brand>span{color:var(--dot-playing)}
+html[data-playback-state=paused] .brand-dot,html[data-playback-state=paused] .breeze-playing-brand>span{color:var(--dot-paused)}
+#menu-toggle,.drawer-backdrop,.app-drawer{display:none}
+.topbar .search-wrap{max-width:720px;padding-left:17px}
+.search-wrap input{font-size:14px}
+.workspace{gap:12px}
+.right-tabs{display:flex;gap:4px;margin-bottom:16px;padding:4px;background:var(--surface);border-radius:13px}
+.right-tabs button{flex:1;border-radius:10px;padding:11px 8px;font-size:12px;color:var(--muted)}
+.right-tabs [aria-selected=true]{background:var(--accent-soft);color:var(--accent);font-weight:600}
+.right-panel>.right-tabs+section>.right-heading{display:none}
+.right-panel .now-art{margin-bottom:18px;aspect-ratio:1}
+.right-panel .now-title{font-size:21px;line-height:1.35;margin-bottom:6px}
+.right-panel .now-artist{font-size:13px;margin-bottom:18px}
+.reaction-buttons{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.reaction-buttons button{display:grid;place-items:center;min-width:35px;width:35px;height:35px;padding:8px;border-radius:50%;background:var(--surface)}
+.reaction-buttons svg{width:18px;height:18px}
+.now-detail,.personalization-card{display:none}
+.track-row{grid-template-columns:26px minmax(0,1fr) 45px 70px}
+.track-source{display:none}
+.mode-tabs #mode-hint{display:none}
+.breeze-feed-status [data-breeze-refresh]{display:none}
+.track-art-queue{left:-5px;right:auto;top:-5px;bottom:auto;width:24px;height:24px;background:var(--panel);box-shadow:0 2px 5px #0002}
+.track-art-queue svg{width:14px;height:14px}
+.phone-hero-btn-label{display:none}
+.bottom-navigation{display:none}
+body.breeze-now-playing-open .toast-container{top:74px;bottom:auto}
+.collection-heading{display:flex;align-items:center;justify-content:space-between;margin-bottom:20px}
+.collection-heading h1{font-family:var(--display);font-size:32px;letter-spacing:-1px;margin:0}
+.library-page{padding:25px 28px}
+.library-page h2{font-size:14px;font-weight:650;margin:28px 0 12px}
+.library-search{display:flex;align-items:center;gap:10px;max-width:500px;background:var(--surface);border:1px solid var(--border);padding:11px 14px;border-radius:12px;margin-bottom:18px;color:var(--muted)}
+.library-search svg{width:17px;height:17px;flex:none}
+.library-search input{width:100%;min-width:0;background:none;border:0;outline:none;font-size:14px;color:var(--ink)}
+.library-collection{display:flex;align-items:center;width:100%;gap:13px;text-align:left;padding:10px 0;color:var(--ink)}
+.library-collection>span:last-child{min-width:0}
+.library-collection strong,.library-result-title strong{display:block;font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.library-collection small,.library-result-title small{display:block;font-size:12px;color:var(--muted);margin-top:5px;line-height:1.5}
+.library-result{display:flex;align-items:center;gap:12px;min-height:70px;border-bottom:1px solid var(--border)}
+.library-result-title{flex:1;min-width:0;text-align:left;color:var(--ink)}
+.library-collection:hover,.library-collection:focus-visible{background:var(--accent-soft);border-radius:12px}
+.offline-cover-visual{width:45px;height:45px;flex:none}.offline-cover-visual .cover{width:100%;height:100%;object-fit:cover}
+html[data-theme=dark] .app-shell{background:radial-gradient(ellipse at 60% 0,#35506b25,transparent 65%),#101a27}
+html[data-theme=dark] .panel{background-color:#142130e6}
+html[data-theme=dark] .main-panel{background:linear-gradient(155deg,#23374a70,#101b29 50%)}
+html[data-theme=dark] .topbar{background:transparent}
+html[data-theme=dark] .search-wrap{background:#213247c7}
+html[data-theme=dark] .right-panel,html[data-theme=dark] .sidebar{background:linear-gradient(150deg,#24364a8c,#101b29)}
+@media(min-width:761px){.right-panel{padding:14px 15px;overflow-y:auto}.right-panel section[hidden]{display:none!important}}
+ @media(max-width:760px){
+ body:not(.android-tv) .app-shell{grid-template-rows:calc(110px + var(--safe-top,0px)) minmax(0,1fr);padding-bottom:0;gap:0}
+ body:not(.android-tv) .main-panel{--phone-chrome-clearance:calc(146px + var(--safe-bottom,0px));padding-bottom:var(--phone-chrome-clearance);scroll-padding-bottom:var(--phone-chrome-clearance)}
+ .topbar{grid-template-columns:minmax(0,1fr);grid-template-rows:55px 43px;padding:var(--safe-top,0px) 14px 12px;gap:0 8px}
+ .topbar-leading{gap:8px;width:100%}
+ #library-toggle,.top-actions,#theme-cycle,#settings-button{display:none}
+ #menu-toggle{display:inline-flex;flex:none;width:40px;height:40px;margin-left:-6px;color:var(--ink)}
+ #menu-toggle.menu-logo{width:42px;height:42px;margin-left:-7px;border-radius:12px;padding:0;display:inline-grid;place-items:center}
+ #menu-toggle.menu-logo .brand-mark{display:block;width:30px;height:30px}
+ #menu-toggle.menu-logo:active .brand-mark{transform:scale(.92)}
+ body.logo-menu .topbar-leading .brand .brand-mark{display:none}
+ body.logo-menu .topbar-leading{gap:4px}
+ .topbar-leading .brand{touch-action:manipulation}
+ .topbar-leading .brand-mark{width:27px;height:27px}
+ .topbar-leading .brand>span:last-child{font-size:23px;letter-spacing:-0.8px}
+ .topbar .search-wrap{height:40px;padding:0 13px;border-radius:13px;border:1px solid var(--border)}
+ .topbar .search-wrap input{font-size:13px}
+ .top-actions .icon-button{width:42px;height:42px}
+ .mode-tabs{padding:12px 14px 8px;gap:6px}
+ .mode-tab{font-size:12px;min-height:36px;padding:8px 13px}
+ .mode-tab svg{width:13px;height:13px}
+ .search-tools{padding:4px 14px 9px;gap:7px;justify-content:space-between}
+ .search-type-tabs{gap:0}.search-type-tabs button{min-height:34px;padding:7px 10px;font-size:12px}
+ .search-filter summary{font-size:12px;padding:8px 10px}
+ .search-return{display:none}
+ body:not(.android-tv) .player-bar{position:fixed;left:12px;right:12px;bottom:calc(72px + var(--safe-bottom,0px));height:58px;min-height:0;grid-template-rows:1fr;grid-template-columns:minmax(0,1fr) auto;padding:6px 12px 9px;gap:8px;border-radius:22px;z-index:30;overflow:visible;-webkit-backdrop-filter:blur(24px) saturate(185%);backdrop-filter:blur(24px) saturate(185%);background:rgba(246,248,251,.78);border:1px solid rgba(25,43,80,.1);box-shadow:0 10px 28px rgba(18,33,58,.14),inset 0 1px 0 rgba(255,255,255,.78)}
+ .player-track{grid-row:1;grid-column:1;min-width:0;gap:8px}
+ body:not(.android-tv) .player-cover{width:38px;height:38px;border-radius:10px}
+ .player-copy strong{font-size:12px;line-height:1.4}.player-copy span{font-size:11px;line-height:1.4}
+ .player-open{gap:10px}
+ .transport{grid-row:1;grid-column:2;gap:8px}
+ .play-toggle{height:34px;width:34px}.play-toggle svg{height:15px;width:15px}
+ .transport .transport-button{height:32px;width:28px}.transport .transport-button svg{width:17px;height:17px}
+ .player-bar .transport>button:not(#play-button):not(#next-button){display:none!important}
+ .player-bar .player-extras,.player-bar #player-like{display:none!important}
+ .transport #next-button{display:inline-flex}
+ .breeze-track-grid{scrollbar-width:none}
+ .breeze-track-grid::-webkit-scrollbar{display:none}
+ body:not(.android-tv) .progress-row{position:absolute;bottom:-9px;left:16px;right:16px;grid-row:auto;grid-column:auto;height:22px;padding:0;margin:0;gap:0;z-index:2;pointer-events:none}
+ .progress-row>span{display:none}
+ body:not(.android-tv) .player-bar .breeze-seek-wrap{height:22px;pointer-events:none}
+ body:not(.android-tv) .player-bar input.breeze-seek-range{height:22px;pointer-events:auto}
+ .player-bar input.breeze-seek-range::-webkit-slider-runnable-track{height:2.5px;border-radius:2px}
+ .player-bar input.breeze-seek-range::-webkit-slider-thumb{opacity:0;margin-top:-5.5px}
+ .player-bar .is-editing>input.breeze-seek-range::-webkit-slider-thumb{opacity:1}
+ body:not(.android-tv) .bottom-navigation{position:fixed;left:12px;right:12px;bottom:calc(10px + var(--safe-bottom,0px));height:54px;display:flex;align-items:center;justify-content:space-around;gap:6px;padding:5px 8px;border-radius:27px;z-index:30;-webkit-backdrop-filter:blur(24px) saturate(185%);backdrop-filter:blur(24px) saturate(185%);background:rgba(246,248,251,.78);border:1px solid rgba(25,43,80,.1);box-shadow:0 10px 28px rgba(18,33,58,.14),inset 0 1px 0 rgba(255,255,255,.78)}
+ body:not(.android-tv) .bottom-navigation button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;flex:1;min-width:0;height:44px;min-height:44px;color:var(--muted);font-size:10px;font-weight:600;border-radius:22px;transition:background .18s ease,color .18s ease}
+ .bottom-navigation button>span:first-child{display:flex}.bottom-navigation svg{width:19px;height:19px}
+ body:not(.android-tv) .bottom-navigation .active{color:var(--accent);background:var(--accent-soft);box-shadow:inset 0 1px 0 rgba(255,255,255,.18)}
+ .bottom-navigation .active svg{stroke-width:2.1}
+ .library-page{padding:18px 18px 24px}
+ .collection-heading{margin-bottom:15px}.collection-heading h1{font-size:27px}
+ .library-collection{padding:10px 0;gap:12px;min-height:66px}
+ .library-page h2{margin-top:25px}
+ .library-open .sidebar{top:calc(110px + var(--safe-top,0px));bottom:calc(138px + var(--safe-bottom,0px))}
+ .library-open .library-backdrop{inset:calc(110px + var(--safe-top,0px)) 0 calc(138px + var(--safe-bottom,0px))}
+ .track-art-queue{width:24px;height:24px;min-width:24px;min-height:24px;left:-5px;right:auto;top:-5px;bottom:auto}
+ .track-art-queue svg{width:14px;height:14px}
+ .track-row{grid-template-columns:18px minmax(0,1fr) 34px 52px;gap:7px;min-height:69px}
+ .track-title{font-size:12px}.track-artist{font-size:11px}
+ .track-main{gap:11px}.track-art-actions .cover{height:40px;width:40px}
+ .hero{padding:17px 18px}.hero-title{font-size:27px}
+ .hero-art{display:none}.hero-copy{padding:0;min-width:0;width:auto;flex:1}
+ .hero-meta{display:none}.hero-description{font-size:12px;margin:6px 0 0}.hero-eyebrow{font-size:8px}
+ .playlist-actions{padding:0 18px 16px}
+ body:not(.android-tv) .toast-container{bottom:calc(140px + var(--safe-bottom,0px));max-width:calc(100vw - 32px)}
+ body.breeze-now-playing-open .toast-container{top:calc(68px + var(--safe-top,0px));bottom:auto}
+ .toast{font-size:12px;padding:11px 15px}
+ html[data-theme=dark] body:not(.android-tv) .topbar{background:#101a27}
+ html[data-theme=dark] body:not(.android-tv) .bottom-navigation,html[data-theme=dark] body:not(.android-tv) .player-bar{background:rgba(20,32,48,.76);border-color:rgba(255,255,255,.14);box-shadow:0 12px 30px rgba(0,0,0,.42),inset 0 1px 0 rgba(255,255,255,.16)}
+ html[data-theme=oled] body:not(.android-tv) .bottom-navigation,html[data-theme=oled] body:not(.android-tv) .player-bar{background:rgba(14,14,16,.86);border-color:rgba(255,255,255,.15);box-shadow:0 10px 26px rgba(0,0,0,.7),inset 0 1px 0 rgba(255,255,255,.14)}
+ .drawer-backdrop{display:block;position:fixed;inset:0;z-index:59;background:#14274465;backdrop-filter:blur(4px);opacity:0;visibility:hidden;pointer-events:none;transition:opacity .18s ease,visibility .18s ease}
+ body.drawer-open .drawer-backdrop{opacity:1;visibility:visible;pointer-events:auto}
+ html[data-theme=dark] .drawer-backdrop,html[data-theme=oled] .drawer-backdrop{background:#000a}
+ .app-drawer{display:flex;flex-direction:column;position:fixed;top:0;bottom:0;left:0;width:min(304px,84vw);z-index:60;padding:calc(18px + var(--safe-top,0px)) 16px calc(20px + var(--safe-bottom,0px));background:var(--panel);color:var(--ink);border-right:1px solid var(--border);box-shadow:12px 0 36px #0c1a3022;transform:translateX(-100%);visibility:hidden;overflow-y:auto;transition:transform .2s cubic-bezier(.2,.8,.2,1),visibility .2s}
+ body.drawer-open .app-drawer{transform:translateX(0);visibility:visible}
+ html[data-theme=dark] .app-drawer{background:#101a27;box-shadow:12px 0 40px #0008}
+ html[data-theme=oled] .app-drawer{background:#000;border-color:#ffffff1c;box-shadow:none}
+ .drawer-header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:4px 2px 18px;border-bottom:1px solid var(--border)}
+ .drawer-profile{display:flex;align-items:center;gap:12px;min-width:0;flex:1}
+ .drawer-avatar{margin-left:0;width:40px;height:40px;font-size:13px;flex:none}
+ .drawer-profile-copy{min-width:0;flex:1}
+ .drawer-profile-copy strong,.drawer-profile-copy small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ .drawer-profile-copy strong{font-size:14px;font-weight:700;color:var(--ink)}
+ .drawer-profile-copy small{font-size:11px;color:var(--muted);margin-top:3px}
+ .drawer-header .icon-button{width:40px;height:40px}
+ .drawer-nav{display:flex;flex-direction:column;gap:4px;padding:12px 0}
+ .drawer-item{display:flex;align-items:center;gap:12px;width:100%;min-height:48px;padding:10px 12px;border-radius:12px;color:var(--ink);font-size:14px;font-weight:600;text-align:left}
+ .drawer-item:hover,.drawer-item:focus-visible{background:var(--accent-soft)}
+ .drawer-item-icon{display:flex;color:var(--muted)}
+ .drawer-item-icon svg{width:19px;height:19px}
+ .drawer-footer{margin-top:auto;padding:12px 4px 0;font-size:11px;color:var(--muted);letter-spacing:-.2px}
+}
+@media(max-width:520px){
+ .modal-backdrop{padding:max(12px,var(--safe-top,0px)) 12px max(12px,var(--safe-bottom,0px))}
+ .modal{max-height:calc(100dvh - 24px - var(--safe-top,0px) - var(--safe-bottom,0px))}
+}
+@media(prefers-reduced-motion:reduce){
+ .drawer-backdrop,.app-drawer{transition:none}
+}
+
+.mode-tabs .mode-edit-interests {
+ width:44px;
+ height:44px;
+ flex:0 0 44px;
+}
+.mode-tabs .mode-edit-interests svg {
+ width:20px;
+ height:20px;
+}
+@media(max-width:360px){
+ .mode-tabs:has(.mode-edit-interests:not(.hidden)) .mode-tab {
+  padding-inline:8px;
+  gap:5px;
+ }
+}
+
+/* Phone settings use compact groups and full-width links to existing dialogs. */
+.phone-settings { margin-bottom:16px; }
+.phone-settings-section { border-bottom:1px solid var(--border); }
+.phone-settings-section > summary,
+.phone-settings-link {
+ display:flex;
+ align-items:center;
+ gap:10px;
+ width:100%;
+ min-height:48px;
+ padding:10px 4px;
+ color:var(--ink);
+ font-size:14px;
+ font-weight:600;
+ text-align:left;
+ cursor:pointer;
+}
+.phone-settings-section > summary { list-style:none; }
+.phone-settings-section > summary::-webkit-details-marker { display:none; }
+.phone-settings-section > summary::after,
+.phone-settings-link:not(#clear-history)::after {
+ content:'';
+ flex:none;
+ width:7px;
+ height:7px;
+ margin-inline-start:auto;
+ margin-inline-end:4px;
+ border-right:1.5px solid var(--muted);
+ border-bottom:1.5px solid var(--muted);
+ transform:rotate(-45deg);
+}
+.phone-settings-section[open] > summary::after { transform:rotate(45deg); }
+.phone-settings-content { padding:2px 4px 14px; }
+.phone-settings-content > .phone-settings-link { font-weight:500; border-bottom:1px solid var(--border); }
+.phone-settings-content > .phone-settings-link svg { width:17px; height:17px; flex:none; }
+.phone-settings-content .field:first-child { margin-top:7px; }
+.phone-settings-content #settings-timer { margin-bottom:10px; }
+.phone-settings-content #settings-interests { margin-bottom:10px; }
+.phone-settings-content .setting-row:last-child { margin-bottom:0; }
+
+.library-collection[data-library-playlist] {
+ touch-action:pan-y;
+ -webkit-touch-callout:none;
+}
+
+.eq-card {
+ margin:12px 0 16px;
+ padding:14px;
+ border:1px solid var(--border);
+ border-radius:14px;
+ background:var(--surface);
+}
+.eq-card .setting-row {
+ margin-bottom:12px;
+}
+.eq-controls.is-disabled {
+ opacity:.52;
+}
+.eq-preset-row {
+ display:flex;
+ align-items:flex-end;
+ gap:10px;
+ margin-bottom:12px;
+}
+.eq-preset-field {
+ flex:1;
+ margin:0;
+}
+.eq-reset-btn {
+ min-height:39px;
+ padding:8px 13px;
+ border:1px solid var(--border);
+ border-radius:9px;
+ flex:none;
+}
+.eq-bands {
+ display:flex;
+ flex-direction:column;
+ gap:10px;
+}
+.eq-band-row {
+ display:grid;
+ grid-template-columns:56px minmax(0,1fr) 50px;
+ align-items:center;
+ gap:10px;
+ font-size:12px;
+}
+.eq-band-freq {
+ color:var(--muted);
+ font-weight:600;
+ font-variant-numeric:tabular-nums;
+}
+.eq-band-range {
+ width:100%;
+ min-width:0;
+ appearance:none;
+ -webkit-appearance:none;
+ height:26px;
+ background:transparent;
+ cursor:pointer;
+ margin:0;
+}
+.eq-band-range::-webkit-slider-runnable-track {
+ height:5px;
+ border-radius:5px;
+ background:linear-gradient(to right,var(--accent) 0 var(--eq-fill,50%),var(--border) var(--eq-fill,50%) 100%);
+}
+.eq-band-range::-webkit-slider-thumb {
+ appearance:none;
+ -webkit-appearance:none;
+ width:16px;
+ height:16px;
+ margin-top:-5.5px;
+ border-radius:50%;
+ background:var(--accent);
+ border:0;
+}
+.eq-band-range:disabled {
+ cursor:default;
+}
+.eq-band-val {
+ text-align:right;
+ color:var(--ink);
+ font-size:11px;
+ font-weight:600;
+ font-variant-numeric:tabular-nums;
+}
+/* 0.6.30: the breeze. logo shows its live dot everywhere (green playing, red paused, ink idle). */
+.brand .brand-dot{display:inline}
+/* 0.6.30: Breeze Together starts from the top right of the main screen. */
+.topbar-together{position:relative;flex:none;margin-left:auto;color:var(--ink)}
+.topbar-together[hidden]{display:none}
+.topbar-together.active{color:var(--green)}
+.together-top-count{position:absolute;top:3px;right:1px;min-width:15px;height:15px;padding:0 3px;border-radius:8px;background:var(--green);color:#06130e;font-size:9px;font-weight:700;line-height:15px;text-align:center}
+.together-top-count:empty{display:none}
+@media(max-width:760px){.topbar-together{width:40px;height:40px;margin-right:-6px}.topbar-together svg{width:21px;height:21px}}
+body.android-tv .topbar{position:relative}
+body.android-tv header.topbar .search-wrap{margin-right:76px}
+body.android-tv .topbar-together{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:52px;height:52px;margin:0;border-radius:50%}
+body.android-tv .topbar-together svg{width:26px;height:26px}
+
+/* Lily Visual Slice 1: Settings → Appearance (*Make it yours*) */
+.appearance-panel{display:flex;flex-direction:column;gap:16px;margin:4px 0 10px}
+.appearance-intro strong{display:block;font-family:var(--display);font-size:17px;font-weight:750;letter-spacing:-.4px;color:var(--ink);margin-bottom:3px}
+.appearance-intro p{margin:0;font-size:11px;color:var(--muted);line-height:1.5}
+.appearance-group{display:flex;flex-direction:column;gap:10px}
+.appearance-label-row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.appearance-label{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:1.2px;color:var(--muted)}
+.appearance-value{font-size:12px;font-weight:650;color:var(--accent)}
+.appearance-panel .theme-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+.appearance-panel .theme-options:has(.theme-option:nth-child(4)){grid-template-columns:repeat(4,minmax(0,1fr))}
+@media(max-width:520px){
+ .appearance-panel .theme-options:has(.theme-option:nth-child(4)){grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+}
+.appearance-panel .theme-option{padding:8px;border:1px solid var(--border);border-radius:14px;background:var(--surface);color:var(--ink);font-size:11px;font-weight:600;display:flex;flex-direction:column;gap:5px;align-items:center;transition:border-color .16s,box-shadow .16s,background .16s}
+.appearance-panel .theme-option.active{border-color:var(--accent);background:var(--accent-soft);box-shadow:0 0 0 1px var(--accent)}
+.theme-preview{position:relative;width:100%;height:48px;border-radius:9px;padding:7px;display:flex;flex-direction:column;justify-content:space-between;overflow:hidden;border:1px solid rgba(128,145,175,.2)}
+.theme-preview .tp-top{display:flex;align-items:center;gap:6px;width:100%}
+.theme-preview .tp-art{width:14px;height:14px;border-radius:4px;background:currentColor;opacity:.26;flex:none}
+.theme-preview .tp-lines{display:flex;flex-direction:column;gap:3px;flex:1;min-width:0}
+.theme-preview .tp-bar{width:76%;height:4px;border-radius:4px;background:currentColor;opacity:.26}
+.theme-preview .tp-sub{width:48%;height:3px;border-radius:4px;background:currentColor;opacity:.14}
+.theme-preview .tp-pill{align-self:center;width:72%;height:8px;border-radius:999px;background:var(--accent);opacity:.9}
+.theme-preview.preview-light{background:#f4f7fb;color:#192b50}
+.theme-preview.preview-dark{background:#182332;color:#e3eaf8;border-color:rgba(255,255,255,.1)}
+.theme-preview.preview-oled{background:#000;color:#e1e9f8;border-color:rgba(255,255,255,.22)}
+.theme-preview.preview-system{background:linear-gradient(135deg,#f4f7fb 50%,#182332 50%);color:#8c9bb3}
+.theme-option-label{font-size:11px;line-height:1.2;text-align:center}
+.theme-option-sub{font-size:9.5px;line-height:1.25;color:var(--muted);text-align:center;font-weight:500}
+.accent-options{display:grid;grid-template-columns:repeat(auto-fill,minmax(56px,1fr));gap:10px 6px}
+.accent-swatch{position:relative;width:auto;height:auto;border:0;border-radius:12px;background:transparent;padding:4px 2px;display:flex;flex-direction:column;align-items:center;gap:5px;color:var(--ink);transition:transform .15s}
+.accent-swatch:hover{transform:scale(1.04)}
+.accent-dot-wrap{position:relative;width:38px;height:38px;border-radius:50%;display:grid;place-items:center;border:2px solid transparent;background:var(--surface);transition:border-color .15s,box-shadow .15s}
+.accent-swatch .accent-dot{width:26px;height:26px;border-radius:50%;background:var(--swatch-color,var(--accent));box-shadow:inset 0 0 0 1px rgba(255,255,255,.25)}
+.accent-swatch.is-artwork .accent-dot{background:var(--artwork-swatch,conic-gradient(from 40deg,#ff6b8b,#f7b267,#52c49b,#5b8def,#b47aea,#ff6b8b))}
+.accent-swatch.active .accent-dot-wrap{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft)}
+.accent-swatch.active .accent-dot-wrap::after{content:'';position:absolute;width:10px;height:6px;border-left:2px solid #fff;border-bottom:2px solid #fff;transform:rotate(-45deg) translate(1px,-1px);filter:drop-shadow(0 1px 2px rgba(0,0,0,.45))}
+.accent-caption{font-size:10px;line-height:1.2;color:var(--muted);text-align:center}
+.accent-swatch.active .accent-caption{color:var(--ink);font-weight:700}
+@media(max-width:520px){
+ .accent-dot-wrap{width:40px;height:40px}
+ .accent-swatch .accent-dot{width:28px;height:28px}
+}
+.appearance-glow-row{margin-top:2px;margin-bottom:4px}
+
+/* === Lily Visual Slice 3: Full-Bleed Hero Pages & Unified Track Rows === */
+body:not(.android-tv) .track-row{border-radius:14px}
+body:not(.android-tv) .track-row .cover,body:not(.android-tv) .track-row .track-art-actions .cover{border-radius:8px}
+body:not(.android-tv) .catalog-card{border-radius:16px}
+
+@media (max-width:760px){
+ body:not(.android-tv) .catalog-page{padding:0}
+ body:not(.android-tv) .catalog-page .catalog-section-head{padding:14px 16px 6px}
+ body:not(.android-tv) .catalog-page .catalog-status{padding:12px 16px}
+ body:not(.android-tv) .catalog-hero.catalog-hero-artist{position:relative;display:flex;flex-direction:column;justify-content:flex-end;min-height:280px;padding:18px 18px 20px;margin:0;border-radius:0;overflow:hidden;border:0;background:var(--bg)}
+ body:not(.android-tv) .catalog-hero.catalog-hero-artist .catalog-hero-art{position:absolute;inset:0;width:100%;height:100%;border-radius:0;z-index:0}
+ body:not(.android-tv) .catalog-hero.catalog-hero-artist .catalog-hero-art img{width:100%;height:100%;object-fit:cover;object-position:center 22%;border-radius:0}
+ body:not(.android-tv) .catalog-hero.catalog-hero-artist .catalog-hero-art::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,rgba(var(--hero-ambient-rgb,16,26,39),.08) 0%,rgba(var(--hero-ambient-rgb,16,26,39),.38) 54%,var(--bg) 96%)}
+ html[data-theme=light] body:not(.android-tv) .catalog-hero.catalog-hero-artist .catalog-hero-art::after{background:linear-gradient(180deg,rgba(246,248,251,.04) 0%,rgba(246,248,251,.6) 54%,var(--bg) 96%)}
+ html[data-theme=oled][data-oled-glow=off] body:not(.android-tv) .catalog-hero.catalog-hero-artist .catalog-hero-art::after{background:linear-gradient(180deg,rgba(0,0,0,.12) 0%,rgba(0,0,0,.58) 54%,#000 96%)}
+ body:not(.android-tv) .catalog-hero.catalog-hero-artist .catalog-hero-copy{position:relative;z-index:1;display:flex;flex-direction:column;gap:6px;padding-top:132px;text-align:left}
+ body:not(.android-tv) .catalog-hero.catalog-hero-artist .catalog-hero-eyebrow{font-size:10px;font-weight:700;letter-spacing:1.4px;opacity:.88;margin:0}
+ body:not(.android-tv) .catalog-hero.catalog-hero-artist .catalog-hero-copy h1{font-size:clamp(28px,8vw,36px);font-weight:800;line-height:1.08;letter-spacing:-.02em;margin:0}
+ body:not(.android-tv) .catalog-hero.catalog-hero-artist .catalog-hero-actions{display:flex;align-items:center;gap:10px;margin-top:8px;flex-wrap:wrap}
+ body:not(.android-tv) .catalog-hero.catalog-hero-artist .catalog-hero-actions .button{border-radius:999px;min-height:44px}
+ body:not(.android-tv) .catalog-hero.catalog-hero-artist .catalog-hero-actions .button.primary{padding:0 22px;background:var(--accent);color:var(--accent-ink);font-weight:700}
+ body:not(.android-tv) .catalog-hero.catalog-hero-artist .catalog-hero-actions .button.secondary{padding:0 18px;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+
+ body:not(.android-tv) .catalog-hero.catalog-hero-album{display:flex;flex-direction:column;align-items:center;text-align:center;gap:14px;padding:20px 16px 18px;margin:0;border:0;position:relative;overflow:hidden}
+ body:not(.android-tv) .catalog-hero.catalog-hero-album[data-hero-ambient=active]{background:radial-gradient(circle at 50% 18%,rgba(var(--hero-ambient-rgb),.28) 0%,rgba(var(--hero-ambient-rgb),.08) 52%,transparent 82%)}
+ html[data-theme=light] body:not(.android-tv) .catalog-hero.catalog-hero-album[data-hero-ambient=active]{background:radial-gradient(circle at 50% 18%,rgba(var(--hero-ambient-rgb),.2) 0%,rgba(var(--hero-ambient-rgb),.06) 52%,transparent 82%)}
+ html[data-theme=oled][data-oled-glow=off] body:not(.android-tv) .catalog-hero.catalog-hero-album{background:#000}
+ body:not(.android-tv) .catalog-hero.catalog-hero-album .catalog-hero-art{width:184px;height:184px;border-radius:18px;overflow:hidden;box-shadow:0 14px 36px rgba(0,0,0,.24);flex:none}
+ body:not(.android-tv) .catalog-hero.catalog-hero-album .catalog-hero-art img{width:100%;height:100%;object-fit:cover;display:block}
+ body:not(.android-tv) .catalog-hero.catalog-hero-album .catalog-hero-copy{display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px;width:100%}
+ body:not(.android-tv) .catalog-hero.catalog-hero-album .catalog-hero-copy h1{font-size:clamp(22px,6.4vw,28px);font-weight:800;line-height:1.12;margin:0}
+ body:not(.android-tv) .catalog-hero.catalog-hero-album .catalog-hero-meta{justify-content:center;flex-wrap:wrap}
+ body:not(.android-tv) .catalog-hero.catalog-hero-album .catalog-hero-actions{display:flex;justify-content:center;gap:10px;margin-top:6px;flex-wrap:wrap;width:100%;max-width:340px}
+ body:not(.android-tv) .catalog-hero.catalog-hero-album .catalog-hero-actions .button{border-radius:999px;min-height:44px;flex:1 1 0;justify-content:center}
+ body:not(.android-tv) .catalog-hero.catalog-hero-album .catalog-hero-actions .button.primary{padding:0 22px;background:var(--accent);color:var(--accent-ink);font-weight:700}
+
+ body:not(.android-tv) .track-art-queue{display:none}
+ body:not(.android-tv) .track-art-actions .cover{width:44px;height:44px;border-radius:10px}
+ body:not(.android-tv) .track-row{min-height:64px}
+
+ body:not(.android-tv) .hero{display:flex;flex-direction:column;align-items:center;text-align:center;gap:12px;padding:18px 16px 10px;margin:0;border-radius:0;border:0}
+ body:not(.android-tv) .hero[data-hero-ambient=active]{background:radial-gradient(circle at 50% 18%,rgba(var(--hero-ambient-rgb),.26) 0%,rgba(var(--hero-ambient-rgb),.08) 52%,transparent 82%)}
+ html[data-theme=light] body:not(.android-tv) .hero[data-hero-ambient=active]{background:radial-gradient(circle at 50% 18%,rgba(var(--hero-ambient-rgb),.18) 0%,rgba(var(--hero-ambient-rgb),.05) 52%,transparent 82%)}
+ html[data-theme=oled][data-oled-glow=off] body:not(.android-tv) .hero{background:#000}
+ html:not([data-theme=oled]) body:not(.android-tv) .hero:is([data-hero-kind=offline],[data-hero-kind=liked],[data-hero-kind=recent]),html[data-theme=oled][data-oled-glow=on] body:not(.android-tv) .hero:is([data-hero-kind=offline],[data-hero-kind=liked],[data-hero-kind=recent]){background:linear-gradient(180deg,color-mix(in srgb,var(--accent) 18%,transparent) 0%,transparent 92%)}
+ body:not(.android-tv) .hero .hero-art{width:168px;height:168px;border-radius:18px;overflow:hidden;box-shadow:0 14px 34px rgba(0,0,0,.22);display:grid;place-items:center;flex:none}
+ body:not(.android-tv) .hero .hero-art .hero-cover-img{width:100%;height:100%;object-fit:cover;display:block}
+ body:not(.android-tv) .hero .hero-art.is-icon-hero{width:112px;height:112px;border-radius:26px;box-shadow:0 12px 30px rgba(0,0,0,.18);background:linear-gradient(145deg,var(--accent-soft),var(--surface));border:1px solid var(--border)}
+ html[data-theme=oled] body:not(.android-tv) .hero .hero-art.is-icon-hero{background:linear-gradient(145deg,var(--accent-soft),#121212)}
+ body:not(.android-tv) .hero .hero-art .hero-icon-badge{width:56px;height:56px;border-radius:18px;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent)}
+ body:not(.android-tv) .hero .hero-art .hero-icon-badge svg{width:28px;height:28px}
+ body:not(.android-tv) .hero .hero-copy{display:flex;flex-direction:column;align-items:center;text-align:center;gap:5px;width:100%}
+ body:not(.android-tv) .hero .hero-title{font-size:clamp(22px,6.2vw,28px);font-weight:800;line-height:1.12;margin:0}
+ body:not(.android-tv) .hero:is([data-hero-kind=offline],[data-hero-kind=liked],[data-hero-kind=recent]) .hero-eyebrow,
+ body:not(.android-tv) .hero:is([data-hero-kind=offline],[data-hero-kind=liked],[data-hero-kind=recent]) .hero-description{display:none}
+ body:not(.android-tv) .hero .hero-meta{display:flex;justify-content:center;flex-wrap:wrap;font-size:12px;color:var(--muted)}
+ body:not(.android-tv) .hero .hero-meta .avatar{display:none}
+ body:not(.android-tv) .playlist-actions{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:10px;padding:6px 16px 16px}
+ body:not(.android-tv) .playlist-actions .spacer,body:not(.android-tv) .playlist-actions #collection-count{display:none}
+ body:not(.android-tv) .playlist-actions .phone-hero-btn-label{display:inline}
+ body:not(.android-tv) .playlist-actions #play-all,body:not(.android-tv) .playlist-actions #shuffle-button{flex:1 1 calc(50% - 6px);max-width:180px;width:auto;height:46px;min-height:46px;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;gap:8px;font-size:13px;font-weight:700;padding:0 18px}
+ body:not(.android-tv) .playlist-actions #play-all{background:var(--accent);color:var(--accent-ink)}
+ body:not(.android-tv) .playlist-actions #shuffle-button{background:var(--surface);border:1px solid var(--border);color:var(--ink)}
+ body:not(.android-tv) .playlist-actions #shuffle-button.active{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
+ body:not(.android-tv) .playlist-actions .button.secondary,body:not(.android-tv) .playlist-actions .icon-button:not(#shuffle-button),body:not(.android-tv) .playlist-actions select{border-radius:999px;min-height:36px;font-size:11px;padding:6px 12px}
+}
+
+/* === Drawer Listening Modes & Liquid Glass Search === */
+.drawer-section{padding:8px 14px 10px;border-bottom:1px solid var(--border);margin-bottom:6px}
+.drawer-section-label{display:block;font-size:10px;font-weight:700;letter-spacing:1.1px;text-transform:uppercase;color:var(--muted);margin:0 4px 8px}
+.drawer-modes{display:flex;flex-wrap:wrap;gap:6px}
+.drawer-mode-btn{display:inline-flex;align-items:center;gap:7px;min-height:38px;padding:7px 12px;border-radius:999px;border:1px solid var(--border);background:var(--surface);color:var(--ink);font:inherit;font-size:12px;font-weight:600;cursor:pointer;transition:background .15s ease,border-color .15s ease,color .15s ease}
+.drawer-mode-btn svg{width:15px;height:15px}
+.drawer-mode-btn.active{background:var(--accent-soft);border-color:color-mix(in srgb,var(--accent) 45%,transparent);color:var(--accent)}
+.drawer-mode-btn.hidden{display:none}
+@media (max-width:760px){
+ body:not(.android-tv) #main-panel>.mode-tabs{display:none}
+}
+@media (min-width:761px){
+ .drawer-section#drawer-modes{display:none}
+}
+body.android-tv .drawer-section#drawer-modes{display:none}
+
+body:not(.android-tv) .topbar{position:relative;z-index:50}
+html[data-liquid-search=on] body:not(.android-tv) .search-wrap{position:relative;background:transparent!important;border:1px solid rgba(255,255,255,.68);box-shadow:inset 0 1px 0 rgba(255,255,255,.72),0 8px 24px rgba(15,25,45,.08)}
+html[data-liquid-search=on] body:not(.android-tv) .search-wrap::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:0;background:rgba(255,255,255,.56);-webkit-backdrop-filter:blur(22px) saturate(180%);backdrop-filter:blur(22px) saturate(180%)}
+html[data-liquid-search=on] body:not(.android-tv) .search-wrap>:not(.search-suggestions){position:relative;z-index:1}
+html[data-liquid-search=on][data-theme=dark] body:not(.android-tv) .search-wrap{border-color:rgba(255,255,255,.16);box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 10px 28px rgba(0,0,0,.28)}
+html[data-liquid-search=on][data-theme=dark] body:not(.android-tv) .search-wrap::before{background:rgba(32,42,58,.54)}
+html[data-liquid-search=on][data-theme=oled] body:not(.android-tv) .search-wrap{border-color:rgba(255,255,255,.16);box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 10px 28px rgba(0,0,0,.55)}
+html[data-liquid-search=on][data-theme=oled] body:not(.android-tv) .search-wrap::before{background:rgba(22,22,26,.68)}
+html[data-liquid-search=on] body:not(.android-tv) .search-suggestions{z-index:65;background:rgba(248,250,253,.88);-webkit-backdrop-filter:blur(24px) saturate(180%);backdrop-filter:blur(24px) saturate(180%);border:1px solid rgba(255,255,255,.7);box-shadow:0 18px 42px rgba(15,25,45,.16)}
+html[data-liquid-search=on][data-theme=dark] body:not(.android-tv) .search-suggestions{background:rgba(24,32,45,.88);border-color:rgba(255,255,255,.14);box-shadow:0 18px 44px rgba(0,0,0,.44)}
+html[data-liquid-search=on][data-theme=oled] body:not(.android-tv) .search-suggestions{background:rgba(14,14,18,.92);border-color:rgba(255,255,255,.14);box-shadow:0 18px 44px rgba(0,0,0,.75)}
+
+/* === Devices & Play On === */
+.cloud-devices-list,.devices-picker-list{display:flex;flex-direction:column;gap:10px;margin:10px 0}
+.cloud-device-row,.devices-picker-item{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:14px;border:1px solid var(--border);background:var(--surface);color:var(--ink);text-align:left;font:inherit}
+.devices-picker-item{cursor:pointer;transition:background .15s ease,border-color .15s ease}
+.devices-picker-item:hover{background:var(--accent-soft)}
+.devices-picker-item.active{border-color:var(--accent);background:var(--accent-soft)}
+.cloud-device-icon,.devices-picker-icon{flex:none;width:36px;height:36px;border-radius:10px;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent)}
+.cloud-device-icon svg,.devices-picker-icon svg{width:18px;height:18px}
+.cloud-device-copy,.devices-picker-copy{min-width:0;flex:1;display:flex;flex-direction:column;gap:2px}
+.cloud-device-copy strong,.devices-picker-copy strong{font-size:13px;font-weight:700}
+.cloud-device-copy strong em{font-style:normal;font-weight:600;color:var(--accent);font-size:11px}
+.cloud-device-copy small,.devices-picker-copy small{font-size:11px;color:var(--muted)}
+.cloud-device-status.is-online{color:var(--green);font-weight:600}
+.cloud-device-actions{display:flex;gap:4px;flex:none}
+.devices-active-dot{width:8px;height:8px;border-radius:50%;background:var(--accent);flex:none}
+
+/* 0.6.59: keyboard open on the phone: mini player and bottom bar 6 px lower (gap between them kept). */
+@media(max-width:760px){html.keyboard-open body:not(.android-tv) .player-bar{bottom:calc(66px + var(--safe-bottom,0px))}html.keyboard-open body:not(.android-tv) .bottom-navigation{bottom:calc(4px + var(--safe-bottom,0px))}}
+
+/* 0.6.60: Remote "Playing on <device>" pill & disconnect control */
+.player-remote-pill{display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border-radius:999px;border:1px solid color-mix(in srgb,var(--accent) 45%,transparent);background:var(--accent-soft);color:var(--accent);font:inherit;font-size:11px;font-weight:700;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.18);z-index:32}
+.player-remote-pill[hidden]{display:none!important}
+.player-remote-pill svg{width:13px;height:13px;flex:none}
+@media(max-width:760px){
+ body:not(.android-tv) .player-remote-pill{position:fixed;left:18px;bottom:calc(134px + var(--safe-bottom,0px));max-width:calc(100vw - 36px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;-webkit-backdrop-filter:blur(16px) saturate(160%);backdrop-filter:blur(16px) saturate(160%)}
+ html.keyboard-open body:not(.android-tv) .player-remote-pill{bottom:calc(128px + var(--safe-bottom,0px))}
+}
+@media(min-width:761px){
+ body:not(.android-tv) .player-remote-pill{position:fixed;right:20px;bottom:104px}
+}
+.devices-picker-footer{display:flex;flex-direction:column;gap:6px;padding-top:8px;border-top:1px solid var(--border);margin-top:4px}
+.devices-disconnect-btn{align-self:flex-start}
+/* 0.6.69 (Gus: "lets make swaps more universal"): every phone pop-up closes with a swipe down; a grab bar shows it. */
+body.phone-ui .modal::before{content:"";display:block;flex:none;width:38px;height:4px;border-radius:2px;background:currentColor;opacity:.22;margin:9px auto -4px}
+body.phone-ui .modal.breeze-playing-dragging{will-change:transform;user-select:none;transition:none}
+/* The song "…" menu is a bottom sheet on the phone. */
+body.phone-ui .modal-backdrop.modal-sheet-open{align-items:flex-end;padding:0}
+body.phone-ui .modal.modal-sheet{box-sizing:border-box;width:100%;max-width:none;margin:0;border-left:0;border-right:0;max-height:calc(88dvh - var(--safe-top,0px));border-radius:24px 24px 0 0;border-bottom:0;padding-bottom:var(--safe-bottom,0px);animation:breeze-sheet-up .22s cubic-bezier(.2,.8,.2,1)}
+body.phone-ui .modal.modal-sheet .modal-header{padding-top:14px}
+@keyframes breeze-sheet-up{from{transform:translate3d(0,48px,0);opacity:.5}to{transform:none;opacity:1}}
+@media(prefers-reduced-motion:reduce){body.phone-ui .modal.modal-sheet{animation:none}}
+
+/* 0.6.76 (Gus): "when i close the session, i want the player gone … it should show up again when i play a song".
+   With nothing loaded the phone has no mini player; it returns with the next song. */
+html[data-playback-state=idle] body.phone-ui .player-bar{display:none!important}
+html[data-playback-state=idle] body.phone-ui .main-panel{--phone-chrome-clearance:calc(84px + var(--safe-bottom,0px))}

@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="intro_skip">Skip</string>
+    <string name="intro_skip_description">Skip Breeze intro</string>
+    <string name="back_to_leave">Press Back again to leave Breeze</string>
+    <string name="resuming_audio">Resuming audio…</string>
+    <string name="offline_downloads">Offline downloads</string>
+    <string name="saving_audio">Saving audio</string>
+    <string name="preparing_offline_audio">Preparing offline audio</string>
+    <string name="saving_offline_progress">%1$d%% · saving for offline listening</string>
+    <string name="action_like">Like</string>
+    <string name="action_unlike">Unlike</string>
+    <string name="action_dislike">Dislike &amp; skip</string>
+    <string name="action_mode_off">Playback order: Normal</string>
+    <string name="action_mode_repeat_one">Repeat 1</string>
+    <string name="action_mode_repeat_all">Repeat all</string>
+    <string name="action_mode_shuffle">Shuffle</string>
+    <string name="lock_screen_close">Show notifications</string>
+    <string name="lock_screen_open_app">Open Breeze</string>
+    <string name="lock_screen_previous">Previous track</string>
+    <string name="lock_screen_next">Next track</string>
+    <string name="lock_screen_play">Play</string>
+    <string name="lock_screen_pause">Pause</string>
+    <string name="lock_screen_seek">Playback position</string>
+    <string name="lock_screen_mode_off">Normal</string>
+    <string name="lock_screen_mode_repeat_one">Repeat 1</string>
+    <string name="lock_screen_mode_repeat_all">Repeat all</string>
+    <string name="lock_screen_mode_shuffle">Shuffle</string>
+    <string name="lock_screen_buffering">Loading audio…</string>
+    <string name="remote_playing_on">Playing on %1$s</string>
+    <string name="lock_screen_timer_label">Sleep in %1$s</string>
+    <string name="action_seek_back_15">Rewind 15s</string>
+    <string name="action_seek_forward_30">Forward 30s</string>
+    <string name="action_podcast_speed">Speed %1$s</string>
+    <string name="lock_screen_back_15">Rewind 15 seconds</string>
+    <string name="lock_screen_forward_30">Forward 30 seconds</string>
+    <string name="lock_screen_speed">Playback speed: %1$s</string>
+    <!-- 0.6.29 home screen widget -->
+    <string name="widget_label_small">Breeze player (4×1)</string>
+    <string name="widget_label_large">Breeze player (4×2)</string>
+    <string name="widget_description_small">Artwork, title and play controls in a slim row.</string>
+    <string name="widget_description_large">Larger artwork with title and play controls.</string>
+    <string name="widget_idle_title">Breeze</string>
+    <string name="widget_idle_subtitle">Tap to open and start listening</string>
+    <string name="widget_loading">Loading audio…</string>
+    <string name="widget_open_app">Open Breeze</string>
+</resources>

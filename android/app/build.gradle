@@ -1,0 +1,60 @@
+plugins { id 'com.android.application' }
+
+android {
+    namespace 'app.melo.music'
+    compileSdk 36
+    defaultConfig {
+        applicationId 'app.melo.music.next'
+        minSdk 26
+        targetSdk 35
+        versionCode 87
+        versionName '0.6.77'
+        testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
+        // Sharing is held for the later remote releases. Keep these gates off in every build type.
+        buildConfigField 'boolean', 'PROFILE_SYNC_ENABLED', 'false'
+        buildConfigField 'boolean', 'REMOTE_CONTROL_ENABLED', 'false'
+        buildConfigField 'String', 'CLOUD_API_BASE', '"https://breeze-cloud.gustavray42.workers.dev"'
+        buildConfigField 'boolean', 'CLOUD_GOOGLE_ENABLED', 'false'
+    }
+    buildFeatures { buildConfig true }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+        coreLibraryDesugaringEnabled true
+    }
+    buildTypes { release { minifyEnabled false } }
+    testOptions {
+        unitTests.includeAndroidResources = true
+        unitTests.all {
+            jvmArgs '--add-opens=java.base/java.lang=ALL-UNNAMED', '--add-opens=java.base/java.util=ALL-UNNAMED',
+                    '--add-opens=java.base/java.io=ALL-UNNAMED', '--add-opens=java.base/java.net=ALL-UNNAMED',
+                    '--add-opens=java.base/jdk.internal.access=ALL-UNNAMED'
+        }
+    }
+    packaging { resources { excludes += ['META-INF/DEPENDENCIES', 'META-INF/LICENSE*', 'META-INF/NOTICE*', 'META-INF/versions/9/OSGI-INF/MANIFEST.MF'] } }
+}
+
+// Sync (not Copy) so files removed from public/ also leave the APK.
+tasks.register('copyWebAssets', Sync) {
+    from '../../public'
+    into 'src/main/assets'
+}
+tasks.named('preBuild').configure { dependsOn 'copyWebAssets' }
+
+dependencies {
+    implementation 'androidx.webkit:webkit:1.14.0'
+    implementation 'androidx.work:work-runtime:2.10.1'
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.robolectric:robolectric:4.17'
+    testImplementation 'androidx.work:work-testing:2.10.1'
+    androidTestImplementation 'androidx.test:runner:1.6.2'
+    androidTestImplementation 'junit:junit:4.13.2'
+    implementation 'androidx.media3:media3-exoplayer:1.11.1'
+    implementation 'androidx.media3:media3-exoplayer-dash:1.11.1'
+    implementation 'androidx.media3:media3-exoplayer-hls:1.11.1'
+    implementation 'androidx.media3:media3-session:1.11.1'
+    implementation 'com.github.teamnewpipe:NewPipeExtractor:v0.26.5'
+    implementation 'com.squareup.okhttp3:okhttp:4.12.0'
+    implementation 'com.journeyapps:zxing-android-embedded:4.3.0'
+    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs_nio:2.1.5'
+}
