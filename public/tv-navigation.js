@@ -33,6 +33,8 @@ import {localizeStatic, t as tr} from './i18n.js';
     return getComputedStyle(element).visibility !== 'hidden';
   }
   function scope() {
+    var m3Menu = document.getElementById('m3-menu-backdrop');
+    if (m3Menu && !m3Menu.classList.contains('hidden') && !m3Menu.hidden) return m3Menu;
     var modal = document.getElementById('modal-backdrop');
     if (modal && !modal.classList.contains('hidden') && !modal.hidden) return document.getElementById('modal');
     var queue = document.querySelector('.breeze-queue-backdrop');

@@ -80,8 +80,19 @@ public final class PlaybackService extends MediaSessionService {
     NativeSessionPlayer sessionPlayer;
     ExoPlayer player;
     PlaybackReactions reactions;
-    final VolumeNormalizer volumeNormalizer = new VolumeNormalizer();
+    VolumeNormalizer volumeNormalizer = new VolumeNormalizer();
     AudioEqualizer equalizer;
+    private float masterVolume = 1.0f;
+    private int crossfadeSeconds;
+    private ExoPlayer crossfadePlayer;
+    private VolumeNormalizer crossfadeNormalizer;
+    private PreparedNext crossfadeTarget;
+    private boolean crossfadeArmed;
+    private boolean crossfading;
+    private long crossfadeStartMs;
+    private long crossfadeDurationMs;
+    private Player.Listener crossfadeErrorListener;
+    private final Runnable crossfadeMonitor = this::pollCrossfade;
     private final CopyOnWriteArraySet<StateListener> stateListeners = new CopyOnWriteArraySet<>();
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
@@ -196,24 +207,10 @@ public final class PlaybackService extends MediaSessionService {
         playbackCache = PlaybackCache.get(this);
         DownloadStore.get(this).refreshCacheBudget();
         volumeNormalizer.enabled = getSharedPreferences("playback", MODE_PRIVATE).getBoolean("normalization", true);
+        crossfadeSeconds = CrossfadePolicy.sanitizeSeconds(getSharedPreferences("playback", MODE_PRIVATE).getInt("crossfadeSeconds", 0));
         equalizer = new AudioEqualizer(this);
         podcastSpeed = sanitizePodcastSpeed(getSharedPreferences("playback", MODE_PRIVATE).getFloat("podcastSpeed", 1.0f));
-        DefaultRenderersFactory renderers = new DefaultRenderersFactory(this) {
-            @Override protected AudioSink buildAudioSink(android.content.Context context,
-                    boolean enableFloatOutput, boolean enableAudioOutputPlaybackParams) {
-                // Match Media3's stock sink setup, adding only an optional PCM effect.
-                // setAudioProcessors retains its default conversion/timing/speed chain.
-                return new DefaultAudioSink.Builder(context)
-                        .setEnableFloatOutput(enableFloatOutput)
-                        .setEnableAudioOutputPlaybackParameters(enableAudioOutputPlaybackParams)
-                        .setAudioProcessors(new AudioProcessor[] { volumeNormalizer }).build();
-            }
-        };
-        player = new ExoPlayer.Builder(this, renderers).setMediaSourceFactory(new DefaultMediaSourceFactory(this)
-                .setDataSourceFactory(playbackCache.playbackFactory())).build();
-        player.setAudioAttributes(new AudioAttributes.Builder().setUsage(C.USAGE_MEDIA)
-                .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(), true);
-        player.setHandleAudioBecomingNoisy(true);
+        player = buildPlayer(volumeNormalizer, true);
         player.setWakeMode(C.WAKE_MODE_NETWORK);
         PendingIntent activity = PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class),
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
@@ -278,64 +275,95 @@ public final class PlaybackService extends MediaSessionService {
         // explicitly so MediaSessionService owns notifications and foreground lifetime.
         addSession(session);
         deadline = getSharedPreferences("playback", MODE_PRIVATE).getLong("deadline", 0);
-        player.addListener(new Player.Listener() {
-            @Override public void onAudioSessionIdChanged(int audioSessionId) {
-                if (!destroying && audioSessionId > 0 && equalizer != null) equalizer.attach(audioSessionId);
-            }
-            @Override public void onMediaItemTransition(@Nullable MediaItem mediaItem, int reason) {
-                handleMediaItemTransition(mediaItem, reason);
-            }
-            @Override public void onPlaybackStateChanged(int state) {
-                if (state == Player.STATE_READY && readyMs < 0) readyMs = SystemClock.elapsedRealtime() - requestedAt;
-                emit();
-                if (state == Player.STATE_ENDED && !loading && playRequested) { persistProfileProgress(true);exportCurrent(); advance(); }
-            }
-            @Override public void onPlayWhenReadyChanged(boolean playWhenReady, int reason) {
-                if (!playWhenReady && reason == Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS && playRequested && !destroying) {
-                    interruption.focusLost(SystemClock.elapsedRealtime());
-                    Log.i("BreezePlayback", "Paused by another app's audio; waiting to resume");
-                    checkInterruption();
-                }
-            }
-            @Override public void onPlaybackSuppressionReasonChanged(int reason) {
-                if (reason == Player.PLAYBACK_SUPPRESSION_REASON_TRANSIENT_AUDIO_FOCUS_LOSS) {
-                    interruption.suppressionStarted(SystemClock.elapsedRealtime());
-                    checkInterruption();
-                } else interruption.suppressionEnded();
-            }
-            @Override public void onIsPlayingChanged(boolean playing) {
-                emit();
-                if (playing) {schedulePreparation();ensureAutoplay(false);} else {cancelPreparation();if(player.getPlaybackState()!=Player.STATE_ENDED)persistProfileProgress(false);}
-            }
-            @Override public void onPlayerError(PlaybackException error) {
-                Log.e("BreezePlayback", "Playback error " + error.getErrorCodeName(), error);
-                clearPreparedMediaItems();
-                Throwable cause = error;
-                while (cause != null && !(cause instanceof HttpDataSource.InvalidResponseCodeException)) cause = cause.getCause();
-                if (!refreshedSource && currentSource != null && cause instanceof HttpDataSource.InvalidResponseCodeException
-                        && (((HttpDataSource.InvalidResponseCodeException) cause).responseCode == 403
-                        || ((HttpDataSource.InvalidResponseCodeException) cause).responseCode == 410)) {
-                    YouTubeRepository.forget(track.optString("id"), currentSourceQuality);
-                    play(object("id", track.optString("id"), "track", track, "quality", currentSourceQuality,
-                            "refreshRetry", true, "resumeAtMs", player.getCurrentPosition()), () -> { }, PlaybackService.this::reportError);
-                    return;
-                }
-                clearRecoveryForeground();
-                MainActivity.emitEvent(object("type", "error", "message", "Playback failed. Try another upload or retry this track."));
-            }
-        });
-        player.addAnalyticsListener(new AnalyticsListener() {
-            @Override public void onAudioPositionAdvancing(EventTime eventTime, long playoutStartSystemTimeMs) {
-                if (firstAudioMs >= 0 || requestedAt == 0) return;
-                firstAudioMs = SystemClock.elapsedRealtime() - requestedAt;
-                Log.i("BreezePlaybackTiming", object("trackId", track.optString("id"), "source", playbackSource,
-                        "resolvedMs", resolvedMs, "readyMs", readyMs, "firstAudioMs", firstAudioMs,
-                        "cachedBytesAtStart", cachedBytesAtStart, "quality", currentSourceQuality).toString());
-                emit();
-            }
-        });
+        player.addListener(mainPlayerListener);
+        player.addAnalyticsListener(mainAnalyticsListener);
         main.post(tick);
     }
+
+    private ExoPlayer buildPlayer(VolumeNormalizer normalizer, boolean handleAudioFocus) {
+        DefaultRenderersFactory renderers = new DefaultRenderersFactory(this) {
+            @Override protected AudioSink buildAudioSink(android.content.Context context,
+                    boolean enableFloatOutput, boolean enableAudioOutputPlaybackParams) {
+                // Match Media3's stock sink setup, adding only an optional PCM effect.
+                // setAudioProcessors retains its default conversion/timing/speed chain.
+                return new DefaultAudioSink.Builder(context)
+                        .setEnableFloatOutput(enableFloatOutput)
+                        .setEnableAudioOutputPlaybackParameters(enableAudioOutputPlaybackParams)
+                        .setAudioProcessors(new AudioProcessor[] { normalizer }).build();
+            }
+        };
+        ExoPlayer built = new ExoPlayer.Builder(this, renderers).setMediaSourceFactory(new DefaultMediaSourceFactory(this)
+                .setDataSourceFactory(playbackCache.playbackFactory())).build();
+        built.setAudioAttributes(new AudioAttributes.Builder().setUsage(C.USAGE_MEDIA)
+                .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(), handleAudioFocus);
+        built.setHandleAudioBecomingNoisy(handleAudioFocus);
+        return built;
+    }
+
+    private final Player.Listener mainPlayerListener = new Player.Listener() {
+        @Override public void onAudioSessionIdChanged(int audioSessionId) {
+            if (!destroying && audioSessionId > 0 && equalizer != null) equalizer.attach(audioSessionId);
+        }
+        @Override public void onMediaItemTransition(@Nullable MediaItem mediaItem, int reason) {
+            handleMediaItemTransition(mediaItem, reason);
+        }
+        @Override public void onPlaybackStateChanged(int state) {
+            if (state == Player.STATE_READY && readyMs < 0) readyMs = SystemClock.elapsedRealtime() - requestedAt;
+            emit();
+            if (state == Player.STATE_ENDED && !loading && playRequested) {
+                if (crossfading && crossfadeTarget != null && crossfadePlayer != null) {
+                    completeCrossfade();
+                    return;
+                }
+                persistProfileProgress(true); exportCurrent(); advance();
+            }
+        }
+        @Override public void onPlayWhenReadyChanged(boolean playWhenReady, int reason) {
+            if (!playWhenReady && reason == Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS && playRequested && !destroying) {
+                interruption.focusLost(SystemClock.elapsedRealtime());
+                Log.i("BreezePlayback", "Paused by another app's audio; waiting to resume");
+                checkInterruption();
+            }
+        }
+        @Override public void onPlaybackSuppressionReasonChanged(int reason) {
+            if (reason == Player.PLAYBACK_SUPPRESSION_REASON_TRANSIENT_AUDIO_FOCUS_LOSS) {
+                interruption.suppressionStarted(SystemClock.elapsedRealtime());
+                checkInterruption();
+            } else interruption.suppressionEnded();
+        }
+        @Override public void onIsPlayingChanged(boolean playing) {
+            emit();
+            if (playing) {schedulePreparation();ensureAutoplay(false);} else {cancelPreparation();if(player.getPlaybackState()!=Player.STATE_ENDED)persistProfileProgress(false);}
+        }
+        @Override public void onPlayerError(PlaybackException error) {
+            Log.e("BreezePlayback", "Playback error " + error.getErrorCodeName(), error);
+            cancelCrossfade();
+            clearPreparedMediaItems();
+            Throwable cause = error;
+            while (cause != null && !(cause instanceof HttpDataSource.InvalidResponseCodeException)) cause = cause.getCause();
+            if (!refreshedSource && currentSource != null && cause instanceof HttpDataSource.InvalidResponseCodeException
+                    && (((HttpDataSource.InvalidResponseCodeException) cause).responseCode == 403
+                    || ((HttpDataSource.InvalidResponseCodeException) cause).responseCode == 410)) {
+                YouTubeRepository.forget(track.optString("id"), currentSourceQuality);
+                play(object("id", track.optString("id"), "track", track, "quality", currentSourceQuality,
+                        "refreshRetry", true, "resumeAtMs", player.getCurrentPosition()), () -> { }, PlaybackService.this::reportError);
+                return;
+            }
+            clearRecoveryForeground();
+            MainActivity.emitEvent(object("type", "error", "message", "Playback failed. Try another upload or retry this track."));
+        }
+    };
+
+    private final AnalyticsListener mainAnalyticsListener = new AnalyticsListener() {
+        @Override public void onAudioPositionAdvancing(EventTime eventTime, long playoutStartSystemTimeMs) {
+            if (firstAudioMs >= 0 || requestedAt == 0) return;
+            firstAudioMs = SystemClock.elapsedRealtime() - requestedAt;
+            Log.i("BreezePlaybackTiming", object("trackId", track.optString("id"), "source", playbackSource,
+                    "resolvedMs", resolvedMs, "readyMs", readyMs, "firstAudioMs", firstAudioMs,
+                    "cachedBytesAtStart", cachedBytesAtStart, "quality", currentSourceQuality).toString());
+            emit();
+        }
+    };
 
     private final Runnable tick = new Runnable() {
         @Override public void run() {
@@ -464,6 +492,7 @@ public final class PlaybackService extends MediaSessionService {
         queueIndex = queueState.index;
         queueRevision++;
         cancelResolution("Playback request was replaced.");
+        cancelCrossfade();
         cancelPreparation();
         AtomicBoolean answered = new AtomicBoolean();
         java.util.function.Consumer<String> fail = error -> { if (answered.compareAndSet(false, true)) failure.accept(error); };
@@ -643,6 +672,7 @@ public final class PlaybackService extends MediaSessionService {
     }
 
     private void cancelPreparation() {
+        cancelCrossfade();
         preparationGeneration++;
         main.removeCallbacks(prepareNext);
         if (preparationWriter != null) preparationWriter.cancel();
@@ -689,7 +719,14 @@ public final class PlaybackService extends MediaSessionService {
     private void schedulePreparation() {
         resolveAhead();
         main.removeCallbacks(prepareNext);
-        if (!roomFollower && player != null && player.isPlaying()) main.postDelayed(prepareNext, 1500);
+        if (!roomFollower && player != null && player.isPlaying()) {
+            main.postDelayed(prepareNext, 1500);
+            if (attachedNext != null && !crossfading && CrossfadePolicy.isEligible(crossfadeSeconds, track,
+                    attachedNext.resolvedTrack, repeat, roomFollower, personalPlayback != null, currentTrackDurationMs())) {
+                main.removeCallbacks(crossfadeMonitor);
+                main.post(crossfadeMonitor);
+            }
+        }
     }
 
     private int pickUpcomingIndex(boolean manual) {
@@ -805,6 +842,18 @@ public final class PlaybackService extends MediaSessionService {
         });
     };
 
+    private MediaItem buildPreparedMediaItem(PreparedNext prepared) {
+        boolean liked = reactions != null && reactions.isLiked(prepared.trackId);
+        MediaMetadata meta = buildSessionMetadata(this, prepared.resolvedTrack, liked);
+        return new MediaItem.Builder()
+                .setMediaId(prepared.trackId)
+                .setUri(prepared.sourceUri)
+                .setCustomCacheKey(prepared.cacheKey)
+                .setMediaMetadata(meta)
+                .setTag(prepared)
+                .build();
+    }
+
     private void attachPreparedNext(PreparedNext prepared) {
         if (destroying || player == null || loading || !playRequested || !player.isPlaying()) return;
         if (prepared.prepGeneration != preparationGeneration || prepared.queueGeneration != generation
@@ -817,16 +866,216 @@ public final class PlaybackService extends MediaSessionService {
 
         clearPreparedMediaItems();
         attachedNext = prepared;
-        boolean liked = reactions != null && reactions.isLiked(prepared.trackId);
-        MediaMetadata meta = buildSessionMetadata(this, prepared.resolvedTrack, liked);
-        MediaItem nextItem = new MediaItem.Builder()
-                .setMediaId(prepared.trackId)
-                .setUri(prepared.sourceUri)
-                .setCustomCacheKey(prepared.cacheKey)
-                .setMediaMetadata(meta)
-                .setTag(prepared)
-                .build();
-        player.addMediaItem(nextItem);
+        if (CrossfadePolicy.isEligible(crossfadeSeconds, track, prepared.resolvedTrack, repeat,
+                roomFollower, personalPlayback != null, currentTrackDurationMs())) {
+            main.removeCallbacks(crossfadeMonitor);
+            main.post(crossfadeMonitor);
+            return;
+        }
+        player.addMediaItem(buildPreparedMediaItem(prepared));
+    }
+
+    private void armCrossfadePlayer(PreparedNext next) {
+        if (destroying || player == null || crossfadeArmed || next == null) return;
+        crossfadeArmed = true;
+        crossfadeTarget = next;
+        try {
+            VolumeNormalizer nextNormalizer = new VolumeNormalizer();
+            nextNormalizer.enabled = volumeNormalizer.enabled;
+            ExoPlayer nextPlayer = buildPlayer(nextNormalizer, false);
+            nextPlayer.setVolume(0f);
+            Player.Listener errorListener = new Player.Listener() {
+                @Override public void onPlayerError(PlaybackException error) {
+                    Log.w("BreezePlayback", "Crossfade player failed; falling back to normal transition", error);
+                    fallbackFromCrossfade();
+                }
+            };
+            nextPlayer.addListener(errorListener);
+            crossfadeNormalizer = nextNormalizer;
+            crossfadeErrorListener = errorListener;
+            crossfadePlayer = nextPlayer;
+            nextPlayer.setMediaItem(buildPreparedMediaItem(next));
+            nextPlayer.prepare();
+        } catch (Throwable unavailable) {
+            Log.w("BreezePlayback", "Could not initialize crossfade player; falling back to normal transition", unavailable);
+            fallbackFromCrossfade();
+        }
+    }
+
+    private void pollCrossfade() {
+        main.removeCallbacks(crossfadeMonitor);
+        if (destroying || player == null || loading || !playRequested || attachedNext == null) {
+            cancelCrossfade();
+            return;
+        }
+        if (!player.isPlaying()) {
+            if (player.getPlaybackState() == Player.STATE_BUFFERING && player.getPlayWhenReady()) {
+                main.postDelayed(crossfadeMonitor, 150L);
+                return;
+            }
+            cancelCrossfade();
+            return;
+        }
+        long durationMs = currentTrackDurationMs();
+        if (!CrossfadePolicy.isEligible(crossfadeSeconds, track, attachedNext.resolvedTrack, repeat,
+                roomFollower, personalPlayback != null, durationMs)) {
+            fallbackFromCrossfade();
+            return;
+        }
+        long crossfadeMs = crossfadeSeconds * 1000L;
+        long posMs = Math.max(0L, player.getCurrentPosition());
+        long remainingMs = Math.max(0L, durationMs - posMs);
+
+        if (!crossfading && player != null) {
+            masterVolume = CrossfadePolicy.clampVolume(player.getVolume());
+        }
+        if (!crossfading) {
+            if (!crossfadeArmed && remainingMs <= crossfadeMs + 2500L) {
+                Log.i("BreezePlayback", "Crossfade arming next=" + attachedNext.trackId + " remainingMs=" + remainingMs);
+                armCrossfadePlayer(attachedNext);
+            }
+            if (remainingMs <= crossfadeMs) {
+                if (crossfadePlayer != null && crossfadePlayer.getPlaybackState() == Player.STATE_READY) {
+                    crossfading = true;
+                    crossfadeStartMs = SystemClock.elapsedRealtime();
+                    crossfadeDurationMs = Math.min(crossfadeMs, Math.max(500L, remainingMs));
+                    Log.i("BreezePlayback", "Crossfade started durationMs=" + crossfadeDurationMs + " next=" + attachedNext.trackId);
+                    crossfadePlayer.setVolume(0f);
+                    crossfadePlayer.play();
+                    main.postDelayed(crossfadeMonitor, 50L);
+                    return;
+                }
+                if (remainingMs <= 350L) {
+                    Log.i("BreezePlayback", "Crossfade fallback -> normal transition (next not ready)");
+                    fallbackFromCrossfade();
+                    return;
+                }
+                main.postDelayed(crossfadeMonitor, 100L);
+                return;
+            }
+            long waitMs = Math.max(150L, Math.min(1000L, remainingMs - crossfadeMs - 2000L));
+            main.postDelayed(crossfadeMonitor, waitMs);
+            return;
+        }
+
+        float p = Math.min(1f, (SystemClock.elapsedRealtime() - crossfadeStartMs) / (float) Math.max(1L, crossfadeDurationMs));
+        player.setVolume(CrossfadePolicy.outgoingGain(p, masterVolume));
+        if (crossfadePlayer != null) {
+            crossfadePlayer.setVolume(CrossfadePolicy.incomingGain(p, masterVolume));
+        }
+        if (p >= 1f || player.getPlaybackState() == Player.STATE_ENDED) {
+            completeCrossfade();
+        } else {
+            main.postDelayed(crossfadeMonitor, 50L);
+        }
+    }
+
+    private void fallbackFromCrossfade() {
+        PreparedNext next = attachedNext;
+        cancelCrossfade();
+        if (destroying || player == null || loading || !playRequested || next == null) return;
+        if (player.getCurrentMediaItem() != null && player.getMediaItemCount() == 1) {
+            player.addMediaItem(buildPreparedMediaItem(next));
+        }
+    }
+
+    private void completeCrossfade() {
+        main.removeCallbacks(crossfadeMonitor);
+        ExoPlayer outgoing = player;
+        ExoPlayer incoming = crossfadePlayer;
+        VolumeNormalizer nextNormalizer = crossfadeNormalizer;
+        PreparedNext next = crossfadeTarget != null ? crossfadeTarget : attachedNext;
+        Player.Listener errListener = crossfadeErrorListener;
+
+        crossfadePlayer = null;
+        crossfadeNormalizer = null;
+        crossfadeTarget = null;
+        crossfadeErrorListener = null;
+        crossfadeArmed = false;
+        crossfading = false;
+
+        if (destroying || incoming == null || next == null) {
+            if (incoming != null) {
+                try { incoming.release(); } catch (Throwable ignored) { }
+            }
+            if (outgoing != null) outgoing.setVolume(masterVolume);
+            return;
+        }
+
+        if (outgoing != null) {
+            try { outgoing.removeListener(mainPlayerListener); } catch (Throwable ignored) { }
+            try { outgoing.removeAnalyticsListener(mainAnalyticsListener); } catch (Throwable ignored) { }
+        }
+        if (errListener != null) {
+            try { incoming.removeListener(errListener); } catch (Throwable ignored) { }
+        }
+        incoming.setAudioAttributes(new AudioAttributes.Builder().setUsage(C.USAGE_MEDIA)
+                .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(), true);
+        incoming.setHandleAudioBecomingNoisy(true);
+        incoming.setWakeMode(C.WAKE_MODE_NETWORK);
+        incoming.setVolume(masterVolume);
+        incoming.addListener(mainPlayerListener);
+        incoming.addAnalyticsListener(mainAnalyticsListener);
+
+        player = incoming;
+        if (nextNormalizer != null) volumeNormalizer = nextNormalizer;
+        if (equalizer != null) {
+            int sid = incoming.getAudioSessionId();
+            if (sid > 0) equalizer.attach(sid);
+        }
+        sessionPlayer = new NativeSessionPlayer(player, this);
+        if (session != null) session.setPlayer(sessionPlayer);
+
+        if (outgoing != null) {
+            try { outgoing.stop(); outgoing.release(); } catch (Throwable ignored) { }
+        }
+        Log.i("BreezePlayback", "Crossfade completed -> " + next.trackId);
+        commitTransitionToPreparedNext(next, false);
+    }
+
+    void cancelCrossfade() {
+        main.removeCallbacks(crossfadeMonitor);
+        boolean wasActive = crossfading || crossfadeArmed || crossfadePlayer != null;
+        if (crossfadePlayer != null) {
+            if (crossfadeErrorListener != null) {
+                try { crossfadePlayer.removeListener(crossfadeErrorListener); } catch (Throwable ignored) { }
+            }
+            try { crossfadePlayer.stop(); crossfadePlayer.release(); } catch (Throwable ignored) { }
+            crossfadePlayer = null;
+        }
+        crossfadeErrorListener = null;
+        crossfadeNormalizer = null;
+        crossfadeTarget = null;
+        crossfadeArmed = false;
+        crossfading = false;
+        if (wasActive && player != null) {
+            try { player.setVolume(masterVolume); } catch (Throwable ignored) { }
+        }
+    }
+
+    int getCrossfadeSeconds() {
+        return crossfadeSeconds;
+    }
+
+    int setCrossfadeSeconds(int seconds) {
+        int clean = CrossfadePolicy.sanitizeSeconds(seconds);
+        if (clean != crossfadeSeconds) {
+            crossfadeSeconds = clean;
+            getSharedPreferences("playback", MODE_PRIVATE).edit().putInt("crossfadeSeconds", clean).apply();
+            cancelCrossfade();
+            clearPreparedMediaItems();
+            preparedQueueId = "";
+            schedulePreparation();
+        }
+        emit();
+        return crossfadeSeconds;
+    }
+
+    void setMasterVolume(float value) {
+        masterVolume = CrossfadePolicy.clampVolume(value);
+        if (!crossfading && player != null) {
+            player.setVolume(masterVolume);
+        }
     }
 
     private void handleMediaItemTransition(@Nullable MediaItem mediaItem, int reason) {
@@ -838,7 +1087,10 @@ public final class PlaybackService extends MediaSessionService {
             clearPreparedMediaItems();
             return;
         }
-        PreparedNext next = (PreparedNext) tag;
+        commitTransitionToPreparedNext((PreparedNext) tag, true);
+    }
+
+    private void commitTransitionToPreparedNext(PreparedNext next, boolean removePriorMediaItems) {
         if (deadline > 0 && System.currentTimeMillis() >= deadline) {
             clearPreparedMediaItems();
             expireTimer();
@@ -851,8 +1103,10 @@ public final class PlaybackService extends MediaSessionService {
             advance();
             return;
         }
-        int currentIdx = player.getCurrentMediaItemIndex();
-        if (currentIdx > 0) player.removeMediaItems(0, currentIdx);
+        if (removePriorMediaItems) {
+            int currentIdx = player.getCurrentMediaItemIndex();
+            if (currentIdx > 0) player.removeMediaItems(0, currentIdx);
+        }
         persistCompletedTrackProgress(track);
         if (next.cacheKey == null || !next.cacheKey.equals(currentCacheKey)) {
             exportCurrent();
@@ -940,6 +1194,7 @@ public final class PlaybackService extends MediaSessionService {
     }
     void seekSessionTo(long positionMs) {
         if (player == null || destroying) return;
+        cancelCrossfade();
         long target = Math.max(0, positionMs);
         if (isLoadedMediaCurrent()) {
             player.seekTo(target);
@@ -948,6 +1203,15 @@ public final class PlaybackService extends MediaSessionService {
             if (durationMs > 0) target = Math.min(target, durationMs);
             restoredPosition = target;
             savePlaybackState();
+        }
+        if (!destroying && player != null && !loading && player.isPlaying()) {
+            if (attachedNext != null && CrossfadePolicy.isEligible(crossfadeSeconds, track, attachedNext.resolvedTrack,
+                    repeat, roomFollower, personalPlayback != null, currentTrackDurationMs())) {
+                main.removeCallbacks(crossfadeMonitor);
+                main.post(crossfadeMonitor);
+            } else if (attachedNext == null) {
+                schedulePreparation();
+            }
         }
         emit();
     }
@@ -1464,7 +1728,7 @@ public final class PlaybackService extends MediaSessionService {
         try { queueState.replace(items,index,false);queueIndex=queueState.index;JSONObject restored=queueState.current();track=restored==null?new JSONObject():NativeQueue.copy(restored);
             quality=saved.optString("quality","high");repeat=saved.optString("repeat","off");shuffle=saved.optBoolean("shuffle");autoplay=saved.optBoolean("autoplay",true);autoplayConfigured=saved.optBoolean("autoplayConfigured");
             autoplayContext=NativeAutoplay.context(saved.optJSONObject("autoplayContext"));queueRevision=Math.max(0,saved.optLong("queueRevision"));restoredPosition=removedCurrent?0:Math.max(0,saved.optLong("positionMs"));recoverPlaying=!removedCurrent&&saved.optBoolean("active");
-            double savedVolume=saved.optDouble("volume",1);player.setVolume((float)(Double.isFinite(savedVolume)?Math.max(0,Math.min(1,savedVolume)):1));
+            double savedVolume=saved.optDouble("volume",1);setMasterVolume((float)(Double.isFinite(savedVolume)?Math.max(0,Math.min(1,savedVolume)):1));
             Log.i("BreezePlayback","Restored paused local queue entries="+queue.size()+" revision="+queueRevision);
         }catch(Exception invalid){queue.clear();queueIndex=queueState.index=-1;queueState.contentVersion++;track=new JSONObject();Log.w("BreezePlayback","Saved queue could not be restored");}
     }
@@ -1481,11 +1745,12 @@ public final class PlaybackService extends MediaSessionService {
         if (stateStore == null || player == null) return null;
         MediaItem item = player.getCurrentMediaItem();
         long position = item != null && item.mediaId.equals(track.optString("id")) ? player.getCurrentPosition() : restoredPosition;
+        float reportedVolume = crossfading ? masterVolume : player.getVolume();
         String core = object("version", 1, "index", queueIndex,
                 "positionMs", Math.max(0, position), "active", playRequested && (player.getPlayWhenReady() || awaitingNativeAudio()),
                 "queueRevision", queueRevision, "quality", quality, "repeat", repeat, "shuffle", shuffle,
                 "autoplay", autoplay, "autoplayConfigured", autoplayConfigured,
-                "autoplayContext", autoplayContext, "volume", player.getVolume()).toString();
+                "autoplayContext", autoplayContext, "volume", reportedVolume).toString();
         return core.substring(0, core.length() - 1) + ",\"queue\":" + cachedQueueJson() + "}";
     }
     private void savePlaybackState() {
@@ -1607,6 +1872,7 @@ public final class PlaybackService extends MediaSessionService {
 
     public void expireTimer() {
         if (deadline <= 0) return;
+        cancelCrossfade();
         clearInterruption();
         setTimer(0);
         generation++;
@@ -1716,18 +1982,22 @@ public final class PlaybackService extends MediaSessionService {
                 if (equalizer != null) equalizer.applyPayload(p);
                 emit();
                 return;
+            case "crossfade":
+                setCrossfadeSeconds(p.optInt("seconds", 0));
+                return;
             case "normalization":
                 volumeNormalizer.enabled=p.optBoolean("enabled",true);
+                if (crossfadeNormalizer != null) crossfadeNormalizer.enabled = volumeNormalizer.enabled;
                 getSharedPreferences("playback",MODE_PRIVATE).edit().putBoolean("normalization",volumeNormalizer.enabled).apply();break;
             case "volume":
-                double requestedVolume=p.optDouble("value",1);player.setVolume((float)(Double.isFinite(requestedVolume)?Math.max(0,Math.min(1,requestedVolume)):1));savePlaybackState();break;
+                double requestedVolume=p.optDouble("value",1);setMasterVolume((float)(Double.isFinite(requestedVolume)?Math.max(0,Math.min(1,requestedVolume)):1));savePlaybackState();break;
             case "timer":
                 long d = p.optLong("deadline", 0);
                 setTimer(d > System.currentTimeMillis() && d < System.currentTimeMillis() + 86_400_001 ? d : 0);
                 break;
             case "quality": cancelPreparation(); if (p.optString("value").matches("low|medium|high|ultra")) quality = p.optString("value"); break;
-            case "shuffle": cancelPreparation(); shuffle = p.optBoolean("value", false); break;
-            case "repeat": cancelPreparation(); if (p.optString("value").matches("off|all|one")) repeat = p.optString("value"); break;
+            case "shuffle": cancelPreparation(); shuffle = p.optBoolean("value", false); queueRevision++; savePlaybackState(); break;
+            case "repeat": cancelPreparation(); if (p.optString("value").matches("off|all|one")) repeat = p.optString("value"); queueRevision++; savePlaybackState(); break;
             case "autoplay": cancelPreparation(); autoplay = p.optBoolean("value", !autoplay); autoplayConfigured = true;if(!autoplay)cancelAutoplay();else ensureAutoplay(false);queueRevision++;savePlaybackState(); break;
             case "queueEdit": queueEdit(p); break;
             case "enqueue":
@@ -1768,13 +2038,14 @@ public final class PlaybackService extends MediaSessionService {
                 "duration", duration == C.TIME_UNSET ? track.optDouble("duration", 0) : duration / 1000.0,
                 "trackId", trackId, "track", track, "queueIndex", queueIndex,
                 "qualityLabel", qualityLabel, "deadline", deadline, "timerDeadline", deadline,
-                "volume", player.getVolume(), "quality", quality,
+                "volume", crossfading ? masterVolume : player.getVolume(), "quality", quality,
                 "normalization",volumeNormalizer.enabled,"normalizationActive",volumeNormalizer.enabled&&volumeNormalizer.processingPcm,
                 "normalizationFrames",volumeNormalizer.processedFrames,"normalizationGain",volumeNormalizer.appliedGain,
                 "shuffle", shuffle, "repeat", repeat, "playbackMode", playbackMode(),
                 "trackReaction", reaction, "pendingReactions", reactions == null ? new JSONObject() : reactions.pendingSnapshot(),
                 "lockScreenPlayer", lockScreenPlayerEnabled(this),
                 "podcastSpeed", podcastSpeed,
+                "crossfadeSeconds", crossfadeSeconds,
                 "equalizer", equalizer == null ? new JSONObject() : equalizer.toJson(),
                 "autoplay", autoplay, "autoplayConfigured", autoplayConfigured, "serviceAvailable", true,"queueRevision",queueRevision,"autoplayLoading",autoplayLoading,"autoplayError",autoplayError,"canNext",canNext(),"canPrevious",canPrevious());
         try { event.put("startup", object("resolvedMs", resolvedMs, "readyMs", readyMs, "firstAudioMs", firstAudioMs,
@@ -1853,6 +2124,7 @@ public final class PlaybackService extends MediaSessionService {
         try { HomeWidgets.onServiceStopped(this); } catch (Exception ignored) { }
         LockScreenPlayerActivity.dismissIfShowing();
         cancelAutoplay();releaseTransition();clearRecoveryForeground();autoplayWorker.shutdownNow();
+        cancelCrossfade();
         persistProfileProgress(false);profileWrites.shutdown();
         stateWrites.shutdown();
         try { stateWrites.awaitTermination(1500, java.util.concurrent.TimeUnit.MILLISECONDS); } catch (InterruptedException ignored) { }

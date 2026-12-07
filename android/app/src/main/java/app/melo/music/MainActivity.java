@@ -58,7 +58,7 @@ public final class MainActivity extends Activity {
     private BreezeUpdates androidUpdates;
     private boolean freshTask;
     private volatile boolean trustedPage;
-    private boolean pageReady, backPending;
+    private boolean pageReady, backPending, playbackServiceStartPending;
     private boolean televisionMode;
     private float safeTopDp;
     private float safeBottomDp;
@@ -255,7 +255,7 @@ public final class MainActivity extends Activity {
             systemBack = this::handleBack;
             getOnBackInvokedDispatcher().registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, systemBack);
         }
-        startService(new Intent(this, PlaybackService.class));
+        ensurePlaybackServiceStarted();
         captureCloudDeepLink(getIntent(), false);
         web.loadUrl(ORIGIN + "/index.html");
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
@@ -766,7 +766,7 @@ public final class MainActivity extends Activity {
                         case "health": reply(id, PlaybackService.object("youtubeAvailable", true,
                                 "platform", "android", "standalone", true, "version", BuildConfig.VERSION_NAME, "normalizationAvailable", true,
                                 "androidUpdates", true,
-                                "equalizerAvailable", true, "lyricsAvailable", true,
+                                "equalizerAvailable", true, "crossfadeAvailable", true, "lyricsAvailable", true,
                                 "downloads", !televisionMode, "searchPagination", true,
                                 "catalogAvailable", true, "cloudAccountAvailable",true,"cloudApiConfigured",!CloudAccountClient.resolveBase(MainActivity.this).isEmpty(),"togetherAvailable",true,"feedsAvailable",true,
                                 "exactAlarmsAllowed", SleepTimer.allowed(MainActivity.this),
@@ -892,8 +892,22 @@ public final class MainActivity extends Activity {
                             s.remoteCommand("equalizer", payload);
                             reply(requestId, s.equalizer == null ? new JSONObject() : s.equalizer.toJson(), null);
                         }); break;
+                        case "crossfade": withService(id, s -> {
+                            s.remoteCommand("crossfade", payload);
+                            reply(requestId, PlaybackService.object("seconds", s.getCrossfadeSeconds()), null);
+                        }); break;
+                        case "repeat": withService(id, s -> {
+                            s.remoteCommand("repeat", payload);
+                            try { reply(requestId, new JSONObject(PlaybackService.latestSnapshot), null); }
+                            catch (Exception ignored) { reply(requestId, true, null); }
+                        }); break;
+                        case "shuffle": withService(id, s -> {
+                            s.remoteCommand("shuffle", payload);
+                            try { reply(requestId, new JSONObject(PlaybackService.latestSnapshot), null); }
+                            catch (Exception ignored) { reply(requestId, true, null); }
+                        }); break;
                         case "normalization": withService(id, s -> { s.remoteCommand("normalization",payload); reply(requestId,true,null); }); break;
-                        case "volume": withService(id, s -> { s.player.setVolume((float) Math.max(0, Math.min(1, payload.optDouble("value", 1)))); reply(requestId, true, null); }); break;
+                        case "volume": withService(id, s -> { s.setMasterVolume((float) Math.max(0, Math.min(1, payload.optDouble("value", 1)))); reply(requestId, true, null); }); break;
                         case "timer": withService(id, s -> { s.setTimer(payload.optLong("deadline", 0)); reply(requestId, true, null); }); break;
                         case "queue": withService(id, s -> reply(requestId,s.setQueue(payload),null)); break;
                         case "playback": withService(id, s -> { s.emit();try{reply(requestId,new JSONObject(PlaybackService.latestSnapshot),null);}catch(Exception error){reply(requestId,null,"Playback state is unavailable.");} }); break;
@@ -985,12 +999,36 @@ public final class MainActivity extends Activity {
         super.onStop();
     }
 
+    static boolean tryStartService(Runnable starter) {
+        try {
+            starter.run();
+            return true;
+        } catch (IllegalStateException | SecurityException ignored) {
+            return false;
+        }
+    }
+
+    private void ensurePlaybackServiceStarted() {
+        if (PlaybackService.instance != null) {
+            playbackServiceStartPending = false;
+            return;
+        }
+        playbackServiceStartPending = !tryStartService(() -> startService(new Intent(this, PlaybackService.class)));
+    }
+
     @Override protected void onResume() {
         super.onResume();
         androidUpdates.resume();
-        if (PlaybackService.instance == null) startService(new Intent(this, PlaybackService.class));
+        ensurePlaybackServiceStarted();
         if (web != null) web.onResume();
         if (PlaybackService.instance != null) PlaybackService.instance.emit();
+    }
+
+    @Override public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus && (playbackServiceStartPending || PlaybackService.instance == null)) {
+            ensurePlaybackServiceStarted();
+        }
     }
 
     @Override protected void onDestroy() {

@@ -20,6 +20,7 @@ export const DEVICE_LOCAL_SETTING_KEYS = Object.freeze([
   'normalization',
   'lockScreenPlayer',
   'podcastSpeed',
+  'crossfadeSeconds',
   'equalizer',
   'enabledModes',
   'appLanguage',

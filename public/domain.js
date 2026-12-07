@@ -1,28 +1,75 @@
 import {safeCatalog,safeThumbnail,safeYoutubePodcastMetadata} from './catalog-schema.js';
 import {safePodcastTrack,safeSubscription,FEED_LIMITS} from './media-model.js';
 import {normalizeAccent} from './artwork-tint.js';
+import {findAutoEqPreset} from './autoeq-presets.js';
 export {safeCatalog} from './catalog-schema.js';
 export const STATE_VERSION = 1;
 export const TIMER_PRESETS = [10, 15, 20, 30, 45, 60, 120];
 export const QUALITIES = {low:{name:'Low',cap:64},medium:{name:'Medium',cap:96},high:{name:'High',cap:160},ultra:{name:'Ultra',cap:Infinity}};
 export const PODCAST_SPEEDS = Object.freeze([0.75, 1, 1.25, 1.5, 1.75, 2]);
-export const EQUALIZER_BANDS = Object.freeze([60, 230, 910, 3600, 14000]);
-export const EQUALIZER_BAND_LABELS = Object.freeze(['60 Hz', '230 Hz', '910 Hz', '3.6 kHz', '14 kHz']);
+export const CROSSFADE_OPTIONS = Object.freeze([0, 2, 4, 6]);
+export function normalizeCrossfadeSeconds(value) {
+  const num = Number(value);
+  if (!Number.isFinite(num) || num <= 0) return 0;
+  let best = 2, bestDiff = Infinity;
+  for (const candidate of [2, 4, 6]) {
+    const diff = Math.abs(num - candidate);
+    if (diff < bestDiff) { bestDiff = diff; best = candidate; }
+  }
+  return best;
+}
+export const LEGACY_EQUALIZER_BANDS = Object.freeze([60, 230, 910, 3600, 14000]);
+export const EQUALIZER_BANDS = Object.freeze([31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000]);
+export const EQUALIZER_BAND_LABELS = Object.freeze(['31 Hz', '62 Hz', '125 Hz', '250 Hz', '500 Hz', '1 kHz', '2 kHz', '4 kHz', '8 kHz', '16 kHz']);
 export const EQUALIZER_PRESETS = Object.freeze({
-  flat: Object.freeze([0, 0, 0, 0, 0]),
-  bass: Object.freeze([6, 4, 0, 0, 1]),
-  vocal: Object.freeze([-2, 0, 4, 5, 2]),
-  acoustic: Object.freeze([3, 2, 1, 3, 4]),
-  rock: Object.freeze([5, 2, -1, 3, 5]),
-  electronic: Object.freeze([6, 3, 0, 2, 5])
+  flat: Object.freeze([0, 0, 0, 0, 0, 0, 0, 0, 0, 0]),
+  bass: Object.freeze([6, 6, 5, 3, 1, 0, 0, 0, 1, 1]),
+  'deep-bass': Object.freeze([8, 7, 5, 2, 0, -1, 0, 1, 2, 2]),
+  'bass-reducer': Object.freeze([-6, -5, -4, -2, 0, 0, 1, 1, 0, 0]),
+  vocal: Object.freeze([-2, -2, -1, 0, 2, 4, 5, 4, 2, 1]),
+  acoustic: Object.freeze([3, 3, 2, 2, 1, 1, 2, 3, 4, 4]),
+  pop: Object.freeze([-1, 1, 3, 4, 3, 1, -1, 1, 2, 3]),
+  rock: Object.freeze([5, 5, 3, 1, -1, -1, 1, 3, 5, 5]),
+  electronic: Object.freeze([6, 6, 4, 2, 0, 0, 1, 2, 4, 5]),
+  'hip-hop': Object.freeze([6, 5, 3, 1, -1, 0, 2, 1, 3, 4]),
+  rnb: Object.freeze([4, 6, 4, 1, -1, 1, 2, 2, 3, 4]),
+  jazz: Object.freeze([3, 2, 1, 2, -1, -1, 0, 2, 3, 4]),
+  classical: Object.freeze([4, 3, 2, 1, -1, -1, 0, 2, 4, 5]),
+  metal: Object.freeze([5, 4, 2, -2, -3, 0, 3, 5, 4, 3]),
+  latin: Object.freeze([4, 3, 1, 0, -1, 1, 2, 3, 4, 3]),
+  lounge: Object.freeze([-2, -1, 1, 2, 3, 2, 0, -1, 1, 2]),
+  treble: Object.freeze([0, 0, 0, 0, 0, 1, 3, 5, 6, 6]),
+  'late-night': Object.freeze([4, 3, 2, 1, 0, 0, 1, 2, 3, 2]),
+  spoken: Object.freeze([-4, -3, -1, 1, 4, 5, 4, 2, -1, -2])
+});
+const LEGACY_EQUALIZER_PRESETS = Object.freeze({
+  flat: [0, 0, 0, 0, 0],
+  bass: [6, 4, 0, 0, 1],
+  vocal: [-2, 0, 4, 5, 2],
+  acoustic: [3, 2, 1, 3, 4],
+  rock: [5, 2, -1, 3, 5],
+  electronic: [6, 3, 0, 2, 5]
 });
 export const EQUALIZER_PRESET_LABELS = Object.freeze([
   ['flat', 'Flat'],
   ['bass', 'Bass boost'],
+  ['deep-bass', 'Deep bass'],
+  ['bass-reducer', 'Bass reducer'],
   ['vocal', 'Vocal'],
   ['acoustic', 'Acoustic'],
+  ['pop', 'Pop'],
   ['rock', 'Rock'],
   ['electronic', 'Electronic'],
+  ['hip-hop', 'Hip-Hop'],
+  ['rnb', 'R&B'],
+  ['jazz', 'Jazz'],
+  ['classical', 'Classical'],
+  ['metal', 'Metal'],
+  ['latin', 'Latin'],
+  ['lounge', 'Lounge / Chill'],
+  ['treble', 'Treble boost'],
+  ['late-night', 'Late night'],
+  ['spoken', 'Spoken / Podcast'],
   ['custom', 'Custom']
 ]);
 export const OPENING_ANIMATION_OPTIONS = Object.freeze(['wave', 'morph', 'bloom', 'cinema', 'random', 'off']);
@@ -44,25 +91,62 @@ export function formatPlaybackSpeed(value) {
   const speed = normalizePodcastSpeed(value);
   return Number.isInteger(speed * 10) ? `${speed.toFixed(1)}x` : `${speed.toFixed(2)}x`;
 }
+const clampEqDb = value => {
+  const n = Math.round(Number(value));
+  return Number.isFinite(n) ? Math.max(-12, Math.min(12, n)) : 0;
+};
+export function migrateLegacyEqualizerBands(fiveBands) {
+  const src = LEGACY_EQUALIZER_BANDS.map((_, i) => clampEqDb(Array.isArray(fiveBands) ? fiveBands[i] : 0));
+  return EQUALIZER_BANDS.map(targetHz => {
+    if (targetHz <= LEGACY_EQUALIZER_BANDS[0]) return src[0];
+    const last = LEGACY_EQUALIZER_BANDS.length - 1;
+    if (targetHz >= LEGACY_EQUALIZER_BANDS[last]) return src[last];
+    const logTarget = Math.log(targetHz);
+    for (let i = 0; i < last; i++) {
+      const low = LEGACY_EQUALIZER_BANDS[i], high = LEGACY_EQUALIZER_BANDS[i + 1];
+      if (targetHz <= high) {
+        const logLow = Math.log(low), logHigh = Math.log(high);
+        const fraction = (logTarget - logLow) / Math.max(1e-6, logHigh - logLow);
+        return clampEqDb(src[i] + (src[i + 1] - src[i]) * fraction);
+      }
+    }
+    return src[last];
+  });
+}
 export function normalizeEqualizer(input) {
   const raw = input && typeof input === 'object' && !Array.isArray(input) ? input : {};
   const enabled = !!raw.enabled;
-  const presetKey = typeof raw.preset === 'string' && (Object.hasOwn(EQUALIZER_PRESETS, raw.preset) || raw.preset === 'custom')
-    ? raw.preset : 'flat';
+  const rawPreset = typeof raw.preset === 'string' ? raw.preset.trim() : '';
+  const autoEq = rawPreset.startsWith('autoeq:') ? findAutoEqPreset(rawPreset) : null;
+  const presetKey = Object.hasOwn(EQUALIZER_PRESETS, rawPreset) || rawPreset === 'custom'
+    ? rawPreset
+    : autoEq ? `autoeq:${autoEq.id}` : 'flat';
   const rawBands = Array.isArray(raw.bands) ? raw.bands : null;
   let bands;
   if (rawBands && rawBands.length >= EQUALIZER_BANDS.length) {
-    bands = EQUALIZER_BANDS.map((_, i) => {
-      const n = Math.round(Number(rawBands[i]));
-      return Number.isFinite(n) ? Math.max(-12, Math.min(12, n)) : 0;
-    });
+    bands = EQUALIZER_BANDS.map((_, i) => clampEqDb(rawBands[i]));
+  } else if (rawBands && rawBands.length === LEGACY_EQUALIZER_BANDS.length) {
+    const legacy = rawBands.map(clampEqDb);
+    if (Object.hasOwn(LEGACY_EQUALIZER_PRESETS, presetKey)
+        && LEGACY_EQUALIZER_PRESETS[presetKey].every((v, i) => v === legacy[i])) {
+      bands = [...EQUALIZER_PRESETS[presetKey]];
+    } else {
+      bands = migrateLegacyEqualizerBands(legacy);
+    }
+  } else if (autoEq) {
+    bands = [...autoEq.bands];
   } else if (Object.hasOwn(EQUALIZER_PRESETS, presetKey)) {
     bands = [...EQUALIZER_PRESETS[presetKey]];
   } else {
-    bands = [0, 0, 0, 0, 0];
+    bands = new Array(EQUALIZER_BANDS.length).fill(0);
   }
-  const matched = Object.entries(EQUALIZER_PRESETS).find(([, vals]) => vals.every((v, i) => v === bands[i]))?.[0] || 'custom';
-  const preset = Object.hasOwn(EQUALIZER_PRESETS, presetKey) && matched === presetKey ? presetKey : matched;
+  let preset;
+  if (autoEq && autoEq.bands.every((v, i) => v === bands[i])) {
+    preset = `autoeq:${autoEq.id}`;
+  } else {
+    const matched = Object.entries(EQUALIZER_PRESETS).find(([, vals]) => vals.every((v, i) => v === bands[i]))?.[0] || 'custom';
+    preset = Object.hasOwn(EQUALIZER_PRESETS, presetKey) && matched === presetKey ? presetKey : matched;
+  }
   return { enabled, preset, bands };
 }
 import {
@@ -205,7 +289,7 @@ export function validateState(input) {
   const playlists=input.playlists.map(p=>{if(!p||typeof p.id!=='string'||typeof p.name!=='string'||!Array.isArray(p.tracks)||p.tracks.length>10000)throw new Error('Invalid playlist in backup.');return {id:p.id.slice(0,80),name:p.name.slice(0,100),description:String(p.description||'').slice(0,300),color:Number(p.color)||0,...(kinds.includes(p.kind)?{kind:p.kind}:{}),tracks:p.tracks.map(safeTrack).filter(Boolean)};});
   const s=input.settings||{}; const reactions={}; for(const [id,v] of Object.entries(input.reactions||{}).slice(0,20000))if(['like','dislike'].includes(v)&&/^[\w-]{1,80}$/.test(id))reactions[id]=v;
   const subscriptions=new Map((Array.isArray(input.subscriptions)?input.subscriptions:[]).slice(0,FEED_LIMITS.feeds).map(safeSubscription).filter(Boolean).map(f=>[f.id,f]));
-  const result=ensurePreferenceState({version:STATE_VERSION,playlists,reactions,subscriptions:[...subscriptions.values()],knownTracks:(Array.isArray(input.knownTracks)?input.knownTracks:[]).slice(0,10000).map(safeTrack).filter(Boolean),history:(Array.isArray(input.history)?input.history:[]).slice(0,100).map(safeTrack).filter(Boolean),searchHistory:input.searchHistory,settings:{theme:['light','dark','oled','system'].includes(s.theme)?s.theme:'light',accent:normalizeAccent(s.accent),oledArtworkTint:s.oledArtworkTint===true,liquidGlassSearch:s.liquidGlassSearch!==false,openingAnimation:normalizeOpeningAnimation(s.openingAnimation),quality:Object.hasOwn(QUALITIES,s.quality)?s.quality:'high',normalization:s.normalization!==false,personalization:s.personalization!==false,autoplay:s.autoplay!==false,lockScreenPlayer:s.lockScreenPlayer!==false,discovery:['familiar','balanced','discover'].includes(s.discovery)?s.discovery:'balanced',allowRepeats:s.allowRepeats!==false,musicRegion:normalizeRegionCode(s.musicRegion),volume:Number.isFinite(Number(s.volume??0.7))?Math.min(1,Math.max(0,Number(s.volume??0.7))):0.7,podcastSpeed:normalizePodcastSpeed(s.podcastSpeed),equalizer:normalizeEqualizer(s.equalizer),appLanguage:['en','pt-BR'].includes(s.appLanguage)?s.appLanguage:'system',cloudFolderEnabled:!!s.cloudFolderEnabled,enabledModes:normalizeEnabledModes(s.enabledModes)},preferences:input.preferences});
+  const result=ensurePreferenceState({version:STATE_VERSION,playlists,reactions,subscriptions:[...subscriptions.values()],knownTracks:(Array.isArray(input.knownTracks)?input.knownTracks:[]).slice(0,10000).map(safeTrack).filter(Boolean),history:(Array.isArray(input.history)?input.history:[]).slice(0,100).map(safeTrack).filter(Boolean),searchHistory:input.searchHistory,settings:{theme:['light','dark','oled','system'].includes(s.theme)?s.theme:'light',accent:normalizeAccent(s.accent),oledArtworkTint:s.oledArtworkTint===true,liquidGlassSearch:s.liquidGlassSearch!==false,openingAnimation:normalizeOpeningAnimation(s.openingAnimation),quality:Object.hasOwn(QUALITIES,s.quality)?s.quality:'high',normalization:s.normalization!==false,personalization:s.personalization!==false,autoplay:s.autoplay!==false,lockScreenPlayer:s.lockScreenPlayer!==false,discovery:['familiar','balanced','discover'].includes(s.discovery)?s.discovery:'balanced',allowRepeats:s.allowRepeats!==false,musicRegion:normalizeRegionCode(s.musicRegion),volume:Number.isFinite(Number(s.volume??0.7))?Math.min(1,Math.max(0,Number(s.volume??0.7))):0.7,podcastSpeed:normalizePodcastSpeed(s.podcastSpeed),crossfadeSeconds:normalizeCrossfadeSeconds(s.crossfadeSeconds),equalizer:normalizeEqualizer(s.equalizer),appLanguage:['en','pt-BR'].includes(s.appLanguage)?s.appLanguage:'system',cloudFolderEnabled:!!s.cloudFolderEnabled,enabledModes:normalizeEnabledModes(s.enabledModes)},preferences:input.preferences});
   const stats=input.listeningStats&&typeof input.listeningStats==='object'&&!Array.isArray(input.listeningStats)?input.listeningStats:{};
   for(const [id,v] of Object.entries(stats).slice(-5000)){if(!cleanId(id)||!v||typeof v!=='object')continue;result.listeningStats[id]={seconds:Math.min(1e8,Math.max(0,finite(v.seconds))),plays:Math.min(1e6,Math.max(0,Math.floor(finite(v.plays)))),skips:Math.min(1e6,Math.max(0,Math.floor(finite(v.skips)))),completions:Math.min(1e6,Math.max(0,Math.floor(finite(v.completions)))),lastPlayed:Math.max(0,finite(v.lastPlayed)),kind:kinds.includes(v.kind)?v.kind:'music'};}
   const resume=input.resume&&typeof input.resume==='object'&&!Array.isArray(input.resume)?input.resume:{};

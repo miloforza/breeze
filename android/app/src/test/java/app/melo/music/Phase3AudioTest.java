@@ -222,7 +222,9 @@ public final class Phase3AudioTest {
     }
 
     @Test public void equalizerInterpolatesBandsHandlesFailureSafelyAndPersistsIndependently() throws Exception {
-        FakeEqBackend fake = new FakeEqBackend(new int[] { 60, 230, 910, 3600, 14000 }, (short) -1200, (short) 1200);
+        FakeEqBackend fake = new FakeEqBackend(
+                new int[] { 31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000 },
+                (short) -1200, (short) 1200);
         AudioEqualizer eq = new AudioEqualizer(
                 context.getSharedPreferences("playback", Context.MODE_PRIVATE),
                 sessionId -> fake);
@@ -235,19 +237,50 @@ public final class Phase3AudioTest {
         assertTrue(fake.enabled);
         assertEquals("bass", eq.getPreset());
         assertEquals(600, fake.levels[0]);
-        assertEquals(400, fake.levels[1]);
-        assertEquals(0, fake.levels[2]);
-        assertEquals(0, fake.levels[3]);
+        assertEquals(600, fake.levels[1]);
+        assertEquals(500, fake.levels[2]);
+        assertEquals(300, fake.levels[3]);
         assertEquals(100, fake.levels[4]);
+        assertEquals(0, fake.levels[5]);
+
+        // AutoEq preset slug is preserved when bands match.
+        eq.applyPayload(PlaybackService.object(
+                "preset", "autoeq:sony-wh-1000xm4",
+                "bands", new JSONArray(new int[] { -4, -5, -4, -2, 1, 2, 4, 3, 2, 3 })));
+        assertEquals("autoeq:sony-wh-1000xm4", eq.getPreset());
+        assertEquals(-400, fake.levels[0]);
 
         // Custom band change updates preset to "custom" and clamps values.
-        eq.applyPayload(PlaybackService.object("bands", new JSONArray().put(20).put(0).put(-15).put(2).put(3)));
+        eq.applyPayload(PlaybackService.object("bands", new JSONArray(new int[] { 20, 0, -15, 2, 3, 0, 0, 0, 0, 0 })));
         assertEquals("custom", eq.getPreset());
-        assertArrayEquals(new int[] { 12, 0, -12, 2, 3 }, eq.getBands());
+        assertArrayEquals(new int[] { 12, 0, -12, 2, 3, 0, 0, 0, 0, 0 }, eq.getBands());
         assertEquals(1200, fake.levels[0]);
         assertEquals(-1200, fake.levels[2]);
 
-        // Failing hardware audiofx backend never throws and leaves audio path unblocked.
+        // Primary 10-band failure falls back transparently to 5-band backend without throwing.
+        FakeEqBackend fallback = new FakeEqBackend(new int[] { 60, 230, 910, 3600, 14000 }, (short) -1200, (short) 1200);
+        AudioEqualizer withFallback = new AudioEqualizer(
+                null,
+                sessionId -> { throw new UnsupportedOperationException("No DynamicsProcessing"); },
+                sessionId -> fallback);
+        withFallback.attach(77);
+        assertFalse(withFallback.isHardwareFailed());
+        assertEquals("equalizer", withFallback.getBackendName());
+
+        // Legacy 5-band preferences migrate cleanly on restore.
+        context.getSharedPreferences("playback_legacy", Context.MODE_PRIVATE).edit()
+                .putBoolean("eq_enabled", true)
+                .putString("eq_preset", "custom")
+                .putString("eq_bands", "6,0,0,0,-6")
+                .commit();
+        AudioEqualizer migrated = new AudioEqualizer(
+                context.getSharedPreferences("playback_legacy", Context.MODE_PRIVATE),
+                sessionId -> fake);
+        assertEquals(10, migrated.getBands().length);
+        assertEquals(6, migrated.getBands()[0]);
+        assertEquals(-6, migrated.getBands()[9]);
+
+        // Failing both primary and fallback never throws and leaves audio path unblocked.
         AudioEqualizer failing = new AudioEqualizer(null, sessionId -> {
             throw new UnsupportedOperationException("No hardware EQ");
         });
@@ -258,7 +291,7 @@ public final class Phase3AudioTest {
         // Service persistence + independence from normalization and volume.
         PlaybackService service = Robolectric.buildService(PlaybackService.class).create().get();
         try {
-            service.player.setVolume(0.35f);
+            service.setMasterVolume(0.35f);
             service.remoteCommand("normalization", PlaybackService.object("enabled", false));
             service.remoteCommand("equalizer", PlaybackService.object("enabled", true, "preset", "vocal"));
             JSONObject snap = new JSONObject(PlaybackService.latestSnapshot);
@@ -268,6 +301,157 @@ public final class Phase3AudioTest {
             assertEquals(0.35f, service.player.getVolume(), 0.001f);
         } finally {
             service.onDestroy();
+        }
+    }
+
+    @Test public void crossfadePolicyGatesMusicOnlyComputesEqualPowerAndRestoresVolumeOnCancel() throws Exception {
+        assertEquals(0, CrossfadePolicy.sanitizeSeconds(0));
+        assertEquals(0, CrossfadePolicy.sanitizeSeconds(-2));
+        assertEquals(4, CrossfadePolicy.sanitizeSeconds(3));
+        assertEquals(6, CrossfadePolicy.sanitizeSeconds(6));
+
+        JSONObject music1 = demoTrack("first-light", "m1", "Song 1");
+        JSONObject music2 = demoTrack("slow-orbit", "m2", "Song 2");
+        JSONObject pod = podcastTrack("podtrack001", "p1", "Episode 1");
+        JSONObject quran = PlaybackService.object("id", "q1", "kind", "quran", "title", "Surah");
+
+        assertTrue(CrossfadePolicy.isEligible(4, music1, music2, "off", false, false, 60_000L));
+        assertFalse(CrossfadePolicy.isEligible(0, music1, music2, "off", false, false, 60_000L));
+        assertFalse(CrossfadePolicy.isEligible(4, music1, pod, "off", false, false, 60_000L));
+        assertFalse(CrossfadePolicy.isEligible(4, pod, music2, "off", false, false, 60_000L));
+        assertFalse(CrossfadePolicy.isEligible(4, music1, quran, "off", false, false, 60_000L));
+        assertFalse(CrossfadePolicy.isEligible(4, music1, music2, "one", false, false, 60_000L));
+        assertFalse(CrossfadePolicy.isEligible(4, music1, music2, "off", true, false, 60_000L));
+        assertFalse(CrossfadePolicy.isEligible(4, music1, music2, "off", false, true, 60_000L));
+        assertFalse(CrossfadePolicy.isEligible(6, music1, music2, "off", false, false, 15_000L));
+
+        assertEquals(0.8f, CrossfadePolicy.outgoingGain(0f, 0.8f), 0.001f);
+        assertEquals(0.0f, CrossfadePolicy.outgoingGain(1f, 0.8f), 0.001f);
+        assertEquals(0.0f, CrossfadePolicy.incomingGain(0f, 0.8f), 0.001f);
+        assertEquals(0.8f, CrossfadePolicy.incomingGain(1f, 0.8f), 0.001f);
+
+        PlaybackService service = Robolectric.buildService(PlaybackService.class).create().get();
+        try {
+            service.setMasterVolume(0.6f);
+            service.remoteCommand("crossfade", PlaybackService.object("seconds", 4));
+            assertEquals(4, service.getCrossfadeSeconds());
+            JSONObject snap = new JSONObject(PlaybackService.latestSnapshot);
+            assertEquals(4, snap.getInt("crossfadeSeconds"));
+            assertEquals(0.6, snap.getDouble("volume"), 0.001);
+
+            service.player.setVolume(0.15f);
+            java.lang.reflect.Field f = PlaybackService.class.getDeclaredField("crossfading");
+            f.setAccessible(true);
+            f.setBoolean(service, true);
+            service.cancelCrossfade();
+            assertEquals(0.6f, service.player.getVolume(), 0.001f);
+        } finally {
+            service.onDestroy();
+        }
+    }
+
+    @Test public void crossfadeArmsStartsFadesAndHandsOffCleanlyEvenAfterSeek() throws Exception {
+        PlaybackService service = Robolectric.buildService(PlaybackService.class).create().get();
+        try {
+            JSONObject first = demoTrack("first-light", "cf-slot-1", "First light");
+            JSONObject second = demoTrack("slow-orbit", "cf-slot-2", "Slow orbit");
+            JSONArray q = new JSONArray().put(first).put(second);
+
+            service.setMasterVolume(0.7f);
+            service.remoteCommand("crossfade", PlaybackService.object("seconds", 4));
+            service.play(PlaybackService.object("id", "first-light", "track", first, "tracks", q, "index", 0, "autoplay", false),
+                    () -> { }, err -> fail(err));
+            settle();
+            awaitPlaying(service);
+
+            Field prepField = PlaybackService.class.getDeclaredField("prepareNext");
+            prepField.setAccessible(true);
+            ((Runnable) prepField.get(service)).run();
+            settle();
+
+            // Eligible crossfade keeps primary player at 1 item (does not append gaplessly).
+            assertEquals(1, service.player.getMediaItemCount());
+
+            // Seek to 6 s remaining (30 s of 36 s track) -> should arm secondary crossfadePlayer.
+            service.seekSessionTo(30_000L);
+            Field cfPlayerField = PlaybackService.class.getDeclaredField("crossfadePlayer");
+            cfPlayerField.setAccessible(true);
+            androidx.media3.exoplayer.ExoPlayer cfPlayer = null;
+            long armDeadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(10);
+            while (cfPlayer == null && System.nanoTime() < armDeadline) {
+                ShadowLooper.idleMainLooper(50, java.util.concurrent.TimeUnit.MILLISECONDS);
+                Thread.sleep(10);
+                cfPlayer = (androidx.media3.exoplayer.ExoPlayer) cfPlayerField.get(service);
+            }
+            assertNotNull("crossfadePlayer should arm when seeking near end", cfPlayer);
+
+            long readyDeadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(10);
+            while (cfPlayer.getPlaybackState() != Player.STATE_READY && System.nanoTime() < readyDeadline) {
+                ShadowLooper.idleMainLooper(20, java.util.concurrent.TimeUnit.MILLISECONDS);
+                Thread.sleep(10);
+            }
+            assertEquals(Player.STATE_READY, cfPlayer.getPlaybackState());
+
+            // Seek into the 4 s crossfade window -> pollCrossfade should re-arm and start fading!
+            service.seekSessionTo(33_000L);
+            Field cfField = PlaybackService.class.getDeclaredField("crossfading");
+            cfField.setAccessible(true);
+            long fadeDeadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(10);
+            while (!cfField.getBoolean(service) && System.nanoTime() < fadeDeadline) {
+                ShadowLooper.idleMainLooper(50, java.util.concurrent.TimeUnit.MILLISECONDS);
+                Thread.sleep(10);
+            }
+            cfPlayer = (androidx.media3.exoplayer.ExoPlayer) cfPlayerField.get(service);
+            assertTrue("crossfading should be true inside fade window", cfField.getBoolean(service));
+            assertNotNull("crossfadePlayer should be active while fading", cfPlayer);
+
+            // Complete handoff -> swaps player, advances queueIndex to 1, restores masterVolume 0.7f.
+            Method completeMethod = PlaybackService.class.getDeclaredMethod("completeCrossfade");
+            completeMethod.setAccessible(true);
+            completeMethod.invoke(service);
+            ShadowLooper.idleMainLooper();
+
+            assertSame(cfPlayer, service.player);
+            assertFalse(cfField.getBoolean(service));
+            assertEquals(0.7f, service.player.getVolume(), 0.001f);
+            JSONObject snap = new JSONObject(PlaybackService.latestSnapshot);
+            assertEquals(1, snap.getInt("queueIndex"));
+            assertEquals("cf-slot-2", snap.getJSONObject("track").getString("queueId"));
+        } finally {
+            service.onDestroy();
+        }
+    }
+
+    @Test public void repeatAndShuffleCommandsPersistAcrossServiceRecreation() throws Exception {
+        PlaybackService service = Robolectric.buildService(PlaybackService.class).create().get();
+        try {
+            JSONObject first = demoTrack("first-light", "rep-1", "First light");
+            JSONObject second = demoTrack("slow-orbit", "rep-2", "Slow orbit");
+            service.setQueue(PlaybackService.object("tracks", new JSONArray().put(first).put(second), "index", 0));
+
+            long revBefore = new JSONObject(PlaybackService.latestSnapshot).getLong("queueRevision");
+            service.remoteCommand("repeat", PlaybackService.object("value", "all"));
+            service.remoteCommand("shuffle", PlaybackService.object("value", true));
+
+            JSONObject snap = new JSONObject(PlaybackService.latestSnapshot);
+            assertEquals("all", snap.getString("repeat"));
+            assertTrue(snap.getBoolean("shuffle"));
+            assertTrue(snap.getLong("queueRevision") > revBefore);
+
+            service.remoteCommand("repeat", PlaybackService.object("value", "off"));
+            assertEquals("off", new JSONObject(PlaybackService.latestSnapshot).getString("repeat"));
+        } finally {
+            service.onDestroy();
+        }
+
+        PlaybackService restored = Robolectric.buildService(PlaybackService.class).create().get();
+        try {
+            restored.emit();
+            JSONObject snap = new JSONObject(PlaybackService.latestSnapshot);
+            assertEquals("off", snap.getString("repeat"));
+            assertTrue(snap.getBoolean("shuffle"));
+        } finally {
+            restored.onDestroy();
         }
     }
 }

@@ -244,4 +244,22 @@ public final class OfflineLibraryTest {
         assertFalse(interrupted.exists()); assertTrue(unrelated.isFile()); assertTrue(invalidId.isFile());
         assertTrue(saved.isFile()); assertTrue(directory.isDirectory());
     }
+    @Test public void downloadProgressNotificationDoesNotStartSystemForegroundService() throws Exception {
+        Application app = (Application) context.getApplicationContext();
+        org.robolectric.Shadows.shadowOf(app).clearStartedServices();
+        JSONObject item = PlaybackService.object("track", PlaybackService.object("title", "Test Song"));
+        AudioDownloadWorker.postProgressNotification(context, "track-fg-test", item, 512, 1024);
+        assertNull(org.robolectric.Shadows.shadowOf(app).getNextStartedService());
+        android.app.NotificationManager nm = context.getSystemService(android.app.NotificationManager.class);
+        assertEquals(1, org.robolectric.Shadows.shadowOf(nm).getAllNotifications().size());
+        AudioDownloadWorker.clearProgressNotification(context, "track-fg-test");
+        assertEquals(0, org.robolectric.Shadows.shadowOf(nm).getAllNotifications().size());
+    }
+    @Test public void tryStartServiceHandlesBackgroundServiceRestrictionWithoutThrowing() {
+        assertFalse(MainActivity.tryStartService(() -> { throw new IllegalStateException("BackgroundServiceStartNotAllowedException"); }));
+        assertFalse(MainActivity.tryStartService(() -> { throw new SecurityException("denied"); }));
+        final boolean[] ran = {false};
+        assertTrue(MainActivity.tryStartService(() -> ran[0] = true));
+        assertTrue(ran[0]);
+    }
 }

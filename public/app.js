@@ -1,4 +1,5 @@
-import {MUSIC_GENRES,GENRES,REGION_OPTIONS,resolveRegion,genreById,TIMER_PRESETS,QUALITIES,PODCAST_SPEEDS,EQUALIZER_BAND_LABELS,EQUALIZER_PRESETS,EQUALIZER_PRESET_LABELS,normalizePodcastSpeed,formatPlaybackSpeed,normalizeEqualizer,normalizeOpeningAnimation,validateState,ensurePreferenceState,recommend,recommendationReason,timerDeadline,formatTime,parseYoutube,safeTrack,recordListening as recordListeningSignal,recordSearchHistory,recommendationQueries,reciterForTrack,isModeEnabled,firstEnabledMode} from './domain.js';
+import {MUSIC_GENRES,GENRES,REGION_OPTIONS,resolveRegion,genreById,TIMER_PRESETS,QUALITIES,PODCAST_SPEEDS,CROSSFADE_OPTIONS,normalizeCrossfadeSeconds,EQUALIZER_BANDS,EQUALIZER_BAND_LABELS,EQUALIZER_PRESETS,EQUALIZER_PRESET_LABELS,normalizePodcastSpeed,formatPlaybackSpeed,normalizeEqualizer,normalizeOpeningAnimation,validateState,ensurePreferenceState,recommend,recommendationReason,timerDeadline,formatTime,parseYoutube,safeTrack,recordListening as recordListeningSignal,recordSearchHistory,recommendationQueries,reciterForTrack,isModeEnabled,firstEnabledMode} from './domain.js';
+import {AUTOEQ_PRESETS,findAutoEqPreset,searchAutoEqPresets} from './autoeq-presets.js';
 import {detectGenreQuery,rankGenreMusicTracks} from './genres.js';
 import {createSearchHelper} from './search-helper.js';
 import {mergeKnownTitleMatches} from './search-typos.js';
@@ -41,12 +42,12 @@ const icon=(name)=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" s
 function hydrate(root=document){root.querySelectorAll('[data-icon]').forEach(e=>e.innerHTML=icon(e.dataset.icon));}
 installArtworkFallbacks({icon});
 const demo=[['first-light','First light'],['slow-orbit','Slow orbit'],['afterglow','Afterglow']].map(([id,title])=>({id,title,artist:'Breeze studio',duration:36,thumbnail:'',url:`/audio/${id}.wav`,source:'local-demo',kind:'music'}));
-const defaults={version:1,playlists:[{id:'evening',name:'Evening, unhurried.',description:'A little less noise. A little more of what you love.',color:0,tracks:demo},{id:'focus',name:'A place to focus',description:'One thing at a time. Build your own focus collection.',color:1,tracks:[]}],reactions:{},knownTracks:demo,history:[],settings:{theme:'light',accent:'breeze',oledArtworkTint:false,liquidGlassSearch:true,openingAnimation:'wave',quality:'high',personalization:true,autoplay:true,lockScreenPlayer:true,musicRegion:'auto',volume:.7,podcastSpeed:1,equalizer:{enabled:false,preset:'flat',bands:[0,0,0,0,0]},appLanguage:'system',cloudFolderEnabled:false,enabledModes:{music:true,podcasts:true,quran:false}}};
+const defaults={version:1,playlists:[{id:'evening',name:'Evening, unhurried.',description:'A little less noise. A little more of what you love.',color:0,tracks:demo},{id:'focus',name:'A place to focus',description:'One thing at a time. Build your own focus collection.',color:1,tracks:[]}],reactions:{},knownTracks:demo,history:[],settings:{theme:'light',accent:'breeze',oledArtworkTint:false,liquidGlassSearch:true,openingAnimation:'wave',quality:'high',personalization:true,autoplay:true,lockScreenPlayer:true,musicRegion:'auto',volume:.7,podcastSpeed:1,crossfadeSeconds:0,equalizer:{enabled:false,preset:'flat',bands:[0,0,0,0,0,0,0,0,0,0]},appLanguage:'system',cloudFolderEnabled:false,enabledModes:{music:true,podcasts:true,quran:false}}};
 let state;try{const saved=localStorage.getItem('melo.library.v1');state=validateState(saved?JSON.parse(saved):structuredClone(defaults));}catch{state=validateState(structuredClone(defaults));}
 let modalStack=[];
 let modalCleanup=null,searchAbort=null,autoplayLookup=null,modeChangeSeq=0,nativeModeTransition=0,searchHelper=null;
 let preparing=false,currentQualityLabel='',backupFailureShown=false,playbackPhase='idle',activePlayPromise=null,eqHardwareAvailable=true;
-let currentView='home',mode=firstEnabledMode(state),searchTracks=[],searchTitle='',queue=[],queueIndex=-1,current=null,playing=false,loading=false,currentTime=0,currentDuration=0,shuffle=false,repeat='off',deadline=null,health={},sessionToken='',requestId=0,searchSeq=0,playSeq=0,backupTimer=null,modalReturnFocus=null;
+let currentView='home',mode=firstEnabledMode(state),searchTracks=[],searchTitle='',queue=[],queueIndex=-1,current=null,playing=false,loading=false,currentTime=0,currentDuration=0,shuffle=false,repeat='off',pendingRepeatSeq=0,pendingShuffleSeq=0,deadline=null,health={},sessionToken='',requestId=0,searchSeq=0,playSeq=0,backupTimer=null,modalReturnFocus=null;
 let logoTapCount=0,logoTapTimer=null,categoriesUnlocked=false;
 let remoteSessionKey='',remoteSessionBase=null,seekControl=null,queuePanel=null,queueRevision=0,cloudAccount=null,deviceConnect=null,together=null,nowPlaying=null,navigation=null,seekEditing=false,seekApplying=false,seekPreview=0,preparationAllowed;
 let searchScope='catalog',searchType='songs',searchVersions='standard',searchEntities=[],catalogPage=null,searchTrail=[],searchNotice='',searchSource='',searchHeader=null,catalogSongsExpanded=false,searchTop=null;
@@ -173,7 +174,7 @@ function officialAutoplayAnchor(anchor,at){if(!anchor||(anchor.kind||'music')!==
 // 0.6.66: on Android the native player decides which suggestions follow which radio (it lets them wait a minute
 // after an addition), so the page only drops disliked or ineligible ones there.
 function pruneAutoplayQueue(){const chain=autoplayChain(autoplayAnchor()),choices=eligibleAutoplayTracks(queueSections(queue,queueIndex,current).suggestions,current?.kind||mode);const allowed=new Set(choices.filter(t=>!hasNegativeFeedback(t)&&(!current||native||t.autoplayChain===chain)).map(t=>t.queueId));queue=queue.filter((t,i)=>i<=queueIndex||t.queueOrigin!=='autoplay'||allowed.has(t.queueId));}
-function navigateBack(){if(typeof window.__breezeTvWakeAmbient==='function'&&window.__breezeTvWakeAmbient())return true;if(!$('modal-backdrop').classList.contains('hidden')){closeModal();return true;}if(queuePanel?.isOpen){queuePanel.close();return true;}if(nowPlaying?.isOpen){if(nowPlaying.closeLyricsIfOpen?.())return true;nowPlaying.close();return true;}if(document.body.classList.contains('drawer-open')){setDrawerOpen(false);return true;}if(document.body.classList.contains('library-open')){setLibraryOpen(false);return true;}return navigation?.back()||false;}
+function navigateBack(){if(typeof window.__breezeTvWakeAmbient==='function'&&window.__breezeTvWakeAmbient())return true;if(closeMaterialMenu())return true;if(!$('modal-backdrop').classList.contains('hidden')){closeModal();return true;}if(queuePanel?.isOpen){queuePanel.close();return true;}if(nowPlaying?.isOpen){if(nowPlaying.closeLyricsIfOpen?.())return true;nowPlaying.close();return true;}if(document.body.classList.contains('drawer-open')){setDrawerOpen(false);return true;}if(document.body.classList.contains('library-open')){setLibraryOpen(false);return true;}return navigation?.back()||false;}
 function navigateForward(){if(!$('modal-backdrop').classList.contains('hidden')||document.body.classList.contains('drawer-open')||queuePanel?.isOpen||nowPlaying?.isOpen||document.body.classList.contains('library-open'))return false;return navigation?.forward()||false;}
 window.__breezeBack=()=>navigateBack();
 function applyLocalProgress(value){
@@ -1071,7 +1072,7 @@ function openClearHistoryDialog(){
   toast(tr('Cleared.'));
  };
 }
-function closeModal(){modalCleanup?.();modalCleanup=null;const parent=modalStack.pop();if(parent){setModalSheet(parent.sheet);$('modal-title').textContent=parent.title;$('modal-body').replaceChildren(...parent.nodes);modalCleanup=parent.cleanup;modalReturnFocus=parent.focus;$('modal-body').scrollTop=parent.scroll;$('modal-close').setAttribute('aria-label',modalStack.length?tr('Back'):tr('Close dialog'));$('modal-close').innerHTML=icon(modalStack.length?'previous':'close');syncLayers();if(parent.active?.isConnected)parent.active.focus({preventScroll:true});return;}$('modal-backdrop').classList.add('hidden');setModalSheet(false);syncLayers();if(modalReturnFocus?.isConnected)modalReturnFocus.focus();if(health.androidUpdates)Promise.resolve().then(androidUpdates.maybeOffer);}
+function closeModal(){closeMaterialMenu();modalCleanup?.();modalCleanup=null;const parent=modalStack.pop();if(parent){setModalSheet(parent.sheet);$('modal-title').textContent=parent.title;$('modal-body').replaceChildren(...parent.nodes);modalCleanup=parent.cleanup;modalReturnFocus=parent.focus;$('modal-body').scrollTop=parent.scroll;$('modal-close').setAttribute('aria-label',modalStack.length?tr('Back'):tr('Close dialog'));$('modal-close').innerHTML=icon(modalStack.length?'previous':'close');syncLayers();if(parent.active?.isConnected)parent.active.focus({preventScroll:true});const eqVal=document.querySelector('#settings-open-eq .m3-picker-value');if(eqVal)eqVal.textContent=equalizerSummaryLabel(state.settings.equalizer);return;}$('modal-backdrop').classList.add('hidden');setModalSheet(false);syncLayers();if(modalReturnFocus?.isConnected)modalReturnFocus.focus();if(health.androidUpdates)Promise.resolve().then(androidUpdates.maybeOffer);}
 function createPlaylist(tracks=[]){modal(tr('A new collection'),`<form id="playlist-form"><label class="field">${tr("Playlist name")}<input id="playlist-name" maxlength="100" placeholder="${tr('A name, a mood, a little feeling…')}" required></label><label class="field">${tr("A few words about it")} <span class="subtle">${tr("(optional)")}</span><input id="playlist-description" maxlength="300" placeholder="${tr("What does this collection sound like?")}"></label><p class="form-hint">${tr("Your playlists belong to you. No YouTube or Google account needed.")}</p><div class="modal-footer"><button class="button primary" type="submit">${tr("Create playlist")}</button></div></form>`);$('playlist-form').onsubmit=e=>{e.preventDefault();const name=$('playlist-name').value.trim();if(!name)return;const id=crypto.randomUUID?.()||`playlist-${Date.now()}`;state.playlists.push({id,name,kind:tracks[0]?.kind||mode,description:$('playlist-description').value.trim(),tracks:[...tracks],color:state.playlists.length%3});persist();closeModal();showView(id);toast(tr('A little space, just for you. Playlist created.'));};}
 function addToPlaylist(tracks){if(!tracks.length)return;modal(tr('Add to playlist'),`<div class="library-list">${librarySnapshot(state,tracks[0]?.kind||mode).playlists.map(p=>`<button class="library-item" data-add="${esc(p.id)}"><span class="library-art art-${p.color%3}">${icon('music')}</span><span class="library-copy"><strong>${esc(p.name)}</strong><small>${countLabel(p.visibleTracks.length,'{count} track','{count} tracks')}</small></span>${icon('plus')}</button>`).join('')}</div><button class="button secondary" id="save-new">${icon('plus')}${tr('Create a new playlist')}</button>`);$('modal-body').querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>{const p=state.playlists.find(p=>p.id===b.dataset.add);const seen=new Set(p.tracks.map(t=>t.id));const fresh=tracks.filter(t=>!seen.has(t.id));p.tracks.push(...fresh);remember(fresh);persist();closeModal();renderLibrary();if(currentView===p.id)renderMain();toast(countLabel(fresh.length,'{count} track saved to {title}.','{count} tracks saved to {title}.',{title:p.name}));});$('save-new').onclick=()=>createPlaylist(tracks);}
 function playlistOptions(playlistId) {
@@ -1214,25 +1215,149 @@ function reportDialog(){
   }finally{if(form.isConnected){button.disabled=false;button.textContent=tr('Send report');}}
  });
 }
+function equalizerSummaryLabel(input){
+ const eq=normalizeEqualizer(input);
+ if(!eq.enabled)return tr('Off');
+ if(eq.preset.startsWith('autoeq:')){
+  const match=findAutoEqPreset(eq.preset);
+  if(match)return `AutoEq · ${match.brand} ${match.model}`;
+ }
+ const found=EQUALIZER_PRESET_LABELS.find(([id])=>id===eq.preset);
+ return found?tr(found[1]):tr('Custom');
+}
+function renderPickerField({id,label,optionsHtml,selectedLabel,hint='',disabled=false,searchable=false}){
+ return `<div class="field m3-picker-field">
+  <select id="${id}" class="m3-picker-native" tabindex="-1" aria-hidden="true" ${disabled?'disabled':''}>${optionsHtml}</select>
+  <button type="button" class="m3-picker-trigger" data-picker-for="${id}" data-picker-title="${esc(label)}" data-picker-search="${searchable?'1':''}" aria-haspopup="listbox" ${disabled?'disabled':''}>
+   <span class="m3-picker-copy"><strong class="m3-picker-label">${esc(label)}</strong><small class="m3-picker-value">${esc(selectedLabel)}</small></span>
+   <span class="m3-picker-chevron" aria-hidden="true">›</span>
+  </button>
+  ${hint?`<span class="form-hint">${hint}</span>`:''}
+ </div>`;
+}
+let activeM3MenuReturnFocus=null;
+function closeMaterialMenu(){
+ const backdrop=$('m3-menu-backdrop');
+ if(!backdrop||backdrop.classList.contains('hidden'))return false;
+ backdrop.classList.add('hidden');
+ backdrop.innerHTML='';
+ const backTo=activeM3MenuReturnFocus;
+ activeM3MenuReturnFocus=null;
+ if(backTo?.isConnected)backTo.focus({preventScroll:true});
+ return true;
+}
+function openMaterialMenu(selectEl,triggerBtn,{title='',searchable=false}={}){
+ if(!selectEl||selectEl.disabled)return;
+ let backdrop=$('m3-menu-backdrop');
+ if(!backdrop){
+  backdrop=document.createElement('div');
+  backdrop.id='m3-menu-backdrop';
+  backdrop.className='m3-menu-backdrop hidden';
+  document.body.appendChild(backdrop);
+ }
+ activeM3MenuReturnFocus=triggerBtn||document.activeElement;
+ const options=[...selectEl.options].map(opt=>({value:opt.value,label:opt.textContent||opt.label||opt.value,selected:opt.value===selectEl.value}));
+ const useSearch=searchable||options.length>=10;
+ const sheetHtml=`<div class="m3-menu-sheet${androidPhone?' is-sheet':''}" role="dialog" aria-modal="true" aria-label="${esc(title)}">
+  ${androidPhone?'<div class="m3-menu-grab" aria-hidden="true"><span></span></div>':''}
+  <div class="m3-menu-head"><h3>${esc(title)}</h3><button type="button" class="icon-button m3-menu-close" id="m3-menu-close" aria-label="${esc(tr('Close dialog'))}">${icon('close')}</button></div>
+  ${useSearch?`<div class="m3-menu-search-wrap"><input type="search" class="m3-menu-search" id="m3-menu-search" placeholder="${esc(tr('Search options…'))}" autocomplete="off"></div>`:''}
+  <div class="m3-menu-list" id="m3-menu-list" role="listbox"></div>
+ </div>`;
+ backdrop.innerHTML=sheetHtml;
+ backdrop.classList.remove('hidden');
+ const listEl=$('m3-menu-list'),searchEl=$('m3-menu-search'),sheetEl=backdrop.querySelector('.m3-menu-sheet');
+ const renderItems=(query='')=>{
+  const q=query.trim().toLowerCase();
+  const filtered=q?options.filter(o=>o.label.toLowerCase().includes(q)):options;
+  if(!filtered.length){
+   listEl.innerHTML=`<p class="form-hint m3-menu-empty">${esc(tr('No matching options.'))}</p>`;
+   return;
+  }
+  listEl.innerHTML=filtered.map(o=>`<button type="button" class="m3-menu-option${o.selected?' is-selected':''}" role="option" aria-selected="${o.selected}" data-m3-value="${esc(o.value)}"><span class="m3-menu-option-label">${esc(o.label)}</span>${o.selected?`<span class="m3-menu-option-check" aria-hidden="true">${icon('check')}</span>`:''}</button>`).join('');
+  listEl.querySelectorAll('[data-m3-value]').forEach(btn=>{
+   btn.onclick=()=>{
+    const nextVal=btn.dataset.m3Value;
+    selectEl.value=nextVal;
+    const valEl=triggerBtn?.querySelector('.m3-picker-value');
+    if(valEl)valEl.textContent=btn.querySelector('.m3-menu-option-label')?.textContent||nextVal;
+    closeMaterialMenu();
+    selectEl.dispatchEvent(new Event('change',{bubbles:true}));
+   };
+  });
+ };
+ renderItems('');
+ backdrop.onclick=e=>{if(e.target===backdrop)closeMaterialMenu();};
+ if($('m3-menu-close'))$('m3-menu-close').onclick=closeMaterialMenu;
+ if(searchEl)searchEl.oninput=()=>renderItems(searchEl.value);
+ if(androidPhone&&sheetEl){
+  bindPlayerSwipeDown({layer:sheetEl,isEnabled:()=>true,isOpen:()=>!backdrop.classList.contains('hidden'),getScrollTop:e=>e.target.closest?.('.m3-menu-head,.m3-menu-grab')?0:(listEl?.scrollTop||0),allowButtonDrag:()=>true,onClose:closeMaterialMenu});
+ }
+ setTimeout(()=>(listEl.querySelector('.is-selected')||searchEl||listEl.querySelector('.m3-menu-option')||$('m3-menu-close'))?.focus(),0);
+}
+function bindMaterialPickers(root=$('modal-body')){
+ if(!root)return;
+ root.querySelectorAll('[data-picker-for]').forEach(trigger=>{
+  const selectEl=$(trigger.dataset.pickerFor);
+  if(!selectEl)return;
+  const syncLabel=()=>{
+   const selected=selectEl.selectedOptions?.[0]||[...selectEl.options].find(o=>o.value===selectEl.value);
+   const valEl=trigger.querySelector('.m3-picker-value');
+   if(valEl&&selected)valEl.textContent=selected.textContent;
+   trigger.disabled=selectEl.disabled;
+  };
+  syncLabel();
+  selectEl.addEventListener('change',syncLabel);
+  trigger.onclick=()=>openMaterialMenu(selectEl,trigger,{title:trigger.dataset.pickerTitle||'',searchable:trigger.dataset.pickerSearch==='1'});
+ });
+}
 function renderEqualizerCardHtml(){
  if(!native)return '';
  const eq=normalizeEqualizer(state.settings.equalizer);
- const eqPresetOptions=EQUALIZER_PRESET_LABELS.map(([id,label])=>`<option value="${id}" ${eq.preset===id?'selected':''}>${esc(tr(label))}</option>`).join('');
+ const activeAutoEq=eq.preset.startsWith('autoeq:')?findAutoEqPreset(eq.preset):null;
+ const autoEqOption=activeAutoEq?`<option value="${esc(eq.preset)}" selected>${esc(`AutoEq · ${activeAutoEq.brand} ${activeAutoEq.model}`)}</option>`:'';
+ const eqPresetOptions=EQUALIZER_PRESET_LABELS.map(([id,label])=>`<option value="${id}" ${eq.preset===id?'selected':''}>${esc(tr(label))}</option>`).join('')+autoEqOption;
+ const selectedPresetLabel=activeAutoEq?`AutoEq · ${activeAutoEq.brand} ${activeAutoEq.model}`:tr(EQUALIZER_PRESET_LABELS.find(([id])=>id===eq.preset)?.[1]||'Custom');
  const eqBandsHtml=EQUALIZER_BAND_LABELS.map((freq,i)=>{
   const val=eq.bands[i]||0;
   const pct=((val+12)/24)*100;
   return `<label class="eq-band-row"><span class="eq-band-freq">${esc(freq)}</span><input class="eq-band-range" type="range" min="-12" max="12" step="1" value="${val}" data-eq-band="${i}" aria-label="${esc(tr('{freq} band',{freq}))}" style="--eq-fill:${pct}%" ${eq.enabled?'':'disabled'}><output class="eq-band-val" data-eq-value="${i}">${val>0?'+':''}${val} dB</output></label>`;
  }).join('');
- return `<div class="eq-card" id="settings-eq-card"><label class="setting-row"><span><strong>${tr('Equalizer')}</strong><small>${tr('Shape bass, vocals, and treble across 5 frequency bands.')}</small></span><input class="switch" id="settings-eq-enabled" type="checkbox" ${eq.enabled?'checked':''}></label><div class="eq-controls ${eq.enabled?'':'is-disabled'}" id="settings-eq-controls"><div class="eq-preset-row"><label class="field eq-preset-field"><span>${tr('Equalizer preset')}</span><select id="settings-eq-preset" ${eq.enabled?'':'disabled'}>${eqPresetOptions}</select></label><button type="button" class="button ghost eq-reset-btn" id="settings-eq-reset" ${eq.enabled?'':'disabled'}>${tr('Reset')}</button></div><div class="eq-bands">${eqBandsHtml}</div><p class="form-hint" id="settings-eq-unavailable" ${eqHardwareAvailable?'hidden':''}>${tr('Audio effects are unavailable on this output device.')}</p></div></div>`;
+ return `<div class="eq-card" id="settings-eq-card"><label class="setting-row"><span><strong>${tr('Equalizer')}</strong><small>${tr('Shape bass, vocals, and treble across 10 frequency bands.')}</small></span><input class="switch" id="settings-eq-enabled" type="checkbox" ${eq.enabled?'checked':''}></label><div class="eq-controls ${eq.enabled?'':'is-disabled'}" id="settings-eq-controls"><div class="eq-preset-row">${renderPickerField({id:'settings-eq-preset',label:tr('Equalizer preset'),optionsHtml:eqPresetOptions,selectedLabel:selectedPresetLabel,disabled:!eq.enabled,searchable:true})}<button type="button" class="button ghost eq-reset-btn" id="settings-eq-reset" ${eq.enabled?'':'disabled'}>${tr('Reset')}</button></div><div class="eq-autoeq-wrap"><label class="field eq-autoeq-field"><span>${tr('Headphone profile (AutoEq)')}</span><input type="search" id="settings-eq-autoeq-search" value="${activeAutoEq?esc(`${activeAutoEq.brand} ${activeAutoEq.model}`):''}" placeholder="${esc(tr('Search headphones (e.g. Sony, AirPods, Sennheiser)…'))}" autocomplete="off" ${eq.enabled?'':'disabled'}></label><div class="eq-autoeq-results" id="settings-eq-autoeq-results" hidden></div></div><div class="eq-bands">${eqBandsHtml}</div><p class="form-hint" id="settings-eq-unavailable" ${eqHardwareAvailable?'hidden':''}>${tr('Audio effects are unavailable on this output device.')}</p></div></div>`;
 }
 function bindEqualizerCard(){
  if(!$('settings-eq-card'))return;
  const syncEqUi=nextEq=>{
-  const controls=$('settings-eq-controls'),presetEl=$('settings-eq-preset'),resetBtn=$('settings-eq-reset'),toggleEl=$('settings-eq-enabled');
+  const controls=$('settings-eq-controls'),presetEl=$('settings-eq-preset'),resetBtn=$('settings-eq-reset'),toggleEl=$('settings-eq-enabled'),searchEl=$('settings-eq-autoeq-search');
   if(toggleEl)toggleEl.checked=nextEq.enabled;
   if(controls)controls.classList.toggle('is-disabled',!nextEq.enabled);
-  if(presetEl){presetEl.value=nextEq.preset;presetEl.disabled=!nextEq.enabled;}
+  if(presetEl){
+   const existingAuto=presetEl.querySelector('option[value^="autoeq:"]');
+   if(existingAuto)existingAuto.remove();
+   if(nextEq.preset.startsWith('autoeq:')){
+    const match=findAutoEqPreset(nextEq.preset);
+    if(match){
+     const opt=document.createElement('option');
+     opt.value=nextEq.preset;
+     opt.textContent=`AutoEq · ${match.brand} ${match.model}`;
+     presetEl.appendChild(opt);
+    }
+   }
+   presetEl.value=nextEq.preset;
+   presetEl.disabled=!nextEq.enabled;
+   const trigger=document.querySelector('[data-picker-for="settings-eq-preset"]');
+   if(trigger){
+    trigger.disabled=!nextEq.enabled;
+    const valEl=trigger.querySelector('.m3-picker-value');
+    const selected=presetEl.selectedOptions?.[0]||[...presetEl.options].find(o=>o.value===presetEl.value);
+    if(valEl&&selected)valEl.textContent=selected.textContent;
+   }
+  }
   if(resetBtn)resetBtn.disabled=!nextEq.enabled;
+  if(searchEl){
+   searchEl.disabled=!nextEq.enabled;
+   if(!nextEq.enabled){const box=$('settings-eq-autoeq-results');if(box)box.hidden=true;}
+  }
   for(let i=0;i<EQUALIZER_BAND_LABELS.length;i++){
    const slider=document.querySelector(`[data-eq-band="${i}"]`);
    const out=document.querySelector(`[data-eq-value="${i}"]`);
@@ -1256,10 +1381,39 @@ function bindEqualizerCard(){
  $('settings-eq-enabled').onchange=action(e=>pushEq(normalizeEqualizer({...state.settings.equalizer,enabled:e.target.checked}),true));
  $('settings-eq-preset').onchange=action(e=>{
   const preset=e.target.value;
-  const bands=Object.hasOwn(EQUALIZER_PRESETS,preset)?[...EQUALIZER_PRESETS[preset]]:[...state.settings.equalizer.bands];
+  const auto=preset.startsWith('autoeq:')?findAutoEqPreset(preset):null;
+  const bands=auto?[...auto.bands]:Object.hasOwn(EQUALIZER_PRESETS,preset)?[...EQUALIZER_PRESETS[preset]]:[...state.settings.equalizer.bands];
   return pushEq(normalizeEqualizer({enabled:state.settings.equalizer.enabled,preset,bands}),true);
  });
- $('settings-eq-reset').onclick=action(()=>pushEq(normalizeEqualizer({enabled:state.settings.equalizer.enabled,preset:'flat',bands:[...EQUALIZER_PRESETS.flat]}),true));
+ $('settings-eq-reset').onclick=action(()=>{
+  if($('settings-eq-autoeq-search'))$('settings-eq-autoeq-search').value='';
+  if($('settings-eq-autoeq-results'))$('settings-eq-autoeq-results').hidden=true;
+  return pushEq(normalizeEqualizer({enabled:state.settings.equalizer.enabled,preset:'flat',bands:[...EQUALIZER_PRESETS.flat]}),true);
+ });
+ const searchInput=$('settings-eq-autoeq-search'),resultsBox=$('settings-eq-autoeq-results');
+ const renderAutoEqResults=query=>{
+  if(!resultsBox)return;
+  const list=searchAutoEqPresets(query,8);
+  resultsBox.hidden=false;
+  if(!list.length){
+   resultsBox.innerHTML=`<p class="form-hint">${esc(tr('No matching headphone profiles.'))}</p>`;
+   return;
+  }
+  resultsBox.innerHTML=list.map(p=>`<button type="button" class="eq-autoeq-item" data-autoeq-id="${esc(p.id)}"><strong>${esc(`${p.brand} ${p.model}`)}</strong><small>${esc(p.type)}</small></button>`).join('');
+  resultsBox.querySelectorAll('[data-autoeq-id]').forEach(btn=>{
+   btn.onclick=action(()=>{
+    const picked=findAutoEqPreset(btn.dataset.autoeqId);
+    if(!picked)return;
+    if(searchInput)searchInput.value=`${picked.brand} ${picked.model}`;
+    resultsBox.hidden=true;
+    return pushEq(normalizeEqualizer({enabled:state.settings.equalizer.enabled,preset:`autoeq:${picked.id}`,bands:[...picked.bands]}),true);
+   });
+  });
+ };
+ if(searchInput){
+  searchInput.oninput=()=>renderAutoEqResults(searchInput.value);
+  searchInput.onfocus=()=>{if(!searchInput.disabled&&resultsBox?.hidden)renderAutoEqResults(searchInput.value);};
+ }
  document.querySelectorAll('[data-eq-band]').forEach(slider=>{
   const handleBand=(immediate)=>{
    const idx=Number(slider.dataset.eqBand);
@@ -1271,11 +1425,16 @@ function bindEqualizerCard(){
   slider.oninput=()=>handleBand(false);
   slider.onchange=()=>handleBand(true);
  });
+ bindMaterialPickers($('settings-eq-card'));
 }
-function openEqualizerDialog(){
+function openEqualizerDialog({returnToSettings=false}={}){
  if(!native)return;
- modal(tr('Equalizer'),`${renderEqualizerCardHtml()}<div class="modal-footer"><button type="button" class="button primary" id="eq-modal-done">${esc(tr('Done'))}</button></div>`);
+ const footer=returnToSettings
+  ?`<div class="modal-footer"><button type="button" class="button secondary" id="eq-modal-back">${esc(tr('Back to Settings'))}</button><button type="button" class="button primary" id="eq-modal-done">${esc(tr('Done'))}</button></div>`
+  :`<div class="modal-footer"><button type="button" class="button primary" id="eq-modal-done">${esc(tr('Done'))}</button></div>`;
+ modal(tr('Equalizer'),`${renderEqualizerCardHtml()}${footer}`);
  bindEqualizerCard();
+ if($('eq-modal-back'))$('eq-modal-back').onclick=closeModal;
  if($('eq-modal-done'))$('eq-modal-done').onclick=closeModal;
 }
 const androidUpdates = createAndroidUpdates({
@@ -1286,13 +1445,16 @@ const androidUpdates = createAndroidUpdates({
 function settingsDialog({replace=false}={}){
  const themeChoices=themeChoicesList();
  const languageOptions=LANGUAGE_OPTIONS.map(([value,label])=>`<option value="${value}" ${state.settings.appLanguage===value?'selected':''}>${tr(label)}</option>`).join('');
- const language = `<label class="field">${tr('App language')}<select id="settings-language">${languageOptions}</select></label>`;
+ const activeLanguageLabel=tr(LANGUAGE_OPTIONS.find(([value])=>value===state.settings.appLanguage)?.[1]||'Follow system');
+ const language = renderPickerField({id:'settings-language',label:tr('App language'),optionsHtml:languageOptions,selectedLabel:activeLanguageLabel});
  const activeIso=effectiveRegion();
  const regionOptions=REGION_OPTIONS.map(([value,label])=>{
   const text=value==='auto'&&activeIso?tr('Automatic ({region})',{region:activeIso}):tr(label);
   return `<option value="${value}" ${(state.settings.musicRegion||'auto')===value?'selected':''}>${esc(text)}</option>`;
  }).join('');
- const regionPicker = `<label class="field">${tr('Music region')}<select id="settings-region">${regionOptions}</select><span class="form-hint">${tr('Updates regional genres in Home without location access.')}</span></label>`;
+ const currentRegion=state.settings.musicRegion||'auto';
+ const activeRegionLabel=currentRegion==='auto'&&activeIso?tr('Automatic ({region})',{region:activeIso}):tr(REGION_OPTIONS.find(([value])=>value===currentRegion)?.[1]||'Automatic');
+ const regionPicker = renderPickerField({id:'settings-region',label:tr('Music region'),optionsHtml:regionOptions,selectedLabel:activeRegionLabel,hint:tr('Updates regional genres in Home without location access.'),searchable:true});
  const activeAccent=normalizeAccent(state.settings.accent);
  const activeAccentMeta=ACCENT_PRESETS.find(p=>p.id===activeAccent)||ACCENT_PRESETS[0];
  const themeDesc={light:'Clean white canvas',dark:'Soft greys, easy at night',oled:'Pure #000000 for OLED',system:'Follows device'};
@@ -1312,18 +1474,31 @@ function settingsDialog({replace=false}={}){
  const introSection=native?`<div class="appearance-group"><div class="appearance-label-row"><span class="appearance-label">${esc(tr('Opening animation'))}</span><div class="appearance-intro-actions"><span class="appearance-value" id="settings-intro-name">${esc(tr(activeIntroMeta[1]))}</span><button type="button" class="button secondary appearance-intro-preview" id="settings-intro-preview" ${activeIntro==='off'?'hidden':''}>${esc(tr('Preview'))}</button></div></div><div class="intro-options" role="group" aria-label="${esc(tr('Opening animation'))}">${introChoices.map(([id,label,sub])=>`<button type="button" class="intro-option ${activeIntro===id?'active':''}" data-intro-choice="${id}" aria-pressed="${activeIntro===id}"><span class="intro-option-label">${esc(tr(label))}</span><span class="intro-option-sub">${esc(tr(sub))}</span></button>`).join('')}</div></div>`:'';
  const appearanceHtml=`<div class="appearance-panel"><div class="appearance-intro"><strong>${esc(tr('Make it yours'))}</strong><p>${esc(tr('Choose your look and accent color.'))}</p></div><div class="appearance-group"><div class="appearance-label-row"><span class="appearance-label">${esc(tr('Look'))}</span></div>${themeCards}${native?`<p class="form-hint">${esc(tr('OLED uses pure black backgrounds.'))}</p>`:''}</div><div class="appearance-group"><div class="appearance-label-row"><span class="appearance-label">${esc(tr('Accent color'))}</span><span class="appearance-value" id="settings-accent-name">${esc(tr(activeAccentMeta.label))}</span></div>${accentSwatches}</div>${introSection}${oledGlowRow}${liquidSearchRow}</div>`;
  const enabledModes=['music','podcasts','quran'].filter(m=>isModeEnabled(state,m));
- const tvModePicker=television&&enabledModes.length>1?`<label class="field">${esc(tr('Listening mode'))}<select id="settings-tv-mode">${enabledModes.map(m=>`<option value="${m}" ${m===mode?'selected':''}>${esc(m==='podcasts'?'Podcasts':tr(m==='quran'?'Quran':'Music'))}</option>`).join('')}</select></label>`:'';
+ const tvModeOptions=enabledModes.map(m=>`<option value="${m}" ${m===mode?'selected':''}>${esc(m==='podcasts'?'Podcasts':tr(m==='quran'?'Quran':'Music'))}</option>`).join('');
+ const tvModeLabel=mode==='podcasts'?'Podcasts':tr(mode==='quran'?'Quran':'Music');
+ const tvModePicker=television&&enabledModes.length>1?renderPickerField({id:'settings-tv-mode',label:tr('Listening mode'),optionsHtml:tvModeOptions,selectedLabel:tvModeLabel}):'';
  const categoryRows=[['music','Music'],['podcasts','Podcasts'],['quran','Quran']].map(([key,label])=>`<label class="setting-row"><span><strong>${tr(label)}</strong></span><input class="switch" id="settings-mode-${key}" data-mode-toggle="${key}" type="checkbox" ${isModeEnabled(state,key)?'checked':''}></label>`).join('');
  const categories = categoriesUnlocked ? `<p class="form-hint">${tr('Choose which listening categories appear in Breeze.')}</p>${categoryRows}` : '';
- const eqHtml=renderEqualizerCardHtml();
- const podcastSpeedOptions=PODCAST_SPEEDS.map(rate=>`<option value="${rate}" ${Math.abs(normalizePodcastSpeed(state.settings.podcastSpeed)-rate)<0.01?'selected':''}>${formatPlaybackSpeed(rate)}</option>`).join('');
+ const eqSubmenuHtml=native?`<button type="button" class="m3-picker-trigger m3-submenu-trigger" id="settings-open-eq"><span class="m3-picker-copy"><strong class="m3-picker-label">${esc(tr('Equalizer'))}</strong><small class="m3-picker-value">${esc(equalizerSummaryLabel(state.settings.equalizer))}</small></span><span class="m3-picker-chevron" aria-hidden="true">›</span></button>`:'';
+ const currentCrossfade=normalizeCrossfadeSeconds(state.settings.crossfadeSeconds);
+ const crossfadeOptions=CROSSFADE_OPTIONS.map(sec=>{
+  const label=sec===0?tr('Off'):tr('{count} seconds',{count:sec});
+  return `<option value="${sec}" ${currentCrossfade===sec?'selected':''}>${esc(label)}</option>`;
+ }).join('');
+ const crossfadeLabel=currentCrossfade===0?tr('Off'):tr('{count} seconds',{count:currentCrossfade});
+ const crossfadeHtml=native?renderPickerField({id:'settings-crossfade',label:tr('Crossfade'),optionsHtml:crossfadeOptions,selectedLabel:crossfadeLabel,hint:tr('Blends the end of one song into the next. Music only; off for podcasts, Quran, and Breeze Together.')}):'';
+ const currentPodcastSpeed=normalizePodcastSpeed(state.settings.podcastSpeed);
+ const podcastSpeedOptions=PODCAST_SPEEDS.map(rate=>`<option value="${rate}" ${Math.abs(currentPodcastSpeed-rate)<0.01?'selected':''}>${formatPlaybackSpeed(rate)}</option>`).join('');
+ const podcastSpeedHtml=renderPickerField({id:'settings-podcast-speed',label:tr('Podcast speed'),optionsHtml:podcastSpeedOptions,selectedLabel:formatPlaybackSpeed(currentPodcastSpeed)});
+ const currentQualityLabelText=tr(QUALITIES[state.settings.quality]?.name||'High');
+ const qualityHtml=renderPickerField({id:'settings-quality',label:tr('Audio quality'),optionsHtml:qualityOptions(),selectedLabel:currentQualityLabelText,hint:tr('Selects an available audio-only source. Some tracks do not offer a low-bitrate stream; Breeze shows the actual source when a higher-bitrate fallback is needed. Ultra means the best available audio, not lossless. Changes apply to the next track.')});
  const audio= `${native?`<label class="setting-row"><span><strong>${tr('Volume normalization')}</strong><small>${tr('Balance quiet and loud audio. Your volume setting stays the same.')}</small></span><input class="switch" id="settings-normalization" type="checkbox" ${state.settings.normalization!==false&&health.normalizationAvailable!==false?'checked':''} ${health.normalizationAvailable===false?'disabled':''}></label>`:''}
-   ${eqHtml}
+   ${eqSubmenuHtml}
+   ${crossfadeHtml}
    ${androidPhone?`<label class="setting-row"><span><strong>${tr('Lock-screen player')}</strong><small>${tr('Show full-screen artwork and controls on the lock screen while playing.')}</small></span><input class="switch" id="settings-lock-screen" type="checkbox" ${state.settings.lockScreenPlayer!==false&&health.lockScreenPlayer!==false?'checked':''}></label>${state.settings.lockScreenPlayer!==false&&health.lockScreenPlayer!==false&&health.overlayAllowed===false?`<div class="notice" id="lock-screen-overlay-notice"><strong>${tr('Allow lock-screen display')}</strong><p>${tr("Android needs Display over other apps permission to open Breeze automatically over your lock screen. On Xiaomi/Poco phones, also allow 'Show on Lock screen' in App info → Other permissions.")}</p><button type="button" class="button secondary" id="allow-lock-screen-overlay">${tr('Open Android display access')}</button></div>`:''}<button type="button" class="phone-settings-link" id="preview-lock-screen"><span>${tr('Preview lock-screen player')}</span></button>`:''}
-   <label class="field">${tr('Podcast speed')}<select id="settings-podcast-speed">${podcastSpeedOptions}</select></label>
+   ${podcastSpeedHtml}
    <label class="field">${tr('Player volume')}<input id="settings-volume" type="range" min="0" max="1" step="0.01" value="${state.settings.volume}"></label>
-   <label class="field">${tr('Audio quality')}<select id="settings-quality">${qualityOptions()}</select></label>
-   <p class="form-hint">${tr('Selects an available audio-only source. Some tracks do not offer a low-bitrate stream; Breeze shows the actual source when a higher-bitrate fallback is needed. Ultra means the best available audio, not lossless. Changes apply to the next track.')}</p>`;
+   ${qualityHtml}`;
  const personalized = `<label class="setting-row"><span><strong>${tr('Personalized suggestions')}</strong><small>${tr('Learn from your likes and listening, separately for each category.')}</small></span><input class="switch" id="settings-personalization" type="checkbox" ${state.settings.personalization?'checked':''}></label>`;
  const autoplay = `<label class="setting-row"><span><strong>${tr('Keep the music going')}</strong><small>${tr('Play suggested tracks when your queue ends.')}</small></span><input class="switch" id="settings-autoplay" type="checkbox" ${state.settings.autoplay?'checked':''}></label>`;
  const shortcut = (id,label,symbol='') => `<button type="button" class="${androidPhone?'phone-settings-link':'button secondary'}" id="${id}">${symbol?icon(symbol):''}<span>${esc(tr(label))}</span></button>`;
@@ -1395,7 +1570,7 @@ function settingsDialog({replace=false}={}){
   discovery?.refresh({force:true});
  };
  if($('settings-report'))$('settings-report').onclick=()=>reportDialog();
- if(replace)$('settings-language').focus({preventScroll:true});
+ if(replace)$('[data-picker-for="settings-language"]')?.focus({preventScroll:true});
  $('modal-body').querySelectorAll('[data-theme-choice]').forEach(b=>b.onclick=()=>{
   applyThemeChoice(b.dataset.themeChoice);
   $('modal-body').querySelectorAll('[data-theme-choice]').forEach(x=>{const act=x===b;x.classList.toggle('active',act);x.setAttribute('aria-pressed',String(act));});
@@ -1455,7 +1630,9 @@ function settingsDialog({replace=false}={}){
   if(television)settingsDialog({replace:true});
  });
  if($('settings-normalization'))$('settings-normalization').onchange=action(async e=>{const enabled=e.target.checked;await nativeCall('normalization',{enabled});state.settings.normalization=enabled;persist();});
- bindEqualizerCard();
+ if($('settings-open-eq'))$('settings-open-eq').onclick=()=>openEqualizerDialog({returnToSettings:true});
+ bindMaterialPickers($('modal-body'));
+ if($('settings-crossfade'))$('settings-crossfade').onchange=action(async e=>{const seconds=normalizeCrossfadeSeconds(e.target.value);await nativeCall('crossfade',{seconds});state.settings.crossfadeSeconds=seconds;persist();});
  if($('settings-podcast-speed'))$('settings-podcast-speed').onchange=action(e=>setPodcastSpeed(e.target.value));
  if($('settings-lock-screen'))$('settings-lock-screen').onchange=action(async e=>{const enabled=e.target.checked;await nativeCall('lockScreenPlayer',{enabled});state.settings.lockScreenPlayer=enabled;health.lockScreenPlayer=enabled;persist();settingsDialog({replace:true});});
  if($('allow-lock-screen-overlay'))$('allow-lock-screen-overlay').onclick=action(async()=>{const res=await nativeCall('requestOverlayPermission');if(res&&typeof res.allowed==='boolean'){health.overlayAllowed=res.allowed;if(res.allowed)$('lock-screen-overlay-notice')?.remove();}});
@@ -1568,6 +1745,7 @@ window.__nativeEvent=event=>{
    if(typeof event.normalization==='boolean')state.settings.normalization=event.normalization;
    if(typeof event.lockScreenPlayer==='boolean')state.settings.lockScreenPlayer=event.lockScreenPlayer;
    if(Number.isFinite(Number(event.podcastSpeed))&&Number(event.podcastSpeed)>0)state.settings.podcastSpeed=normalizePodcastSpeed(event.podcastSpeed);
+   if(Number.isFinite(Number(event.crossfadeSeconds)))state.settings.crossfadeSeconds=normalizeCrossfadeSeconds(event.crossfadeSeconds);
    if(event.equalizer&&typeof event.equalizer==='object'){state.settings.equalizer=normalizeEqualizer(event.equalizer);if(typeof event.equalizer.available==='boolean')eqHardwareAvailable=event.equalizer.available;}
    let reactionSynced=false;
    if(event.pendingReactions&&typeof event.pendingReactions==='object'){
@@ -1585,7 +1763,7 @@ window.__nativeEvent=event=>{
      }
    }
    if(typeof event.autoplay==='boolean'&&(event.trackId||event.queue?.length||event.autoplayConfigured))state.settings.autoplay=event.autoplay;
-   if(event.trackId){if(QUALITIES[event.quality])state.settings.quality=event.quality;if(Number.isFinite(event.volume)){state.settings.volume=event.volume;$('volume').value=event.volume;}shuffle=!!event.shuffle;repeat=['off','all','one'].includes(event.repeat)?event.repeat:repeat;}
+   if(event.trackId){if(QUALITIES[event.quality])state.settings.quality=event.quality;if(Number.isFinite(event.volume)){state.settings.volume=event.volume;$('volume').value=event.volume;}if(!pendingShuffleSeq)shuffle=!!event.shuffle;if(!pendingRepeatSeq&&['off','all','one'].includes(event.repeat))repeat=event.repeat;}
    currentQualityLabel=event.qualityLabel||'';if('deadline'in event)deadline=event.deadline||null;
    const prevPlaying=playing,prevPreparing=preparing;
    playing=!!event.playing;preparing=!!event.loading;playbackPhase=preparing?'buffering':playing?'playing':current?'paused':'idle';currentTime=Number(event.currentTime)||0;currentDuration=current?(Number(event.duration)||current.duration||0):0;
@@ -1647,7 +1825,7 @@ document.querySelectorAll('[data-mode]').forEach(button=>button.onclick=action((
 document.querySelectorAll('[data-drawer-mode]').forEach(button=>button.onclick=action(async()=>{setDrawerOpen(false);await switchListeningMode(button.dataset.drawerMode);}));
 $('play-all').onclick=action(()=>{const tracks=viewTracks();if(tracks.length)return currentView==='search'&&!catalogPage?playTrack(tracks[0]):playTrack(tracks[0],tracks,0);$('search-input').focus();toast(tr('Search or add a track to start listening.'));});
 $('play-button').onclick=action(togglePlay);$('next-button').onclick=action(()=>nextTrack());$('previous-button').onclick=action(previousTrack);
-for(const id of ['shuffle-button','transport-shuffle'])$(id).onclick=()=>{if(deviceConnect?.isControllingRemote()){const ep=effectivePlayback();deviceConnect.sendCommand('shuffle',{value:!ep.shuffle});return;}if(together?.isActive()&&!together.isHost()){if(!together.canControlPlayback()){toast(tr('Playback control is limited to the host.'),'error');return;}return together.sendPlaybackCommand('shuffle',{value:!shuffle});}shuffle=!shuffle;renderPlayer();syncNativeQueue();together?.onLocalPlaybackChanged({immediate:true});};$('repeat-button').onclick=()=>{if(deviceConnect?.isControllingRemote()){const ep=effectivePlayback(),nextRep=ep.repeat==='off'?'all':ep.repeat==='all'?'one':'off';deviceConnect.sendCommand('repeat',{value:nextRep});return;}if(together?.isActive()&&!together.isHost()){if(!together.canControlPlayback()){toast(tr('Playback control is limited to the host.'),'error');return;}const nextRep=repeat==='off'?'all':repeat==='all'?'one':'off';return together.sendPlaybackCommand('repeat',{value:nextRep});}repeat=repeat==='off'?'all':repeat==='all'?'one':'off';renderPlayer();syncNativeQueue();together?.onLocalPlaybackChanged({immediate:true});};
+for(const id of ['shuffle-button','transport-shuffle'])$(id).onclick=()=>{if(deviceConnect?.isControllingRemote()){const ep=effectivePlayback();deviceConnect.sendCommand('shuffle',{value:!ep.shuffle});return;}if(together?.isActive()&&!together.isHost()){if(!together.canControlPlayback()){toast(tr('Playback control is limited to the host.'),'error');return;}return together.sendPlaybackCommand('shuffle',{value:!shuffle});}shuffle=!shuffle;renderPlayer();if(native&&nativeReady){const seq=++pendingShuffleSeq;nativeCall('shuffle',{value:shuffle}).finally(()=>{if(pendingShuffleSeq===seq)pendingShuffleSeq=0;});}else syncNativeQueue();together?.onLocalPlaybackChanged({immediate:true});};$('repeat-button').onclick=()=>{if(deviceConnect?.isControllingRemote()){const ep=effectivePlayback(),nextRep=ep.repeat==='off'?'all':ep.repeat==='all'?'one':'off';deviceConnect.sendCommand('repeat',{value:nextRep});return;}if(together?.isActive()&&!together.isHost()){if(!together.canControlPlayback()){toast(tr('Playback control is limited to the host.'),'error');return;}const nextRep=repeat==='off'?'all':repeat==='all'?'one':'off';return together.sendPlaybackCommand('repeat',{value:nextRep});}repeat=repeat==='off'?'all':repeat==='all'?'one':'off';renderPlayer();if(native&&nativeReady){const seq=++pendingRepeatSeq;nativeCall('repeat',{value:repeat}).finally(()=>{if(pendingRepeatSeq===seq)pendingRepeatSeq=0;});}else syncNativeQueue();together?.onLocalPlaybackChanged({immediate:true});};
 seekControl=bindSeekRange({input:$('seek'),getState:()=>{const ep=effectivePlayback();return {currentTime:ep.currentTime,duration:ep.duration,trackId:ep.track?.queueId||ep.track?.id,disabled:!ep.track};},onCommit:seekTo,onError:error=>{if(error.name!=='AbortError')toast(error.message,'error');},onPreview:seconds=>{$('elapsed').textContent=formatTime(seconds);},format:formatTime});
 // 0.6.68 (Gus): Android TV has no volume bar; the TV remote sets the loudness, so Breeze plays at full level there.
 if(television)state.settings.volume=1;

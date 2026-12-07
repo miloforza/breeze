@@ -6,11 +6,8 @@ import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
-import android.content.pm.ServiceInfo;
 import android.net.Uri;
-import android.os.Build;
 import androidx.annotation.NonNull;
-import androidx.work.ForegroundInfo;
 import androidx.work.Worker;
 import androidx.work.WorkerParameters;
 import java.io.File;
@@ -54,7 +51,7 @@ public final class AudioDownloadWorker extends Worker {
                 store.update(id, task, PlaybackService.object("status", "queued", "error", "Waiting for an allowed network."));
                 return Result.retry();
             }
-            setForegroundAsync(foreground(item, 0, 0)).get();
+            postProgressNotification(getApplicationContext(), id, item, 0, 0);
             store.update(id, task, PlaybackService.object("status", "downloading", "error", ""));
             extractionThread = Thread.currentThread().getId();
             YouTubeRepository.Resolved source = MediaTracks.resolve(item.optJSONObject("track"), item.optString("quality", "high"));
@@ -120,7 +117,7 @@ public final class AudioDownloadWorker extends Worker {
                         if (now - lastUpdate >= 1000) {
                             if (!store.networkAllowed()) throw new IOException("Waiting for an allowed network.");
                             store.update(id, task, PlaybackService.object("bytes", bytes, "totalBytes", total));
-                            setForegroundAsync(foreground(item, bytes, total)); lastUpdate = now;
+                            postProgressNotification(getApplicationContext(), id, item, bytes, total); lastUpdate = now;
                         }
                     }
                     output.getFD().sync();
@@ -142,7 +139,10 @@ public final class AudioDownloadWorker extends Worker {
                 store.update(id, task, PlaybackService.object("status", retry ? "queued" : "error", "error", message));
                 return retry ? Result.retry() : Result.failure();
             } catch (Exception ignored) { return Result.failure(); }
-        } finally { running.remove(id, this); extractionThread = 0; call = null; }
+        } finally {
+            running.remove(id, this); extractionThread = 0; call = null;
+            clearProgressNotification(getApplicationContext(), id);
+        }
     }
     private void ensureActive(DownloadStore store) throws InterruptedIOException {
         if (isStopped() || Thread.currentThread().isInterrupted() || store.active(id, task) == null) {
@@ -168,22 +168,33 @@ public final class AudioDownloadWorker extends Worker {
                 || new String(header, 0, 4, java.nio.charset.StandardCharsets.US_ASCII).equals("OggS")
                 || new String(header, 0, 4, java.nio.charset.StandardCharsets.US_ASCII).equals("RIFF");
     }
-    private ForegroundInfo foreground(JSONObject item, long bytes, long total) {
-        Context context = getApplicationContext();
-        Context localized = BreezeLanguage.localized(context);
-        NotificationManager notifications = context.getSystemService(NotificationManager.class);
-        notifications.createNotificationChannel(new NotificationChannel("breeze-downloads", localized.getString(R.string.offline_downloads), NotificationManager.IMPORTANCE_LOW));
-        PendingIntent open = PendingIntent.getActivity(context, 31, new Intent(context, MainActivity.class), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
-        JSONObject track = item.optJSONObject("track");
-        String saving = localized.getString(R.string.saving_audio);
-        Notification.Builder builder = new Notification.Builder(context, "breeze-downloads")
-                .setSmallIcon(R.drawable.ic_breeze_notification).setContentTitle("Breeze · " + (track == null ? saving : track.optString("title", saving)))
-                .setContentText(total > 0 ? localized.getString(R.string.saving_offline_progress, bytes * 100 / total) : localized.getString(R.string.preparing_offline_audio))
-                .setContentIntent(open).setOnlyAlertOnce(true).setOngoing(true)
-                .setProgress(100, total > 0 ? (int) Math.min(100, bytes * 100 / total) : 0, total <= 0);
-        int notificationId = 7000 + Math.abs(id.hashCode() % 1000);
-        return Build.VERSION.SDK_INT >= 29 ? new ForegroundInfo(notificationId, builder.build(), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
-                : new ForegroundInfo(notificationId, builder.build());
+    static int notificationId(String id) {
+        return 7000 + Math.abs((id == null ? "" : id).hashCode() % 1000);
+    }
+    static void postProgressNotification(Context context, String id, JSONObject item, long bytes, long total) {
+        if (context == null || item == null) return;
+        try {
+            NotificationManager notifications = context.getSystemService(NotificationManager.class);
+            if (notifications == null) return;
+            Context localized = BreezeLanguage.localized(context);
+            notifications.createNotificationChannel(new NotificationChannel("breeze-downloads", localized.getString(R.string.offline_downloads), NotificationManager.IMPORTANCE_LOW));
+            PendingIntent open = PendingIntent.getActivity(context, 31, new Intent(context, MainActivity.class), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+            JSONObject track = item.optJSONObject("track");
+            String saving = localized.getString(R.string.saving_audio);
+            Notification.Builder builder = new Notification.Builder(context, "breeze-downloads")
+                    .setSmallIcon(R.drawable.ic_breeze_notification).setContentTitle("Breeze · " + (track == null ? saving : track.optString("title", saving)))
+                    .setContentText(total > 0 ? localized.getString(R.string.saving_offline_progress, bytes * 100 / total) : localized.getString(R.string.preparing_offline_audio))
+                    .setContentIntent(open).setOnlyAlertOnce(true).setOngoing(true)
+                    .setProgress(100, total > 0 ? (int) Math.min(100, bytes * 100 / total) : 0, total <= 0);
+            notifications.notify(notificationId(id), builder.build());
+        } catch (RuntimeException ignored) { }
+    }
+    static void clearProgressNotification(Context context, String id) {
+        if (context == null) return;
+        try {
+            NotificationManager notifications = context.getSystemService(NotificationManager.class);
+            if (notifications != null) notifications.cancel(notificationId(id));
+        } catch (RuntimeException ignored) { }
     }
     @Override public void onStopped() {
         if (call != null) call.cancel();
