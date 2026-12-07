@@ -35,7 +35,7 @@ jobs:
           git merge-base --is-ancestor HEAD origin/main
           test -s "release-notes/$GITHUB_REF_NAME.md"
       - name: Test WebView updater
-        run: node --experimental-default-type=module --test tests/android-updates.test.mjs
+        run: node --test tests/android-updates.test.mjs
       - name: Install Android SDK components
         run: sdkmanager --install 'platforms;android-36' 'build-tools;35.0.0' 'build-tools;36.0.0'
       - name: Test and assemble Android

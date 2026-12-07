@@ -54,6 +54,33 @@ tasks.register('copyWebAssets', Sync) {
 }
 tasks.named('preBuild').configure { dependsOn 'copyWebAssets' }
 
+// Debug playback tests use a generated tone instead of the old demo recordings.
+def debugAudio = layout.buildDirectory.dir('generated/debug-audio')
+def generateDebugAudio = tasks.register('generateDebugAudio') {
+    outputs.dir(debugAudio)
+    doLast {
+        def folder = debugAudio.get().dir('audio').asFile
+        folder.mkdirs()
+        int rate = 22050
+        int samples = rate * 36
+        int size = samples * 2
+        def wav = java.nio.ByteBuffer.allocate(44 + size).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+        wav.put('RIFF'.getBytes('US-ASCII')).putInt(36 + size).put('WAVEfmt '.getBytes('US-ASCII'))
+        wav.putInt(16).putShort((short) 1).putShort((short) 1).putInt(rate).putInt(rate * 2)
+        wav.putShort((short) 2).putShort((short) 16).put('data'.getBytes('US-ASCII')).putInt(size)
+        for (int i = 0; i < samples; i++) {
+            wav.putShort((short) (400 * Math.sin(2 * Math.PI * 440 * i / rate)))
+        }
+        ['first-light', 'slow-orbit', 'afterglow'].each { name ->
+            new File(folder, "${name}.wav").bytes = wav.array()
+        }
+    }
+}
+android.sourceSets.debug.assets.srcDir(debugAudio)
+tasks.configureEach {
+    if (name == 'mergeDebugAssets') dependsOn generateDebugAudio
+}
+
 dependencies {
     implementation 'androidx.webkit:webkit:1.14.0'
     implementation 'androidx.work:work-runtime:2.10.1'

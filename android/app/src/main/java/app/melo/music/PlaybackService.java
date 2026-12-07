@@ -486,7 +486,9 @@ public final class PlaybackService extends MediaSessionService {
         // Keep the previous timeline during resolution. Clearing it temporarily
         // makes the session idle and can drop foreground ownership mid-transition.
         if (player.getCurrentMediaItem() == null) {
-            player.setMediaItem(new MediaItem.Builder().setMediaId(id).setUri(android.net.Uri.EMPTY)
+            android.net.Uri placeholder = BuildConfig.DEBUG
+                    ? android.net.Uri.parse("asset:///audio/first-light.wav") : android.net.Uri.EMPTY;
+            player.setMediaItem(new MediaItem.Builder().setMediaId(id).setUri(placeholder)
                     .setMediaMetadata(sessionMetadata()).build());
         }
         exportCurrent();
