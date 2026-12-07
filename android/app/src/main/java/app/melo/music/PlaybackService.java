@@ -435,6 +435,12 @@ public final class PlaybackService extends MediaSessionService {
     }
 
     public void play(JSONObject payload, Runnable success, java.util.function.Consumer<String> failure) {
+        JSONObject suppliedTrack = payload.optJSONObject("track");
+        if (!BuildConfig.DEBUG && "local-demo".equals(suppliedTrack == null
+                ? payload.optString("source") : suppliedTrack.optString("source"))) {
+            failure.accept("This recording is no longer available.");
+            return;
+        }
         persistProfileProgress(false);
         long recoveredPosition=track.optString("queueId").equals(payload.optJSONObject("track")==null?"":payload.optJSONObject("track").optString("queueId"))?restoredPosition:0;
         clearInterruption();
@@ -479,7 +485,12 @@ public final class PlaybackService extends MediaSessionService {
         player.pause();
         // Keep the previous timeline during resolution. Clearing it temporarily
         // makes the session idle and can drop foreground ownership mid-transition.
-        if(player.getCurrentMediaItem()==null)player.setMediaItem(new MediaItem.Builder().setMediaId(id).setUri("asset:///audio/first-light.wav").setMediaMetadata(sessionMetadata()).build());
+        if (player.getCurrentMediaItem() == null) {
+            android.net.Uri placeholder = BuildConfig.DEBUG
+                    ? android.net.Uri.parse("asset:///audio/first-light.wav") : android.net.Uri.EMPTY;
+            player.setMediaItem(new MediaItem.Builder().setMediaId(id).setUri(placeholder)
+                    .setMediaMetadata(sessionMetadata()).build());
+        }
         exportCurrent();
         emit();savePlaybackState();
         currentResolution = worker.submit(() -> {
@@ -708,6 +719,7 @@ public final class PlaybackService extends MediaSessionService {
         JSONObject upcoming = NativeQueue.copy(queue.get(nextIdx));
         String upcomingId = upcoming.optString("id");
         if (upcomingId.isEmpty()) return;
+        if (!BuildConfig.DEBUG && "local-demo".equals(upcoming.optString("source"))) return;
         if (!autoplay && "autoplay".equals(upcoming.optString("queueOrigin"))) return;
         String slot = upcoming.optString("queueId") + ":" + quality + ":" + repeat;
         if (slot.equals(preparedQueueId) && attachedNext != null) return;
@@ -1432,9 +1444,26 @@ public final class PlaybackService extends MediaSessionService {
     }
     private void restorePlaybackState(JSONObject saved) {
         JSONArray items=saved.optJSONArray("queue");if(items==null)return;
-        try { queueState.replace(items,saved.optInt("index",-1),false);queueIndex=queueState.index;JSONObject restored=queueState.current();track=restored==null?new JSONObject():NativeQueue.copy(restored);
+        int index = saved.optInt("index", -1);
+        boolean removedCurrent = false;
+        if (!BuildConfig.DEBUG) {
+            JSONArray retained = new JSONArray();
+            int retainedIndex = -1;
+            for (int i = 0; i < items.length(); i++) {
+                JSONObject entry = items.optJSONObject(i);
+                if (entry != null && "local-demo".equals(entry.optString("source"))) {
+                    if (i == index) removedCurrent = true;
+                    continue;
+                }
+                if (i == index) retainedIndex = retained.length();
+                retained.put(items.opt(i));
+            }
+            items = retained;
+            index = retainedIndex;
+        }
+        try { queueState.replace(items,index,false);queueIndex=queueState.index;JSONObject restored=queueState.current();track=restored==null?new JSONObject():NativeQueue.copy(restored);
             quality=saved.optString("quality","high");repeat=saved.optString("repeat","off");shuffle=saved.optBoolean("shuffle");autoplay=saved.optBoolean("autoplay",true);autoplayConfigured=saved.optBoolean("autoplayConfigured");
-            autoplayContext=NativeAutoplay.context(saved.optJSONObject("autoplayContext"));queueRevision=Math.max(0,saved.optLong("queueRevision"));restoredPosition=Math.max(0,saved.optLong("positionMs"));recoverPlaying=saved.optBoolean("active");
+            autoplayContext=NativeAutoplay.context(saved.optJSONObject("autoplayContext"));queueRevision=Math.max(0,saved.optLong("queueRevision"));restoredPosition=removedCurrent?0:Math.max(0,saved.optLong("positionMs"));recoverPlaying=!removedCurrent&&saved.optBoolean("active");
             double savedVolume=saved.optDouble("volume",1);player.setVolume((float)(Double.isFinite(savedVolume)?Math.max(0,Math.min(1,savedVolume)):1));
             Log.i("BreezePlayback","Restored paused local queue entries="+queue.size()+" revision="+queueRevision);
         }catch(Exception invalid){queue.clear();queueIndex=queueState.index=-1;queueState.contentVersion++;track=new JSONObject();Log.w("BreezePlayback","Saved queue could not be restored");}

@@ -21,6 +21,7 @@ import android.widget.FrameLayout;
 final class IntroOverlay {
     private final FrameLayout host;
     private final Window window;
+    private final Runnable onDismiss;
     private int previousUi, previousBarBehavior, previousVisibleBars;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final Runnable timeout = this::dismiss;
@@ -28,9 +29,10 @@ final class IntroOverlay {
     private MediaPlayer player;
     private Surface surface;
 
-    IntroOverlay(Activity activity) {
+    IntroOverlay(Activity activity, Runnable onDismiss) {
         window = activity.getWindow();
         host = (FrameLayout) window.getDecorView();
+        this.onDismiss = onDismiss;
     }
 
     boolean isShowing() { return overlay != null; }
@@ -128,6 +130,7 @@ final class IntroOverlay {
                 window.getInsetsController().setSystemBarsBehavior(previousBarBehavior);
                 if (previousVisibleBars != 0) window.getInsetsController().show(previousVisibleBars);
             } else host.setSystemUiVisibility(previousUi);
+            onDismiss.run();
         }
     }
 }

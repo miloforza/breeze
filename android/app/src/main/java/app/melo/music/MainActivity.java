@@ -55,6 +55,7 @@ public final class MainActivity extends Activity {
     private WebView web;
     private FrameLayout rootFrame;
     private IntroOverlay intro;
+    private BreezeUpdates androidUpdates;
     private boolean freshTask;
     private volatile boolean trustedPage;
     private boolean pageReady, backPending;
@@ -95,6 +96,10 @@ public final class MainActivity extends Activity {
                 == Configuration.UI_MODE_TYPE_TELEVISION;
         freshTask = state == null;
         current = new WeakReference<>(this);
+        androidUpdates = new BreezeUpdates(this, update ->
+                evaluate("window.__nativeEvent && window.__nativeEvent(" + update + ");"),
+                () -> pageReady && (intro == null || !intro.isShowing())
+                        && (!televisionMode || web != null && web.getAlpha() != 0f));
         String savedTheme = televisionMode ? "light"
                 : getSharedPreferences(UI_PREFS, MODE_PRIVATE).getString(PREF_THEME, "light");
         int initialBg = televisionMode ? Color.BLACK : systemBarBackgroundForTheme(savedTheme);
@@ -159,7 +164,10 @@ public final class MainActivity extends Activity {
                             + "var remaining=2;function done(){if(--remaining<=0){document.body.offsetWidth;requestAnimationFrame(function(){MeloNative.tvReady();});setTimeout(function(){MeloNative.tvReady();},100);}}"
                             + "var css=document.createElement('link');css.rel='stylesheet';css.href='/tv-navigation.css';css.onload=done;css.onerror=done;document.head.appendChild(css);"
                             + "var js=document.createElement('script');js.type='module';js.id='breeze-tv-navigation';js.src='/tv-navigation.js';js.onload=done;js.onerror=done;document.head.appendChild(js);})();", null);
-                    view.postDelayed(() -> { if(web != null && web.getAlpha()==0f)web.setAlpha(1f); },1500);
+                    view.postDelayed(() -> {
+                        if (web != null && web.getAlpha() == 0f) web.setAlpha(1f);
+                        androidUpdates.publish();
+                    }, 1500);
                 } else if (pageReady) {
                     pushSafeAreaInsets();
                 }
@@ -169,6 +177,7 @@ public final class MainActivity extends Activity {
                     main.postDelayed(() -> emitEvent(pendingLink), 120);
                 }
                 if (PlaybackService.instance != null) PlaybackService.instance.emit();
+                if (pageReady) androidUpdates.publish();
             }
         });
         web.setWebChromeClient(new WebChromeClient());
@@ -176,7 +185,7 @@ public final class MainActivity extends Activity {
         rootFrame = frame;
         frame.setBackgroundColor(initialBg);
         frame.addView(web, new FrameLayout.LayoutParams(-1, -1));
-        intro = new IntroOverlay(this);
+        intro = new IntroOverlay(this, androidUpdates::publish);
         frame.setOnApplyWindowInsetsListener((view, insets) -> {
             if (Build.VERSION.SDK_INT >= 30) {
                 android.graphics.Insets bars = insets.getInsets(android.view.WindowInsets.Type.systemBars()
@@ -455,6 +464,7 @@ public final class MainActivity extends Activity {
 
     @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == BreezeUpdates.SETTINGS_REQUEST) { androidUpdates.settingsReturned(); return; }
         if (requestCode == ACCOUNT_QR_REQUEST) { finishAccountQr(resultCode, data); return; }
         if (requestCode == TOGETHER_QR_REQUEST) { finishTogetherQr(resultCode, data); return; }
         if (requestCode == BACKUP_UNLOCK_REQUEST) { finishBackupUnlock(resultCode == RESULT_OK, null); return; }
@@ -688,7 +698,12 @@ public final class MainActivity extends Activity {
         }
 
         @JavascriptInterface public void tvReady() {
-            main.post(() -> { if(televisionMode && trustedPage && web != null && !isDestroyed())web.setAlpha(1f); });
+            main.post(() -> {
+                if (televisionMode && trustedPage && web != null && !isDestroyed()) {
+                    web.setAlpha(1f);
+                    androidUpdates.publish();
+                }
+            });
         }
         @JavascriptInterface public void dismissTvEditor() {
             main.post(() -> { if(televisionEditor != null && televisionEditor.isShowing()) televisionEditor.dismiss(); });
@@ -714,6 +729,7 @@ public final class MainActivity extends Activity {
                     switch (action) {
                         case "health": reply(id, PlaybackService.object("youtubeAvailable", true,
                                 "platform", "android", "standalone", true, "version", BuildConfig.VERSION_NAME, "normalizationAvailable", true,
+                                "androidUpdates", true,
                                 "equalizerAvailable", true, "lyricsAvailable", true,
                                 "downloads", !televisionMode, "searchPagination", true,
                                 "catalogAvailable", true, "cloudAccountAvailable",true,"cloudApiConfigured",!CloudAccountClient.resolveBase(MainActivity.this).isEmpty(),"togetherAvailable",true,"feedsAvailable",true,
@@ -853,6 +869,14 @@ public final class MainActivity extends Activity {
                             break;
                         case "export": chooseDocument(id, p.getString("text"), p.optString("filename", "melo-backup.json")); break;
                         case "import": chooseDocument(id, null, null); break;
+                        case "androidUpdates": main.post(() -> {
+                            if (!trustedPage || isDestroyed()) return;
+                            try {
+                                reply(requestId, androidUpdates.handle(payload.optString("action"), payload.optString("key")), null);
+                            } catch (IllegalArgumentException error) {
+                                reply(requestId, null, error.getMessage());
+                            }
+                        }); break;
                         case "openExternal": main.post(() -> { openExternal(Uri.parse(payload.optString("url"))); reply(requestId, true, null); }); break;
                         default: reply(id, null, "This feature is not available in the Android app yet.");
                     }
@@ -896,6 +920,7 @@ public final class MainActivity extends Activity {
     }
 
     @Override protected void onPause() {
+        androidUpdates.pause();
         cancelTvSelectLongPress();
         if(televisionMode && !isChangingConfigurations() && PlaybackService.instance != null)PlaybackService.instance.pause();
         if (intro != null) intro.dismiss();
@@ -915,12 +940,14 @@ public final class MainActivity extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
+        androidUpdates.resume();
         if (PlaybackService.instance == null) startService(new Intent(this, PlaybackService.class));
         if (web != null) web.onResume();
         if (PlaybackService.instance != null) PlaybackService.instance.emit();
     }
 
     @Override protected void onDestroy() {
+        androidUpdates.destroy();
         cancelTvSelectLongPress();
         if (intro != null) intro.dismiss();
         if(Build.VERSION.SDK_INT>=33&&systemBack!=null)getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback(systemBack);

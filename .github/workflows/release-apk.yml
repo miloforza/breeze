@@ -1,0 +1,153 @@
+name: Breeze Android release
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    tags: ['v*']
+
+permissions: {}
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+      - name: Validate release tag
+        if: github.event_name == 'push'
+        shell: bash
+        run: |
+          set -euo pipefail
+          version=$(sed -nE "s/^[[:space:]]*versionName '([0-9]+\.[0-9]+\.[0-9]+)'[[:space:]]*$/\1/p" android/app/build.gradle)
+          [[ -n "$version" && "$GITHUB_REF_NAME" == "v$version" ]]
+          git merge-base --is-ancestor HEAD origin/main
+          test -s "release-notes/$GITHUB_REF_NAME.md"
+      - name: Test WebView updater
+        run: node --test tests/android-updates.test.mjs
+      - uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407 # v3
+        with:
+          packages: 'platforms;android-36 build-tools;35.0.0 build-tools;36.0.0'
+      - name: Test and assemble Android
+        run: bash android/gradlew -p android --no-daemon :app:testDebugUnitTest :app:assembleRelease
+      - name: Confirm the APK excludes the three demo songs
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from zipfile import ZipFile
+          removed = {"assets/audio/first-light.wav", "assets/audio/slow-orbit.wav", "assets/audio/afterglow.wav"}
+          with ZipFile("android/app/build/outputs/apk/release/app-release-unsigned.apk") as apk:
+              if removed.intersection(apk.namelist()):
+                  raise SystemExit("The Android release APK contains a removed demo song.")
+          PY
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: github.event_name == 'push'
+        with:
+          name: breeze-unsigned
+          path: android/app/build/outputs/apk/release/app-release-unsigned.apk
+          if-no-files-found: error
+          retention-days: 3
+
+  sign:
+    needs: build
+    if: github.event_name == 'push' && vars.BREEZE_SIGN_IN_ACTIONS == 'true'
+    runs-on: ubuntu-24.04
+    environment: breeze-android-signing
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407 # v3
+        with:
+          packages: 'build-tools;36.0.0'
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: breeze-unsigned
+          path: in
+      - name: Sign with the Breeze release key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.BREEZE_RELEASE_KEYSTORE_BASE64 }}
+          BREEZE_KS_PASS: ${{ secrets.BREEZE_RELEASE_STORE_PASSWORD }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$KEYSTORE_BASE64" && test -n "$BREEZE_KS_PASS"
+          umask 077
+          key=$(mktemp "$RUNNER_TEMP/breeze.XXXXXX")
+          trap 'rm -f -- "$key"' EXIT
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$key"
+          bt="$ANDROID_HOME/build-tools/36.0.0"
+          mkdir -p out
+          "$bt/zipalign" -P 16 -f 4 in/app-release-unsigned.apk in/aligned.apk
+          "$bt/apksigner" sign --ks "$key" --ks-type PKCS12 --ks-pass env:BREEZE_KS_PASS \
+            --out out/Breeze-Android.apk in/aligned.apk
+      - name: Verify package and prepare metadata
+        shell: pwsh
+        run: |
+          ./scripts/verify-android-release.ps1 -Tag $env:GITHUB_REF_NAME -Apk out/Breeze-Android.apk -BuildTools "$env:ANDROID_HOME/build-tools/36.0.0"
+          Copy-Item -LiteralPath "release-notes/$env:GITHUB_REF_NAME.md" -Destination out/release-notes.md
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: breeze-signed
+          path: out/
+          if-no-files-found: error
+          retention-days: 3
+
+  publish:
+    needs: sign
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    concurrency:
+      group: breeze-android-release-publish
+      cancel-in-progress: false
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: breeze-signed
+          path: out
+      - name: Publish verified Android release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OFF_GITHUB_FLOOR: ${{ vars.BREEZE_OFF_GITHUB_RELEASE_FLOOR }}
+        shell: bash
+        working-directory: out
+        run: |
+          set -euo pipefail
+          sha256sum --check Breeze-Android.apk.sha256
+          [[ "$OFF_GITHUB_FLOOR" =~ ^(0|[1-9][0-9]*)$ ]]
+          code=$(jq -er '.versionCode | select(type=="number" and . > 0 and . == floor)' breeze-android.json)
+          (( code > OFF_GITHUB_FLOOR ))
+          jq -e --arg tag "$GITHUB_REF_NAME" '.tag == $tag' breeze-android.json >/dev/null
+          previous_tags=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+            --jq '.[] | select(.draft == false) |
+            select(any(.assets[]; .name == "breeze-android.json")) | .tag_name')
+          while IFS= read -r tag; do
+            [[ -n "$tag" ]] || continue
+            previous=$(gh release download "$tag" --repo "$GITHUB_REPOSITORY" \
+              --pattern breeze-android.json --output - |
+              jq -er '.versionCode | select(type=="number" and . > 0 and . == floor)')
+            (( code > previous )) || { printf 'Version code must exceed %s\n' "$previous"; exit 1; }
+          done <<< "$previous_tags"
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
+            --verify-tag --draft --title "Breeze $GITHUB_REF_NAME" --notes-file release-notes.md \
+            Breeze-Android.apk Breeze-Android.apk.sha256 breeze-android.json
+          gh release edit "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft=false --latest

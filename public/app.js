@@ -5,6 +5,7 @@ import {mergeKnownTitleMatches} from './search-typos.js';
 import {bindTrackGestures} from './track-gestures.js';
 import {bindSwipeRemove,swipeRemoveRow} from './queue-gestures.js';
 import {createOffline} from './offline-ui.js';
+import {createAndroidUpdates} from './android-updates.js';
 import {createDiscovery} from './discovery.js';
 import {createQueuePanel} from './queue-panel.js';
 import {captureConsole,createLogRing,redactReport} from './bug-report.js';
@@ -1069,7 +1070,7 @@ function openClearHistoryDialog(){
   toast(tr('Cleared.'));
  };
 }
-function closeModal(){modalCleanup?.();modalCleanup=null;const parent=modalStack.pop();if(parent){setModalSheet(parent.sheet);$('modal-title').textContent=parent.title;$('modal-body').replaceChildren(...parent.nodes);modalCleanup=parent.cleanup;modalReturnFocus=parent.focus;$('modal-body').scrollTop=parent.scroll;$('modal-close').setAttribute('aria-label',modalStack.length?tr('Back'):tr('Close dialog'));$('modal-close').innerHTML=icon(modalStack.length?'previous':'close');syncLayers();if(parent.active?.isConnected)parent.active.focus({preventScroll:true});return;}$('modal-backdrop').classList.add('hidden');setModalSheet(false);syncLayers();if(modalReturnFocus?.isConnected)modalReturnFocus.focus();}
+function closeModal(){modalCleanup?.();modalCleanup=null;const parent=modalStack.pop();if(parent){setModalSheet(parent.sheet);$('modal-title').textContent=parent.title;$('modal-body').replaceChildren(...parent.nodes);modalCleanup=parent.cleanup;modalReturnFocus=parent.focus;$('modal-body').scrollTop=parent.scroll;$('modal-close').setAttribute('aria-label',modalStack.length?tr('Back'):tr('Close dialog'));$('modal-close').innerHTML=icon(modalStack.length?'previous':'close');syncLayers();if(parent.active?.isConnected)parent.active.focus({preventScroll:true});return;}$('modal-backdrop').classList.add('hidden');setModalSheet(false);syncLayers();if(modalReturnFocus?.isConnected)modalReturnFocus.focus();if(health.androidUpdates)Promise.resolve().then(androidUpdates.maybeOffer);}
 function createPlaylist(tracks=[]){modal(tr('A new collection'),`<form id="playlist-form"><label class="field">${tr("Playlist name")}<input id="playlist-name" maxlength="100" placeholder="${tr('A name, a mood, a little feeling…')}" required></label><label class="field">${tr("A few words about it")} <span class="subtle">${tr("(optional)")}</span><input id="playlist-description" maxlength="300" placeholder="${tr("What does this collection sound like?")}"></label><p class="form-hint">${tr("Your playlists belong to you. No YouTube or Google account needed.")}</p><div class="modal-footer"><button class="button primary" type="submit">${tr("Create playlist")}</button></div></form>`);$('playlist-form').onsubmit=e=>{e.preventDefault();const name=$('playlist-name').value.trim();if(!name)return;const id=crypto.randomUUID?.()||`playlist-${Date.now()}`;state.playlists.push({id,name,kind:tracks[0]?.kind||mode,description:$('playlist-description').value.trim(),tracks:[...tracks],color:state.playlists.length%3});persist();closeModal();showView(id);toast(tr('A little space, just for you. Playlist created.'));};}
 function addToPlaylist(tracks){if(!tracks.length)return;modal(tr('Add to playlist'),`<div class="library-list">${librarySnapshot(state,tracks[0]?.kind||mode).playlists.map(p=>`<button class="library-item" data-add="${esc(p.id)}"><span class="library-art art-${p.color%3}">${icon('music')}</span><span class="library-copy"><strong>${esc(p.name)}</strong><small>${countLabel(p.visibleTracks.length,'{count} track','{count} tracks')}</small></span>${icon('plus')}</button>`).join('')}</div><button class="button secondary" id="save-new">${icon('plus')}${tr('Create a new playlist')}</button>`);$('modal-body').querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>{const p=state.playlists.find(p=>p.id===b.dataset.add);const seen=new Set(p.tracks.map(t=>t.id));const fresh=tracks.filter(t=>!seen.has(t.id));p.tracks.push(...fresh);remember(fresh);persist();closeModal();renderLibrary();if(currentView===p.id)renderMain();toast(countLabel(fresh.length,'{count} track saved to {title}.','{count} tracks saved to {title}.',{title:p.name}));});$('save-new').onclick=()=>createPlaylist(tracks);}
 function playlistOptions(playlistId) {
@@ -1276,6 +1277,11 @@ function openEqualizerDialog(){
  bindEqualizerCard();
  if($('eq-modal-done'))$('eq-modal-done').onclick=closeModal;
 }
+const androidUpdates = createAndroidUpdates({
+ $,tr,esc,modal,closeModal,action,nativeCall,television,
+ canPrompt:()=>!document.hidden&&!window.__breezeTvAmbientActive&&$('modal-backdrop').classList.contains('hidden')
+  &&!queuePanel?.isOpen&&!nowPlaying?.isOpen,
+});
 function settingsDialog({replace=false}={}){
  const themeChoices=themeChoicesList();
  const languageOptions=LANGUAGE_OPTIONS.map(([value,label])=>`<option value="${value}" ${state.settings.appLanguage===value?'selected':''}>${tr(label)}</option>`).join('');
@@ -1331,6 +1337,7 @@ function settingsDialog({replace=false}={}){
    <summary>${tr(label)}</summary>
    <div class="phone-settings-content">${content}</div>
   </details>`;
+ const updateSettings = native && health.androidUpdates ? androidUpdates.settingsHtml() : '';
  const content = androidPhone ? `<div class="phone-settings">
    ${accountButton}
    ${expandable('listening','Your listening',timer + audio + autoplay)}
@@ -1338,6 +1345,7 @@ function settingsDialog({replace=false}={}){
    ${categoriesUnlocked?expandable('categories','Categories',categories):''}
    ${expandable('appearance','Appearance',appearanceHtml + language)}
    ${expandable('data','Your data',downloads + backups + history)}
+   ${updateSettings?expandable('updates','Updates',updateSettings):''}
    ${guide}
   </div>` : `
    <section class="settings-section"><h3>${tr('Account')}</h3><div class="settings-actions">${accountButton}</div><p class="form-hint">${tr('Optional. Breeze works completely offline without an account.')}</p></section>
@@ -1349,6 +1357,7 @@ function settingsDialog({replace=false}={}){
     ${audio}${personalized}${autoplay}
    </section>
    <section class="settings-section"><h3>${tr('Your data')}</h3>${television?`<div class="settings-actions">${backups}</div>`:''}${history}</section>
+   ${updateSettings?`<section class="settings-section"><h3>${tr('Updates')}</h3>${updateSettings}</section>`:''}
    ${television?'':`<section class="settings-section"><h3>${tr('Help')}</h3><div class="settings-actions"><button type="button" class="button secondary" id="settings-report">${icon('report')} ${tr('Report a problem')}</button></div></section>`}`;
  modal(tr('Settings'),`${content}
   ${television?`<button type="button" class="status-card tv-version-unlock" id="tv-version-status">${icon('check')} ${tr('Standalone Android player')} · Breeze ${health.version||'0.6.32'}</button>`:`<div class="status-card">${icon('check')} ${tr(native?'Standalone Android player':'Local Windows player')} · Breeze ${health.version||(native?'0.6.32':'0.6.3')}</div>`}`,{replace});
@@ -1364,6 +1373,7 @@ function settingsDialog({replace=false}={}){
    discovery?.refresh();
   }
  };
+ androidUpdates.bindSettings();
  $('settings-language').onchange=async e=>{
   if(state.settings.appLanguage===e.target.value)return;
   state.settings.appLanguage=e.target.value;
@@ -1507,6 +1517,7 @@ function syncRemoteSession(){
 function playerKey(){const ep=effectivePlayback(),t=ep.track;return JSON.stringify([ep.isRemote,ep.remoteDeviceName,t?.queueId,t?.id,t?.title,t?.artist,t?.thumbnail,t?.kind,ep.playing,ep.preparing,ep.playbackPhase,state.settings.quality,currentQualityLabel,t?state.reactions[t.id]||'':'',state.dismissedTracks?.[t?.id]?1:0,ep.shuffle,ep.repeat,ep.autoplay,state.settings.personalization,ep.volume,ep.queueIndex,ep.queue.length,deadline,!!together?.isActive?.(),together?.participantCount?.()||0]);}
 window.__nativeEvent=event=>{
  if(typeof event==='string'){try{event=JSON.parse(event);}catch{return;}}
+ if(event.type==='androidUpdates'){androidUpdates.accept(event);return;}
  if(event.type==='cloudDeepLink'){if(event.kind==='auth-callback')cloudAccount?.completeGoogleAuth({ticket:event.ticket,state:event.state});else if(event.kind==='tv-auth')cloudAccount?.openLinkTvDialog(event.code||'');else if(event.kind==='invite')cloudAccount?.openInviteSignup(event.code||'');return;}
  if(event.type==='togetherDeepLink'){together?.openDialog({code:event.code||''});return;}
  if(event.type==='remoteSessionCommand'){
@@ -1966,7 +1977,7 @@ renderMain();renderPlayer();renderTimer();
 function nativeFreshStart(){if(!native||deviceConnect?.isControllingRemote()||together?.isActive())return Promise.resolve(false);return nativeCall('freshStart').then(r=>!!r?.cleared).catch(()=>false);}
 async function initialize(){try{if(native){health=await nativeCall('health');renderDrawer();await nativeFreshStart();await ensureNativePlaybackState();await nativeCall('localPlaybackProgress').then(applyLocalProgress).catch(()=>{});$('mode-hint').textContent=tr('Standalone Android · Your space.');}else{if(!sessionToken){const session=await api('/api/session');sessionToken=session.token;}health=await api('/api/health');renderDrawer();if(!health.youtubeAvailable){$('error-banner').textContent=tr('YouTube adapter is not installed yet. Run Setup Breeze.cmd to enable search. The original demos still play offline.');$('error-banner').classList.remove('hidden');}}}catch(e){$('error-banner').textContent=tr(e.message);$('error-banner').classList.remove('hidden');}offline.refresh().catch(()=>{});discovery.refresh();}
 cloudAccount.start().catch(()=>{});
-initialize().then(()=>cloudAccount.identityReady).then(offerUsername).catch(()=>{});
+initialize().then(()=>{if(health.androidUpdates)androidUpdates.start();return cloudAccount.identityReady;}).then(offerUsername).catch(()=>{});
 setInterval(()=>{deadlineExpired();if((deadline||$('timer-countdown'))&&!window.__breezeTvAmbientActive)renderTimer();},500);
 setInterval(()=>{recordCurrentListening();if(!document.hidden&&!television)offline.refresh().catch(()=>{});},5000);
 window.addEventListener('breeze:ambient-wake',()=>{lastPlayerKey='';lastFullPlayerRender=0;renderPlayer();updateTrackIndicators();renderTimer();});

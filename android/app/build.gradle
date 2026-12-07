@@ -1,5 +1,15 @@
 plugins { id 'com.android.application' }
 
+def updateFixtureUrl = providers.gradleProperty('breezeUpdateFixtureUrl').getOrElse('')
+if (updateFixtureUrl) {
+    def fixture = new URI(updateFixtureUrl)
+    if (fixture.scheme != 'https' || !fixture.host || fixture.userInfo || fixture.query != null
+            || fixture.fragment != null || !fixture.path.endsWith('/') || fixture.normalize() != fixture) {
+        throw new GradleException('breezeUpdateFixtureUrl must be an HTTPS directory URL ending in /.')
+    }
+    updateFixtureUrl = fixture.toASCIIString()
+}
+
 android {
     namespace 'app.melo.music'
     compileSdk 36
@@ -7,9 +17,10 @@ android {
         applicationId 'app.melo.music.next'
         minSdk 26
         targetSdk 35
-        versionCode 87
-        versionName '0.6.77'
+        versionCode 93
+        versionName '0.6.83'
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
+        buildConfigField 'String', 'UPDATE_FIXTURE_URL', '"' + updateFixtureUrl + '"'
         // Sharing is held for the later remote releases. Keep these gates off in every build type.
         buildConfigField 'boolean', 'PROFILE_SYNC_ENABLED', 'false'
         buildConfigField 'boolean', 'REMOTE_CONTROL_ENABLED', 'false'
@@ -36,10 +47,39 @@ android {
 
 // Sync (not Copy) so files removed from public/ also leave the APK.
 tasks.register('copyWebAssets', Sync) {
-    from '../../public'
+    from('../../public') {
+        exclude 'audio/first-light.wav', 'audio/slow-orbit.wav', 'audio/afterglow.wav'
+    }
     into 'src/main/assets'
 }
 tasks.named('preBuild').configure { dependsOn 'copyWebAssets' }
+
+// Debug playback tests use a generated tone instead of the old demo recordings.
+def debugAudio = layout.buildDirectory.dir('generated/debug-audio')
+def generateDebugAudio = tasks.register('generateDebugAudio') {
+    outputs.dir(debugAudio)
+    doLast {
+        def folder = debugAudio.get().dir('audio').asFile
+        folder.mkdirs()
+        int rate = 22050
+        int samples = rate * 36
+        int size = samples * 2
+        def wav = java.nio.ByteBuffer.allocate(44 + size).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+        wav.put('RIFF'.getBytes('US-ASCII')).putInt(36 + size).put('WAVEfmt '.getBytes('US-ASCII'))
+        wav.putInt(16).putShort((short) 1).putShort((short) 1).putInt(rate).putInt(rate * 2)
+        wav.putShort((short) 2).putShort((short) 16).put('data'.getBytes('US-ASCII')).putInt(size)
+        for (int i = 0; i < samples; i++) {
+            wav.putShort((short) (400 * Math.sin(2 * Math.PI * 440 * i / rate)))
+        }
+        ['first-light', 'slow-orbit', 'afterglow'].each { name ->
+            new File(folder, "${name}.wav").bytes = wav.array()
+        }
+    }
+}
+android.sourceSets.debug.assets.srcDir(debugAudio)
+tasks.configureEach {
+    if (name == 'mergeDebugAssets') dependsOn generateDebugAudio
+}
 
 dependencies {
     implementation 'androidx.webkit:webkit:1.14.0'
