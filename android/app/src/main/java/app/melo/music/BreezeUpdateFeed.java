@@ -20,10 +20,10 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 final class BreezeUpdateFeed {
-    static final String RELEASES = "https://github.com/azrofrazar/breeze/releases";
+    static final String RELEASES = "https://github.com/miloforza/breeze/releases";
     static final String APK = "Breeze-Android.apk";
     static final String METADATA = "breeze-android.json";
-    private static final String API = "https://api.github.com/repos/azrofrazar/breeze/releases";
+    private static final String API = "https://api.github.com/repos/miloforza/breeze/releases";
     private static final int MAX_METADATA = 16 * 1024;
     private static final int MAX_PAGE = 8 * 1024 * 1024;
     private static final long MAX_APK = 100L * 1024 * 1024;
@@ -174,7 +174,7 @@ final class BreezeUpdateFeed {
 
     private Response request(HttpUrl url, boolean assetRedirects, Consumer<Call> activeCall) throws IOException {
         for (int redirects = 0; redirects <= 4; redirects++) {
-            boolean api = url.encodedPath().equals("/repos/azrofrazar/breeze/releases")
+            boolean api = url.encodedPath().equals("/repos/miloforza/breeze/releases")
                     && url.host().equals("api.github.com");
             Request request = new Request.Builder().url(url)
                     .header("Accept", api ? "application/vnd.github+json" : "*/*")

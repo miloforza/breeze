@@ -71,7 +71,7 @@ test('manual checks use the native force-check action and keep the GitHub manual
  await f.click('android-update-check');
  await f.click('android-update-github');
  assert.deepEqual(f.calls.at(-2), {name: 'androidUpdates', action: 'check', key: undefined});
- assert.equal(f.calls.at(-1).url, 'https://github.com/azrofrazar/breeze/releases');
+ assert.equal(f.calls.at(-1).url, 'https://github.com/miloforza/breeze/releases');
 });
 
 test('enabled updates distinguish the in-app download from the manual GitHub action', async () => {
@@ -85,7 +85,7 @@ test('enabled updates distinguish the in-app download from the manual GitHub act
  await f.click('android-update-action');
  assert.equal(f.calls.at(-1).action, 'download');
  await f.click('android-update-github');
- assert.equal(f.calls.at(-1).url, 'https://github.com/azrofrazar/breeze/releases');
+ assert.equal(f.calls.at(-1).url, 'https://github.com/miloforza/breeze/releases');
 });
 
 test('download progress is visible and retry disappears once that version is installed', async () => {

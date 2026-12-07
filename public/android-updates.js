@@ -1,4 +1,4 @@
-const RELEASES_URL = 'https://github.com/azrofrazar/breeze/releases';
+const RELEASES_URL = 'https://github.com/miloforza/breeze/releases';
 const permissionTitle = 'Enable in-app updates?';
 const permissionText = 'Breeze uses “Allow from this source” for official updates. Android will ask you to confirm each installation. Choose Manual updates to download updates yourself from GitHub.';
 const offerTitle = 'A new Breeze version is available';
