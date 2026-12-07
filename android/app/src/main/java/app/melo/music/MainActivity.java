@@ -89,6 +89,11 @@ public final class MainActivity extends Activity {
     private byte[] pendingBackupFile;
     private static final String UI_PREFS = "breeze_ui";
     private static final String PREF_THEME = "theme";
+    private static final String PREF_ACCENT = "accent";
+    private static final String PREF_ACCENT_RGB = "accent_rgb";
+    private static final String PREF_INTRO_STYLE = "intro_style";
+    private static final String PREF_INTRO_LAST_RANDOM = "intro_last_random";
+    private boolean tvIntroDismissConsumed;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -100,9 +105,11 @@ public final class MainActivity extends Activity {
                 evaluate("window.__nativeEvent && window.__nativeEvent(" + update + ");"),
                 () -> pageReady && (intro == null || !intro.isShowing())
                         && (!televisionMode || web != null && web.getAlpha() != 0f));
-        String savedTheme = televisionMode ? "light"
-                : getSharedPreferences(UI_PREFS, MODE_PRIVATE).getString(PREF_THEME, "light");
-        int initialBg = televisionMode ? Color.BLACK : systemBarBackgroundForTheme(savedTheme);
+        SharedPreferences uiPrefs = getSharedPreferences(UI_PREFS, MODE_PRIVATE);
+        String savedTheme = televisionMode
+                ? ("oled".equals(uiPrefs.getString(PREF_THEME, "dark")) ? "oled" : "dark")
+                : uiPrefs.getString(PREF_THEME, "light");
+        int initialBg = systemBarBackgroundForTheme(savedTheme);
         if (televisionMode) {
             configureLegacySystemBars(Color.BLACK);
         } else {
@@ -185,7 +192,9 @@ public final class MainActivity extends Activity {
         rootFrame = frame;
         frame.setBackgroundColor(initialBg);
         frame.addView(web, new FrameLayout.LayoutParams(-1, -1));
-        intro = new IntroOverlay(this, androidUpdates::publish);
+        intro = new IntroOverlay(this, televisionMode,
+                () -> pageReady && (!televisionMode || (web != null && web.getAlpha() != 0f)),
+                androidUpdates::publish);
         frame.setOnApplyWindowInsetsListener((view, insets) -> {
             if (Build.VERSION.SDK_INT >= 30) {
                 android.graphics.Insets bars = insets.getInsets(android.view.WindowInsets.Type.systemBars()
@@ -688,8 +697,35 @@ public final class MainActivity extends Activity {
         }
 
         @JavascriptInterface public void setSystemTheme(String theme) {
-            if (!trustedPage || televisionMode) return;
+            if (!trustedPage) return;
             main.post(() -> applySystemTheme(theme, true));
+        }
+
+        @JavascriptInterface public void setIntroPreferences(String style, String accent, String accentRgb) {
+            if (!trustedPage) return;
+            String normalizedStyle = IntroStyle.normalize(style);
+            String cleanAccent = accent == null ? "breeze" : accent.trim();
+            String cleanRgb = accentRgb == null ? "" : accentRgb.trim();
+            getSharedPreferences(UI_PREFS, MODE_PRIVATE).edit()
+                    .putString(PREF_INTRO_STYLE, normalizedStyle)
+                    .putString(PREF_ACCENT, cleanAccent)
+                    .putString(PREF_ACCENT_RGB, cleanRgb)
+                    .apply();
+        }
+
+        @JavascriptInterface public void previewIntro(String style) {
+            if (!trustedPage) return;
+            main.post(() -> {
+                if (isDestroyed() || intro == null) return;
+                SharedPreferences prefs = getSharedPreferences(UI_PREFS, MODE_PRIVATE);
+                String lastRandom = prefs.getString(PREF_INTRO_LAST_RANDOM, "");
+                String picked = IntroStyle.pickForLaunch(style, lastRandom, new java.util.Random());
+                if (picked == null) return;
+                if (IntroStyle.RANDOM.equals(IntroStyle.normalize(style))) {
+                    prefs.edit().putString(PREF_INTRO_LAST_RANDOM, picked).apply();
+                }
+                intro.show(picked, currentIntroPalette(prefs), true);
+            });
         }
 
         @JavascriptInterface public String systemInsets() {
@@ -906,8 +942,19 @@ public final class MainActivity extends Activity {
         boolean show = IntroPolicy.shouldShow(freshTask, introState.getLong("backgroundAt", 0), System.currentTimeMillis());
         freshTask = false;
         introState.edit().remove("backgroundAt").apply();
-        if (show && !televisionMode && pendingFileId == null && pendingQrId == null
-                && pendingBackupId == null && pendingBackupFileId == null) intro.show();
+        if (show && pendingFileId == null && pendingQrId == null
+                && pendingBackupId == null && pendingBackupFileId == null && pendingCloudDeepLink == null) {
+            SharedPreferences prefs = getSharedPreferences(UI_PREFS, MODE_PRIVATE);
+            String configured = prefs.getString(PREF_INTRO_STYLE, IntroStyle.DEFAULT);
+            String lastRandom = prefs.getString(PREF_INTRO_LAST_RANDOM, "");
+            String picked = IntroStyle.pickForLaunch(configured, lastRandom, new java.util.Random());
+            if (picked != null) {
+                if (IntroStyle.RANDOM.equals(IntroStyle.normalize(configured))) {
+                    prefs.edit().putString(PREF_INTRO_LAST_RANDOM, picked).apply();
+                }
+                intro.show(picked, currentIntroPalette(prefs), false);
+            }
+        }
     }
 
     private void cancelTvSelectLongPress() {
@@ -999,6 +1046,17 @@ public final class MainActivity extends Activity {
         boolean navigationKey = code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_DPAD_DOWN
                 || code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_RIGHT
                 || selectKey || menuKey;
+        if (televisionMode && intro != null && intro.isShowing() && (navigationKey || code == KeyEvent.KEYCODE_BACK)) {
+            if (event.getAction() == KeyEvent.ACTION_DOWN) {
+                tvIntroDismissConsumed = true;
+                intro.dismiss();
+            }
+            return true;
+        }
+        if (televisionMode && tvIntroDismissConsumed && event.getAction() == KeyEvent.ACTION_UP) {
+            tvIntroDismissConsumed = false;
+            return true;
+        }
         if (!televisionMode || !navigationKey || web == null || !trustedPage || !pageReady)
             return super.dispatchKeyEvent(event);
         // Dispatch each remote press once. Hold OK (450 ms) or Menu opens song/card options.
@@ -1212,14 +1270,27 @@ public final class MainActivity extends Activity {
         return insets.consumeSystemWindowInsets();
     }
 
+    private IntroStyle.Palette currentIntroPalette(SharedPreferences prefs) {
+        String rawTheme = prefs.getString(PREF_THEME, televisionMode ? "dark" : "light");
+        String theme = televisionMode
+                ? ("oled".equals(rawTheme) ? "oled" : "dark")
+                : normalizeThemeName(rawTheme);
+        String accent = prefs.getString(PREF_ACCENT, "breeze");
+        String accentRgb = prefs.getString(PREF_ACCENT_RGB, "");
+        return IntroStyle.resolvePalette(theme, accent, accentRgb);
+    }
+
     @SuppressWarnings("deprecation")
     private void applySystemTheme(String theme, boolean save) {
-        if (isDestroyed() || televisionMode) return;
-        String resolved = normalizeThemeName(theme);
+        if (isDestroyed()) return;
+        String resolved = televisionMode
+                ? ("oled".equals(theme) ? "oled" : "dark")
+                : normalizeThemeName(theme);
         if (save) {
             SharedPreferences prefs = getSharedPreferences(UI_PREFS, MODE_PRIVATE);
             prefs.edit().putString(PREF_THEME, resolved).apply();
         }
+        if (televisionMode) return;
         int bg = systemBarBackgroundForTheme(resolved);
         boolean lightIcons = "light".equals(resolved);
         getWindow().setBackgroundDrawable(new ColorDrawable(bg));

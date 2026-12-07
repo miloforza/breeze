@@ -1,4 +1,4 @@
-import {MUSIC_GENRES,GENRES,REGION_OPTIONS,resolveRegion,genreById,TIMER_PRESETS,QUALITIES,PODCAST_SPEEDS,EQUALIZER_BAND_LABELS,EQUALIZER_PRESETS,EQUALIZER_PRESET_LABELS,normalizePodcastSpeed,formatPlaybackSpeed,normalizeEqualizer,validateState,ensurePreferenceState,recommend,recommendationReason,timerDeadline,formatTime,parseYoutube,safeTrack,recordListening as recordListeningSignal,recordSearchHistory,recommendationQueries,reciterForTrack,isModeEnabled,firstEnabledMode} from './domain.js';
+import {MUSIC_GENRES,GENRES,REGION_OPTIONS,resolveRegion,genreById,TIMER_PRESETS,QUALITIES,PODCAST_SPEEDS,EQUALIZER_BAND_LABELS,EQUALIZER_PRESETS,EQUALIZER_PRESET_LABELS,normalizePodcastSpeed,formatPlaybackSpeed,normalizeEqualizer,normalizeOpeningAnimation,validateState,ensurePreferenceState,recommend,recommendationReason,timerDeadline,formatTime,parseYoutube,safeTrack,recordListening as recordListeningSignal,recordSearchHistory,recommendationQueries,reciterForTrack,isModeEnabled,firstEnabledMode} from './domain.js';
 import {detectGenreQuery,rankGenreMusicTracks} from './genres.js';
 import {createSearchHelper} from './search-helper.js';
 import {mergeKnownTitleMatches} from './search-typos.js';
@@ -41,7 +41,7 @@ const icon=(name)=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" s
 function hydrate(root=document){root.querySelectorAll('[data-icon]').forEach(e=>e.innerHTML=icon(e.dataset.icon));}
 installArtworkFallbacks({icon});
 const demo=[['first-light','First light'],['slow-orbit','Slow orbit'],['afterglow','Afterglow']].map(([id,title])=>({id,title,artist:'Breeze studio',duration:36,thumbnail:'',url:`/audio/${id}.wav`,source:'local-demo',kind:'music'}));
-const defaults={version:1,playlists:[{id:'evening',name:'Evening, unhurried.',description:'A little less noise. A little more of what you love.',color:0,tracks:demo},{id:'focus',name:'A place to focus',description:'One thing at a time. Build your own focus collection.',color:1,tracks:[]}],reactions:{},knownTracks:demo,history:[],settings:{theme:'light',accent:'breeze',oledArtworkTint:false,liquidGlassSearch:true,quality:'high',personalization:true,autoplay:true,lockScreenPlayer:true,musicRegion:'auto',volume:.7,podcastSpeed:1,equalizer:{enabled:false,preset:'flat',bands:[0,0,0,0,0]},appLanguage:'system',cloudFolderEnabled:false,enabledModes:{music:true,podcasts:true,quran:false}}};
+const defaults={version:1,playlists:[{id:'evening',name:'Evening, unhurried.',description:'A little less noise. A little more of what you love.',color:0,tracks:demo},{id:'focus',name:'A place to focus',description:'One thing at a time. Build your own focus collection.',color:1,tracks:[]}],reactions:{},knownTracks:demo,history:[],settings:{theme:'light',accent:'breeze',oledArtworkTint:false,liquidGlassSearch:true,openingAnimation:'wave',quality:'high',personalization:true,autoplay:true,lockScreenPlayer:true,musicRegion:'auto',volume:.7,podcastSpeed:1,equalizer:{enabled:false,preset:'flat',bands:[0,0,0,0,0]},appLanguage:'system',cloudFolderEnabled:false,enabledModes:{music:true,podcasts:true,quran:false}}};
 let state;try{const saved=localStorage.getItem('melo.library.v1');state=validateState(saved?JSON.parse(saved):structuredClone(defaults));}catch{state=validateState(structuredClone(defaults));}
 let modalStack=[];
 let modalCleanup=null,searchAbort=null,autoplayLookup=null,modeChangeSeq=0,nativeModeTransition=0,searchHelper=null;
@@ -327,6 +327,7 @@ function applyAppearance(){
  root.style.setProperty('--accent-ink',tokens.accentInk);
  root.style.setProperty('--accent-soft',tokens.accentSoft);
  root.style.setProperty('--accent-rgb',tokens.accentRgb);
+ if(native)window.MeloNative?.setIntroPreferences?.(normalizeOpeningAnimation(state.settings.openingAnimation),accentId,tokens.accentRgb||'');
  const artBtn=document.querySelector('[data-accent-choice="artwork"]');
  if(artBtn){
   if(activeArtworkRgb)artBtn.style.setProperty('--artwork-swatch',rgbToHex(activeArtworkRgb));
@@ -353,7 +354,7 @@ function refreshArtworkAccent(track){
  if(img){if(img.complete&&img.naturalWidth>0)sample();else img.addEventListener('load',sample,{once:true});}
  else{activeArtworkRgb=null;applyAppearance();}
 }
-function setTheme(){const t=resolvedTheme();document.documentElement.dataset.theme=t;document.querySelector('meta[name="theme-color"]').content=t==='oled'?'#000000':t==='dark'?'#101a27':'#f6f8fb';$('theme-cycle').innerHTML=icon(t==='light'?'sun':'moon');applyAppearance();window.meloDesktop?.setWindowTheme?.(t).catch?.(()=>{});if(androidPhone)window.MeloNative?.setSystemTheme?.(t);renderDrawer();}
+function setTheme(){const t=resolvedTheme();document.documentElement.dataset.theme=t;document.querySelector('meta[name="theme-color"]').content=t==='oled'?'#000000':t==='dark'?'#101a27':'#f6f8fb';$('theme-cycle').innerHTML=icon(t==='light'?'sun':'moon');applyAppearance();window.meloDesktop?.setWindowTheme?.(t).catch?.(()=>{});if(native)window.MeloNative?.setSystemTheme?.(t);renderDrawer();}
 setTheme();matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{if(state.settings.theme==='system')setTheme();});
 function art(track,cls='cover'){if(track?.thumbnail)return `<img class="${cls}" src="${esc(track.thumbnail)}" alt="" loading="lazy" referrerpolicy="no-referrer">`;const n=track?.id==='slow-orbit'?1:track?.id==='afterglow'?2:0;return `<span class="${cls} art-${n}">${icon(track?.source==='local-demo'?'wave':'music')}</span>`;}
 function remember(tracks){const map=new Map(state.knownTracks.map(t=>[t.id,t]));tracks.forEach(t=>map.set(t.id,t));state.knownTracks=[...map.values()].slice(-10000);}
@@ -1305,7 +1306,11 @@ function settingsDialog({replace=false}={}){
  }).join('')}</div><p class="form-hint" id="settings-artwork-hint" ${activeAccent==='artwork'?'':'hidden'}>${esc(tr('Matches the currently playing cover art.'))}</p>`;
  const oledGlowRow=native?`<label class="setting-row appearance-glow-row"><span><strong>${esc(tr('OLED artwork glow'))}</strong><small>${esc(tr('Allow a soft artwork backdrop behind Now Playing on OLED black.'))}</small></span><input class="switch" id="settings-oled-glow" type="checkbox" ${state.settings.oledArtworkTint?'checked':''}></label>`:'';
  const liquidSearchRow=television?'':`<label class="setting-row appearance-glow-row"><span><strong>${esc(tr('Liquid glass search'))}</strong><small>${esc(tr('Translucent frosted glass search bar.'))}</small></span><input class="switch" id="settings-liquid-search" type="checkbox" ${state.settings.liquidGlassSearch!==false?'checked':''}></label>`;
- const appearanceHtml=`<div class="appearance-panel"><div class="appearance-intro"><strong>${esc(tr('Make it yours'))}</strong><p>${esc(tr('Choose your look and accent color.'))}</p></div><div class="appearance-group"><div class="appearance-label-row"><span class="appearance-label">${esc(tr('Look'))}</span></div>${themeCards}${native?`<p class="form-hint">${esc(tr('OLED uses pure black backgrounds.'))}</p>`:''}</div><div class="appearance-group"><div class="appearance-label-row"><span class="appearance-label">${esc(tr('Accent color'))}</span><span class="appearance-value" id="settings-accent-name">${esc(tr(activeAccentMeta.label))}</span></div>${accentSwatches}</div>${oledGlowRow}${liquidSearchRow}</div>`;
+ const introChoices=[['wave','Soundwave','Acoustic ripple'],['morph','Morphing','Wind ribbons'],['bloom','Icon bloom','Minimal splash'],['cinema','Cinema glass','Silky glow'],['random','Random','Different each time'],['off','Off','Instant launch']];
+ const activeIntro=normalizeOpeningAnimation(state.settings.openingAnimation);
+ const activeIntroMeta=introChoices.find(c=>c[0]===activeIntro)||introChoices[0];
+ const introSection=native?`<div class="appearance-group"><div class="appearance-label-row"><span class="appearance-label">${esc(tr('Opening animation'))}</span><div class="appearance-intro-actions"><span class="appearance-value" id="settings-intro-name">${esc(tr(activeIntroMeta[1]))}</span><button type="button" class="button secondary appearance-intro-preview" id="settings-intro-preview" ${activeIntro==='off'?'hidden':''}>${esc(tr('Preview'))}</button></div></div><div class="intro-options" role="group" aria-label="${esc(tr('Opening animation'))}">${introChoices.map(([id,label,sub])=>`<button type="button" class="intro-option ${activeIntro===id?'active':''}" data-intro-choice="${id}" aria-pressed="${activeIntro===id}"><span class="intro-option-label">${esc(tr(label))}</span><span class="intro-option-sub">${esc(tr(sub))}</span></button>`).join('')}</div></div>`:'';
+ const appearanceHtml=`<div class="appearance-panel"><div class="appearance-intro"><strong>${esc(tr('Make it yours'))}</strong><p>${esc(tr('Choose your look and accent color.'))}</p></div><div class="appearance-group"><div class="appearance-label-row"><span class="appearance-label">${esc(tr('Look'))}</span></div>${themeCards}${native?`<p class="form-hint">${esc(tr('OLED uses pure black backgrounds.'))}</p>`:''}</div><div class="appearance-group"><div class="appearance-label-row"><span class="appearance-label">${esc(tr('Accent color'))}</span><span class="appearance-value" id="settings-accent-name">${esc(tr(activeAccentMeta.label))}</span></div>${accentSwatches}</div>${introSection}${oledGlowRow}${liquidSearchRow}</div>`;
  const enabledModes=['music','podcasts','quran'].filter(m=>isModeEnabled(state,m));
  const tvModePicker=television&&enabledModes.length>1?`<label class="field">${esc(tr('Listening mode'))}<select id="settings-tv-mode">${enabledModes.map(m=>`<option value="${m}" ${m===mode?'selected':''}>${esc(m==='podcasts'?'Podcasts':tr(m==='quran'?'Quran':'Music'))}</option>`).join('')}</select></label>`:'';
  const categoryRows=[['music','Music'],['podcasts','Podcasts'],['quran','Quran']].map(([key,label])=>`<label class="setting-row"><span><strong>${tr(label)}</strong></span><input class="switch" id="settings-mode-${key}" data-mode-toggle="${key}" type="checkbox" ${isModeEnabled(state,key)?'checked':''}></label>`).join('');
@@ -1415,6 +1420,19 @@ function settingsDialog({replace=false}={}){
   state.settings.liquidGlassSearch=e.target.checked;
   persist();
   applyAppearance();
+ };
+ $('modal-body').querySelectorAll('[data-intro-choice]').forEach(b=>b.onclick=()=>{
+  const nextIntro=normalizeOpeningAnimation(b.dataset.introChoice);
+  state.settings.openingAnimation=nextIntro;
+  persist();
+  $('modal-body').querySelectorAll('[data-intro-choice]').forEach(x=>{const act=x===b;x.classList.toggle('active',act);x.setAttribute('aria-pressed',String(act));});
+  const introNames={wave:'Soundwave',morph:'Morphing',bloom:'Icon bloom',cinema:'Cinema glass',random:'Random',off:'Off'};
+  const nameEl=$('settings-intro-name');if(nameEl)nameEl.textContent=tr(introNames[nextIntro]||'Soundwave');
+  const prevBtn=$('settings-intro-preview');if(prevBtn)prevBtn.hidden=nextIntro==='off';
+  applyAppearance();
+ });
+ if($('settings-intro-preview'))$('settings-intro-preview').onclick=()=>{
+  window.MeloNative?.previewIntro?.(normalizeOpeningAnimation(state.settings.openingAnimation));
  };
  $('modal-body').querySelectorAll('[data-mode-toggle]').forEach(cb=>cb.onchange=e=>{
   const key=cb.dataset.modeToggle;

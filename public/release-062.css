@@ -352,6 +352,16 @@ body.android-tv .topbar-together svg{width:26px;height:26px}
  .accent-swatch .accent-dot{width:28px;height:28px}
 }
 .appearance-glow-row{margin-top:2px;margin-bottom:4px}
+.appearance-intro-actions{display:flex;align-items:center;gap:8px}
+.appearance-intro-preview{min-height:28px;padding:4px 10px;border-radius:999px;font-size:11px;font-weight:650}
+.appearance-intro-preview[hidden]{display:none!important}
+.intro-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+@media(max-width:520px){.intro-options{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.intro-option{padding:10px;border:1px solid var(--border);border-radius:12px;background:var(--surface);color:var(--ink);text-align:left;display:flex;flex-direction:column;gap:3px;cursor:pointer;transition:border-color .16s,box-shadow .16s,background .16s}
+.intro-option.active{border-color:var(--accent);background:var(--accent-soft);box-shadow:0 0 0 1px var(--accent)}
+.intro-option-label{font-size:12px;font-weight:650;line-height:1.25}
+.intro-option-sub{font-size:10px;line-height:1.3;color:var(--muted)}
+.intro-option.active .intro-option-sub{color:var(--ink);opacity:.8}
 
 /* === Lily Visual Slice 3: Full-Bleed Hero Pages & Unified Track Rows === */
 body:not(.android-tv) .track-row{border-radius:14px}

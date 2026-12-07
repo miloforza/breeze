@@ -241,6 +241,11 @@ body.android-tv .appearance-panel .accent-options{grid-template-columns:repeat(a
 body.android-tv .accent-dot-wrap{width:48px;height:48px}
 body.android-tv .accent-swatch .accent-dot{width:34px;height:34px}
 body.android-tv .accent-caption{font-size:13px}
+body.android-tv .appearance-intro-preview{min-height:38px;padding:6px 16px;font-size:14px}
+body.android-tv .intro-options{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+body.android-tv .intro-option{padding:14px;border-radius:16px;gap:6px}
+body.android-tv .intro-option-label{font-size:15px}
+body.android-tv .intro-option-sub{font-size:12px}
 body.android-tv .breeze-preference-chip{font-size:16px;padding:10px 18px;border-radius:24px;min-height:44px}
 body.android-tv .breeze-pref-group-label{font-size:13px;margin:18px 0 6px}
 body.android-tv .preset-button{font-size:16px;min-height:56px;border-radius:12px}

@@ -17,8 +17,8 @@ android {
         applicationId 'app.melo.music.next'
         minSdk 26
         targetSdk 35
-        versionCode 93
-        versionName '0.6.83'
+        versionCode 95
+        versionName '0.6.85'
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
         buildConfigField 'String', 'UPDATE_FIXTURE_URL', '"' + updateFixtureUrl + '"'
         // Sharing is held for the later remote releases. Keep these gates off in every build type.

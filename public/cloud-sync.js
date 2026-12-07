@@ -14,6 +14,7 @@ export const DEVICE_LOCAL_SETTING_KEYS = Object.freeze([
   'accent',
   'oledArtworkTint',
   'liquidGlassSearch',
+  'openingAnimation',
   'quality',
   'volume',
   'normalization',
