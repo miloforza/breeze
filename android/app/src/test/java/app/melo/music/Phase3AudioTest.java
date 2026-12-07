@@ -47,11 +47,13 @@ public final class Phase3AudioTest {
     // The demo WAV can take ~0.9 s to reach READY under Robolectric on a busy machine; prepareNext
     // intentionally does nothing until the player is playing, so wait for that instead of a fixed delay.
     private void awaitPlaying(PlaybackService service) throws Exception {
-        for (int i = 0; i < 500 && !service.player.isPlaying(); i++) {
+        long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(15);
+        while (!service.player.isPlaying() && System.nanoTime() < deadline) {
+            ShadowLooper.idleMainLooper(20, java.util.concurrent.TimeUnit.MILLISECONDS);
             Thread.sleep(10);
-            ShadowLooper.idleMainLooper();
         }
-        assertTrue("demo track never started playing", service.player.isPlaying());
+        assertTrue("demo track never started playing (state=" + service.player.getPlaybackState()
+                + ", playWhenReady=" + service.player.getPlayWhenReady() + ")", service.player.isPlaying());
     }
 
     private JSONObject demoTrack(String id, String queueId, String title) {

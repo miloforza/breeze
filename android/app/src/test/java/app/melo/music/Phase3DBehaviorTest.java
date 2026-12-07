@@ -40,10 +40,17 @@ public final class Phase3DBehaviorTest {
         try {
             JSONObject track = PlaybackService.object("id", "first-light", "source", "local-demo", "kind", "music",
                     "title", "First light", "artist", "Breeze studio", "duration", 36, "queueId", "r1", "queueOrigin", "manual");
+            java.util.concurrent.atomic.AtomicReference<String> playError = new java.util.concurrent.atomic.AtomicReference<>();
             service.play(PlaybackService.object("id", "first-light", "track", track, "tracks", new JSONArray().put(track), "index", 0, "autoplay", false),
-                    () -> { }, err -> fail(err));
-            for (int i = 0; i < 500 && !service.player.isPlaying(); i++) { Thread.sleep(10); ShadowLooper.idleMainLooper(); }
-            assertTrue("demo track never started playing", service.player.isPlaying());
+                    () -> { }, playError::set);
+            long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(15);
+            while (!service.player.isPlaying() && playError.get() == null && System.nanoTime() < deadline) {
+                ShadowLooper.idleMainLooper(20, java.util.concurrent.TimeUnit.MILLISECONDS);
+                Thread.sleep(10);
+            }
+            assertNull("demo track failed: " + playError.get(), playError.get());
+            assertTrue("demo track never started playing (state=" + service.player.getPlaybackState()
+                    + ", playWhenReady=" + service.player.getPlayWhenReady() + ")", service.player.isPlaying());
 
             service.onTaskRemoved(new Intent());
             ShadowLooper.idleMainLooper();
