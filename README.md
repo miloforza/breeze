@@ -1,6 +1,6 @@
-<img src="readme-media/soundwave.gif" width="210" alt="Soundwave opening animation with two waves forming the Breeze logo">
+<p align="center"><img src="readme-media/soundwave.gif" width="210" alt="Soundwave opening animation with two waves forming the Breeze logo"></p>
 
-# Breeze
+<h1 align="center">Breeze</h1>
 
 **“One more song” is a perfectly good name for a three-hour playlist.** 🎧
 
