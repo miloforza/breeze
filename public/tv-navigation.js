@@ -286,7 +286,8 @@ import {localizeStatic, t as tr} from './i18n.js';
   function move(direction) {
     var root = scope(), list = candidates(root), active = document.activeElement;
     if (!list.length) return;
-    if (list.indexOf(active) < 0) { focus(list[0]); return; }
+    var activeIndex = list.indexOf(active);
+    if (activeIndex < 0) { focus(list[0]); return; }
 
     if (root === document.body) {
       var inRail = !!active.closest('.tv-main-navigation');
@@ -347,6 +348,23 @@ import {localizeStatic, t as tr} from './i18n.js';
 
     var horizontal = direction === 'left' || direction === 'right';
     var best = findBest(active, list, direction, horizontal ? 1200 : 700);
+    var updates = !horizontal && root.querySelector('#android-update-settings');
+    if (updates) {
+      var controls = list.filter(function (element) { return updates.contains(element); });
+      if (controls.length) {
+        var first = list.indexOf(controls[0]);
+        var last = list.indexOf(controls[controls.length - 1]);
+        var next = list.indexOf(best);
+        // Keep the vertical row in document order even beside wider Settings controls.
+        if (activeIndex >= first && activeIndex <= last) {
+          best = list[activeIndex + (direction === 'down' ? 1 : -1)] || best;
+        } else if (direction === 'down' && activeIndex < first && (activeIndex + 1 === first || next >= first)) {
+          best = list[first];
+        } else if (direction === 'up' && activeIndex > last && (activeIndex - 1 === last || next >= 0 && next <= last)) {
+          best = list[last];
+        }
+      }
+    }
     // 0.6.29: entering an artist page shelf (Albums & Singles, Related artists) vertically starts at its first card.
     var shelfRow = !horizontal && best && best.closest ? best.closest('#catalog-shelves .catalog-shelf-row') : null;
     if (shelfRow && !shelfRow.contains(active)) {

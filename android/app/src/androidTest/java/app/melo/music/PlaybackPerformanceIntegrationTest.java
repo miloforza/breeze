@@ -59,8 +59,7 @@ public final class PlaybackPerformanceIntegrationTest {
         PlaybackCache cache = PlaybackCache.get(context);
         String id = "cacheqa0001";
         store.command(PlaybackService.object("action", "remove", "id", id));
-        byte[] audio;
-        try (java.io.InputStream input = context.getAssets().open("audio/first-light.wav")) { audio = input.readAllBytes(); }
+        byte[] audio = TestAudio.wav();
         JSONObject track = PlaybackService.object("id", id, "title", "Controlled cache decoder QA", "artist", "Breeze QA", "source", "youtube", "kind", "music", "duration", 18);
         YouTubeRepository.Resolved resolved = new YouTubeRepository.Resolved("https://fixture.breeze.invalid/audio?itag=qa&clen=" + audio.length + "&lmt=1", 18, 128, "High · fixture PCM", false, track);
         String key = resolved.cacheKey(id, "high");

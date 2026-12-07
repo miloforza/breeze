@@ -186,7 +186,10 @@ export function parseYoutube(input) {
 export function safeTrack(t) {
   if(!t||typeof t.id!=='string'||typeof t.title!=='string') return null;
   if(t.source==='podcast')return safePodcastTrack(t);
-  if(t.source==='local-demo' && ['first-light','slow-orbit','afterglow'].includes(t.id)) return {...t,title:t.title.slice(0,300),artist:'Melo studio',duration:36,kind:'music',source:'local-demo',url:`/audio/${t.id}.wav`,thumbnail:''};
+  if(t.source==='local-demo' && ['first-light','slow-orbit','afterglow'].includes(t.id)) {
+    if(globalThis.MeloNative) return null;
+    return {...t,title:t.title.slice(0,300),artist:'Melo studio',duration:36,kind:'music',source:'local-demo',url:`/audio/${t.id}.wav`,thumbnail:''};
+  }
   if(!/^[\w-]{11}$/.test(t.id)) return null;
   const thumbnail=safeThumbnail(t.thumbnail),catalog=safeCatalog(t.catalog),podcast=t.kind==='podcasts'?safeYoutubePodcastMetadata(t.podcast):undefined;
   return {id:t.id,title:t.title.slice(0,300),artist:(String(t.artist||'YouTube').replace(/\s+-\s+Topic\s*$/i,'').trim()||'YouTube').slice(0,200),duration:Number.isFinite(Number(t.duration))?Math.max(0,Number(t.duration)):0,thumbnail,url:`https://www.youtube.com/watch?v=${t.id}`,source:'youtube',kind:['music','podcasts','quran'].includes(t.kind)?t.kind:'music',...(catalog?{catalog}:{}),...(podcast?{podcast}:{})};

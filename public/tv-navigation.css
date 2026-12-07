@@ -218,6 +218,8 @@ body.android-tv .modal .button svg{width:18px;height:18px}
 body.android-tv .settings-section{padding:20px 0}
 body.android-tv .settings-section h3{font-size:13px;letter-spacing:1.6px;margin-bottom:16px}
 body.android-tv .settings-actions{gap:10px;margin-bottom:18px}
+body.android-tv #android-update-settings .settings-actions{flex-direction:column;flex-wrap:nowrap;align-items:stretch;max-width:440px}
+body.android-tv #android-update-settings .settings-actions .button{justify-content:center}
 body.android-tv .setting-row{gap:24px;margin-bottom:18px}
 body.android-tv .setting-row strong,body.android-tv .setting-row label{font-size:17px}
 body.android-tv .setting-row small,body.android-tv .setting-row p,body.android-tv .form-hint,body.android-tv .notice p{font-size:14px;line-height:1.55;max-width:none}
