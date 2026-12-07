@@ -76,7 +76,7 @@ On your phone, look at the top-left corner of **Home**. Those two neighbours hav
 
 <img src="readme-media/home-controls.png" width="200" alt="Home header with a round menu icon on the left and the word breeze. on the right">
 
-1. Tap the **word `breeze.`** on the right **11 times in a row**. Wait for the message that Categories is unlocked.
+1. Tap the **word `breeze.`** on the top left, next to the logo, **11 times in a row**. Wait for the message that Categories is unlocked.
 2. Tap the **round icon** on the left **once** to open the menu.
 3. Open **Settings → Categories**. Switch Music, Podcasts and Quran on or off. Keep at least one enabled.
 
