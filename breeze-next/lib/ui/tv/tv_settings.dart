@@ -14,6 +14,7 @@ import '../theme/opening_style.dart';
 import '../theme/tokens.dart';
 import 'tv_browse.dart';
 import 'tv_focus.dart';
+import '../../src/interests.dart' show discoveryOptions;
 import 'tv_widgets.dart';
 
 /// Settings that matter on a television, one per row.
@@ -283,6 +284,47 @@ class _TvSettingsState extends State<TvSettings> {
         ui.blockAi,
         ui.setBlockAi,
         'Artist data by Soul Over AI (souloverai.com), CC BY 4.0, modified.',
+      ),
+      heading('Suggestions'),
+      pick<String>(
+        'discovery',
+        Icons.explore_outlined,
+        'How adventurous?',
+        discoveryOptions,
+        ui.library.discovery,
+        ui.setDiscovery,
+      ),
+      toggle(
+        'personalized',
+        Icons.auto_awesome_outlined,
+        'Personalized suggestions',
+        ui.library.personalized,
+        ui.setPersonalized,
+        'Learns from your likes and listening.',
+      ),
+      TvTile(
+        key: const ValueKey('tv-settings-clear-history'),
+        icon: Icons.delete_sweep_outlined,
+        title: t('Clear listening history'),
+        onSelect: () => shell.choose(
+          TvChoice(
+            t('Clear listening history'),
+            [
+              (id: 'no', label: t('Cancel'), selected: true, run: () {}),
+              (
+                id: 'clear',
+                label: t('Clear'),
+                selected: false,
+                run: () => ui.clearData(listening: true),
+              ),
+            ],
+            subtitle: t(
+              signedIn
+                  ? 'Clears it on every device signed in to your account.'
+                  : 'Only this device.',
+            ),
+          ),
+        ),
       ),
       heading('Lyrics'),
       toggle(

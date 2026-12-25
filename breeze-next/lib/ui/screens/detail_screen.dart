@@ -265,12 +265,16 @@ class _Header extends StatelessWidget {
     final ui = BreezeScope.of(context);
     final palette = ui.palette;
     final size = wide ? 200.0 : 150.0;
-    final art = this.art != null
+    // The card that was pressed, wherever it has a picture.
+    final own =
+        this.art ??
+        (entity.kind == EntityKind.genre ? genreArt(entity.title) : null);
+    final art = own != null
         ? SizedBox.square(
             dimension: size,
             child: GenreCard(
               title: '',
-              art: this.art,
+              art: own,
               color: Color(0xFF000000 | entity.color),
             ),
           )
@@ -351,7 +355,11 @@ class _Header extends StatelessWidget {
                   key: const ValueKey('detail-save'),
                   onPressed: () => ui.savePlaylistCopy(saveName!, tracks),
                   icon: const Icon(Icons.library_add_rounded),
-                  label: Text(t('Save to Library')),
+                  label: Text(
+                    entity.kind == EntityKind.album
+                        ? t('Save album')
+                        : t('Save playlist'),
+                  ),
                 ),
             ],
           ),

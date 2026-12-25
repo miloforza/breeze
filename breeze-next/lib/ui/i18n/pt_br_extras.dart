@@ -193,4 +193,16 @@ const extrasPortuguese = <String, String>{
   'Iconic songs': 'Músicas marcantes',
   'Hidden gems': 'Joias escondidas',
   'Anime playlists': 'Playlists de anime',
+  // Suggestions, clearing, the queue
+  'Show all': 'Mostrar todos',
+  'The genres and artists you picked.': 'Os gêneros e artistas que você escolheu.',
+  'Genres and artists to hear more of.':
+      'Gêneros e artistas que você quer ouvir mais.',
+  'Learns from your likes and listening.':
+      'Aprende com suas curtidas e o que você ouve.',
+  'Off: suggestions are songs you have not played yet.':
+      'Desativado: as sugestões são músicas que você ainda não tocou.',
+  'Bossa nova': 'Bossa nova',
+  'Forró': 'Forró',
+  'Drag to change the order': 'Arraste para mudar a ordem',
 };

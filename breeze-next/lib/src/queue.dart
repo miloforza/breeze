@@ -1,5 +1,6 @@
 import 'dart:math';
 import 'dart:convert';
+import 'interests.dart';
 import 'json.dart';
 import 'models.dart';
 
@@ -40,13 +41,19 @@ class QueueEntry {
     if (j['source'] == 'radio') throw const FormatException('Not shareable');
     return QueueEntry.fromJson(j);
   }
-  QueueEntry change({Origin? origin, String? id, String? chain}) => QueueEntry(
+  QueueEntry change({
+    Origin? origin,
+    String? id,
+    String? chain,
+    String? addedBy,
+    String? addedById,
+  }) => QueueEntry(
     track,
     id: id ?? queueId,
     origin: origin ?? this.origin,
     chain: chain ?? this.chain,
-    addedBy: addedBy,
-    addedById: addedById,
+    addedBy: addedBy ?? this.addedBy,
+    addedById: addedById ?? this.addedById,
   );
   Json toJson() => {
     ...track.toJson(),
@@ -156,16 +163,70 @@ class Timeline {
 
   int get _boundary =>
       entries.indexWhere((e) => e.origin == Origin.autoplay, index + 1);
-  Timeline enqueue(Track t, {bool next = false}) {
+  Timeline enqueue(Track t, {bool next = false}) =>
+      insert(QueueEntry(t, origin: Origin.manual), next: next);
+  Timeline insert(QueueEntry entry, {bool next = false}) {
     final at = next
         ? index + 1
         : _boundary < 0
         ? entries.length
         : _boundary;
     return update(
-      entries: entries.toList()
-        ..insert(at, QueueEntry(t, origin: Origin.manual)),
+      entries: entries.toList()..insert(at, entry),
     );
+  }
+
+  /// Puts an upcoming entry before [before], or last, the way a drag shows it.
+  /// A suggestion dropped among the chosen songs becomes one of them; a chosen
+  /// song never goes behind the suggestions, which follow it.
+  Timeline place(String id, {String? before}) {
+    if (id == before) return this;
+    final from = _find(id), e = entries[from];
+    if (from <= index) throw StateError('Invalid queue edit');
+    final edge = _boundary < 0 ? entries.length : _boundary;
+    var to = before == null ? entries.length : _find(before);
+    if (to <= index) throw StateError('Invalid queue edit');
+    final auto = e.origin == Origin.autoplay;
+    if (!auto) to = min(to, edge);
+    return update(
+      entries: entries.toList()
+        ..removeAt(from)
+        ..insert(
+          to > from ? to - 1 : to,
+          auto && to < edge ? e.change(origin: Origin.manual) : e,
+        ),
+    );
+  }
+
+  /// This queue after an edit another device or a room sent, as every Breeze
+  /// app words them. Throws for an edit made on a queue that has changed since.
+  Timeline edited(Json edit) {
+    final id = '${edit['queueId'] ?? ''}', to = '${edit['beforeId'] ?? ''}';
+    final before = to.isEmpty ? null : to;
+    switch (edit['action']) {
+      case 'enqueue' || 'playNext':
+        final next = edit['action'] == 'playNext';
+        final known = {for (final e in entries) e.queueId};
+        final added = [
+          for (final t in rows(edit['tracks']))
+            QueueEntry.received(t).change(origin: Origin.manual, chain: ''),
+        ].where((e) => !known.contains(e.queueId)).toList();
+        return (next ? added.reversed : added).fold(
+          this,
+          (q, e) => q.insert(e, next: next),
+        );
+      case 'remove' || 'removePlayed':
+        return remove(id);
+      case 'promote':
+        return move(id, promote: true);
+      case 'move':
+        return place(id, before: before);
+      case 'clear':
+        return clearUpcoming();
+      case 'clearPlayed':
+        return clearHistory();
+    }
+    return this;
   }
 
   Timeline select(String id) {
@@ -234,19 +295,6 @@ class Autoplay {
   /// The radio that suggestions for [anchor] belong to.
   static String chainOf(QueueEntry anchor) =>
       anchor.chain.isEmpty ? anchor.track.id : anchor.chain;
-  Iterable<String> _artists(Track t) sync* {
-    for (final a in rows(t.catalog?['artists'])) {
-      if (a['id'] != '' && a['id'] != null) yield 'id:${a['id']}';
-      if (a['name'] is String) yield (a['name'] as String).toLowerCase();
-    }
-    // Placeholders for a missing name, not artists anyone likes.
-    yield* t.artist
-        .toLowerCase()
-        .split(',')
-        .map((s) => s.trim())
-        .where((s) => s.isNotEmpty && s != 'youtube' && s != 'unknown');
-  }
-
   List<Track> seeds(Timeline q) {
     final anchor = q.anchor!.track;
     if (anchor.kind != 'music') return [anchor];
@@ -255,7 +303,7 @@ class Autoplay {
       q.index,
     );
     final ids = {anchor.id},
-        artists = _artists(anchor).toSet(),
+        artists = artistKeys(anchor).toSet(),
         first = [anchor],
         rest = <Track>[];
     for (
@@ -269,7 +317,7 @@ class Autoplay {
           !t.officialAudio ||
           !ids.add(t.id))
         continue;
-      final own = _artists(t);
+      final own = artistKeys(t);
       if (own.any(artists.contains)) {
         rest.add(t);
       } else {
@@ -304,8 +352,9 @@ class Autoplay {
     final seed = a.track, chain = chainOf(a);
     final radios = await _radios(q);
     final ids = q.entries.map((e) => e.track.id).toSet();
-    final picked = <Track>[];
-    for (int i = 0; radios.any((l) => l.length > i) && picked.length < 8; i++) {
+    // More than fit, to choose from.
+    final found = <Track>[];
+    for (int i = 0; radios.any((l) => l.length > i) && found.length < 40; i++) {
       for (final list in radios) {
         if (list.length <= i) continue;
         final t = list[i];
@@ -319,10 +368,10 @@ class Autoplay {
                     object(t.podcast?['show'])['id']))
           continue;
         if (t.kind == 'quran' && t.artist != seed.artist) continue;
-        if (ids.add(t.id)) picked.add(t);
-        if (picked.length == 8) break;
+        if (ids.add(t.id)) found.add(t);
       }
     }
+    final picked = suggestionOrder(found, library).take(8).toList();
     final weights = <String, double>{};
     final state = library.toJson();
     if (object(state['settings'])['personalization'] != false) {
@@ -336,9 +385,13 @@ class Autoplay {
                   .5 *
                       (integer(stats['completions']) - integer(stats['skips'])),
             );
-        for (final key in _artists(t).toSet()) {
+        for (final key in artistKeys(t).toSet()) {
           weights[key] = (weights[key] ?? 0) + score;
         }
+      }
+      for (final name in library.interests('artists')) {
+        final key = name.toLowerCase();
+        weights[key] = (weights[key] ?? 0) + 3;
       }
     }
     final top = weights.values.fold(0.0, max);
@@ -347,7 +400,7 @@ class Autoplay {
         (top == 0
             ? 0
             : 4 *
-                  _artists(e.$2).map((k) => weights[k] ?? 0.0).fold(0.0, max) /
+                  artistKeys(e.$2).map((k) => weights[k] ?? 0.0).fold(0.0, max) /
                   top);
     final ranked = picked.indexed.toList()
       ..sort((a, b) {

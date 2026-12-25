@@ -96,7 +96,7 @@ class _TvLibraryState extends State<TvLibrary> {
     final sub = ui.librarySubView, group = _group;
     final opened = sub == LibrarySubView.playlist ? ui.openedPlaylist : null;
     if (opened != null || group != null) {
-      final tracks = opened?.tracks ?? group!.$2;
+      final tracks = opened == null ? group!.$2 : ui.sortSongs(opened.tracks);
       return _songs(
         ui,
         id: opened?.id ?? group!.$1,
@@ -116,6 +116,26 @@ class _TvLibraryState extends State<TvLibrary> {
             ),
             tracks: tracks,
           ),
+          if (opened != null && tracks.length > 1)
+            (_) => TvInset(
+              bottom: 10,
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: TvButton(
+                  key: const ValueKey('tv-songs-sort'),
+                  icon: Icons.sort_rounded,
+                  label: t(switch (ui.songSort) {
+                    SongSort.custom => 'Custom order',
+                    SongSort.title => 'Title A–Z',
+                    SongSort.artist => 'Artist A–Z',
+                  }),
+                  onSelect: () => ui.setSongSort(
+                    SongSort.values[(ui.songSort.index + 1) %
+                        SongSort.values.length],
+                  ),
+                ),
+              ),
+            ),
         ],
         tracks: tracks,
         playlistId: opened?.id,

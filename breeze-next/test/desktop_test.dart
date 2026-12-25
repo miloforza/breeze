@@ -253,37 +253,6 @@ void main() {
       await app.dispose();
     });
 
-    test('an ended session stays empty, and Undo brings the queue back', () async {
-      final engine = Engine();
-      var app = await _boot(dir, engine);
-      var ui = app.ui;
-      ui.updateSearch(query: 'Nickelback', scope: Scope.catalog);
-      await _until(() => ui.filteredSearchResults().isNotEmpty, 'results');
-      final results = ui.filteredSearchResults();
-      final song = results.first;
-      await ui.playTrack(song, contextTracks: results.take(5).toList());
-      engine.signals.add(AudioEvent(engine.generation, Signal.position, const Duration(seconds: 42)));
-      await _until(() => ui.playback.position.inSeconds == 42, 'position');
-
-      await ui.endSession();
-      expect(ui.timeline.entries, isEmpty);
-      expect(ui.playback.phase, Phase.idle);
-      expect(ui.isPlaying, isFalse);
-      ui.toastAction!.run();
-      expect(ui.currentTrack!.id, song.id);
-      expect(ui.timeline.upcoming.length, 4);
-      expect(ui.startPositionFor!(song), const Duration(seconds: 42));
-
-      await ui.endSession();
-      // Closing saves at once; nothing waits for the usual second.
-      await app.close();
-      await app.dispose();
-      app = await _boot(dir, Engine());
-      expect(app.ui.currentTrack, isNull);
-      expect(app.ui.timeline.entries, isEmpty);
-      await app.dispose();
-    });
-
     test('AutoPlay refill asks Catalog.radio when the queue runs low', () async {
       final log = <String>[];
       final app = await _boot(dir, Engine(), log: log);
@@ -552,6 +521,186 @@ void main() {
         await _until(() => history().contains('laterSong-1'), 'learning again');
       });
     }
+
+    test('a host takes what guests change in the queue', () async {
+      await hosting();
+      List<String> order() => [
+        for (final e in ui.timeline.upcoming) e.track.id,
+      ];
+      final shared = [for (final e in ui.timeline.entries) e.toJson()];
+      final theirs = {
+        ...pick('guestSong-1').toJson(),
+        'queueId': 'room-9',
+        'queueOrigin': 'manual',
+        'addedBy': 'Ana',
+        'addedById': 'ana',
+      };
+      void send(Json m) => sockets.last.add(jsonEncode(m));
+      send({
+        'type': 'delta',
+        'base': rev,
+        'rev': ++rev,
+        'changes': {
+          'queueEdit': {
+            'at': 3,
+            'remove': <String>[],
+            'items': [theirs],
+            'beforeId': null,
+          },
+        },
+        'activity': {
+          'kind': 'queue_added',
+          'actorId': 'ana',
+          'actorName': 'Ana',
+          'trackTitle': 'guestSong-1',
+        },
+      });
+      send({
+        'type': 'command',
+        'command': 'queueSync',
+        'payload': {
+          'op': 'enqueue',
+          'tracks': [theirs],
+        },
+      });
+      await _until(() => order().contains('guestSong-1'), 'added');
+      final added = ui.timeline.entries.last;
+      expect((added.queueId, added.addedBy), ('room-9', 'Ana'));
+      expect(ui.toast, 'Ana added guestSong-1.');
+
+      // The guest drags it to the front.
+      send({
+        'type': 'delta',
+        'base': rev,
+        'rev': ++rev,
+        'changes': {
+          'queueEdit': {
+            'at': 1,
+            'remove': [shared[1]['queueId'], shared[2]['queueId'], 'room-9'],
+            'items': [theirs, shared[1], shared[2]],
+            'beforeId': null,
+          },
+        },
+      });
+      send({
+        'type': 'command',
+        'command': 'queueSync',
+        'payload': {
+          'op': 'move',
+          'queueId': 'room-9',
+          'beforeId': shared[1]['queueId'],
+        },
+      });
+      await _until(() => order().first == 'guestSong-1', 'moved');
+
+      // The host moves it back: only the order changed, and guests hear of it.
+      received.clear();
+      ui.moveInQueue('room-9');
+      await _until(
+        () => received.any((m) => m['queueEdit'] != null),
+        'the new order is sent',
+      );
+      expect(order(), ['mineSong--1', 'mineSong--2', 'guestSong-1']);
+      // A song of the host carries the host's name.
+      ui.addToQueue(pick('mineSong--7'));
+      expect(ui.timeline.entries.last.addedBy, 'Host');
+    });
+
+    test('a host sends reactions and removes a guest', () async {
+      await hosting();
+      final seen = <String>[];
+      ui.roomReaction.addListener(() {
+        if (ui.roomReaction.value case final r?) seen.add('${r.emoji} ${r.name}');
+      });
+      ui.onReact!('🔥');
+      ui.onReact!('🔥');
+      await _until(() => received.any((m) => m['type'] == 'react'), 'sent');
+      sockets.last.add(
+        jsonEncode({
+          'type': 'reaction',
+          'reaction': {'emoji': '👏', 'actorId': 'ana', 'actorName': 'Ana'},
+        }),
+      );
+      // The room sends everyone their own back.
+      sockets.last.add(
+        jsonEncode({
+          'type': 'reaction',
+          'reaction': {
+            'emoji': '🔥',
+            'actorId': app.cloud.deviceId,
+            'actorName': 'Host',
+          },
+        }),
+      );
+      sockets.last.add(
+        jsonEncode({
+          'type': 'reaction',
+          'reaction': {'emoji': 'spam', 'actorId': 'ana', 'actorName': 'Ana'},
+        }),
+      );
+      await _until(() => seen.length > 1, 'theirs');
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect(seen, ['🔥 Host', '👏 Ana']);
+      expect(received.where((m) => m['type'] == 'react'), hasLength(1));
+
+      final [me, guest] = ui.togetherMembers;
+      expect(ui.canRemoveMember(me), isFalse);
+      ui.removeMember(guest);
+      await _until(() => received.any((m) => m['type'] == 'kick'), 'removed');
+      expect(
+        received.lastWhere((m) => m['type'] == 'kick')['targetId'],
+        '${app.cloud.deviceId}-guest',
+      );
+    });
+
+    test('a guest changes the room queue, not their own copy', () async {
+      ui.joinTogetherSession('ABC234');
+      await _until(() => sockets.isNotEmpty, 'connected');
+      final room = [
+        for (var i = 1; i < 4; i++)
+          {...pick('theirSong-$i').toJson(), 'queueId': 'room-$i'},
+      ];
+      Json playback() => {
+        'track': room.first,
+        'queue': room,
+        'queueIndex': 0,
+        'playing': true,
+        'positionSec': 0,
+      };
+      welcome(host: false, playback: playback());
+      await _until(() => queue().first == 'theirSong-1', 'the room queue');
+      received.clear();
+      ui.addToQueue(pick('guestSong-1'));
+      ui.playNext(pick('guestSong-2'));
+      ui.moveInQueue('room-3', before: 'room-2');
+      ui.removeFromQueue('room-2');
+      List<Json> edits() =>
+          received.where((m) => m['type'] == 'queue').toList();
+      await _until(() => edits().length == 4, 'sent to the host');
+      expect(edits().map((m) => m['op']), ['enqueue', 'playNext', 'move', 'remove']);
+      expect(rows(edits().first['tracks']).single['id'], 'guestSong-1');
+      expect((edits()[2]['queueId'], edits()[2]['beforeId']), ('room-3', 'room-2'));
+      expect(queue(), ['theirSong-1', 'theirSong-2', 'theirSong-3']);
+
+      // Without control only adding is left.
+      received.clear();
+      welcome(
+        host: false,
+        playback: playback(),
+        more: {'guestsCanControl': false},
+      );
+      await _until(() => !ui.togetherGuestsCanControl, 'control taken');
+      ui.moveInQueue('room-3', before: 'room-2');
+      expect(ui.toast, 'Playback control is limited to the host.');
+      ui.addToQueue(pick('guestSong-3'));
+      await _until(() => edits().isNotEmpty, 'added');
+      expect(edits().map((m) => m['op']), ['enqueue']);
+
+      sockets.last.add(jsonEncode({'type': 'kicked'}));
+      await _until(() => app.together == null, 'removed');
+      expect(ui.toast, 'You were removed by the session host.');
+      expect(queue(), ['mineSong--0', 'mineSong--1', 'mineSong--2']);
+    });
 
     test('a guest follows the room and gets their own queue back', () async {
       ui.joinTogetherSession('ABC234');

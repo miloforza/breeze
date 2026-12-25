@@ -20,8 +20,11 @@ import 'profile_avatar.dart';
 import 'qr_code.dart';
 import 'share_card.dart';
 import 'sign_in_sheet.dart';
+import '../screens/offline_screen.dart' show BreezeStorageOptions;
 import 'scrobble_sheet.dart';
+import 'taste_sheets.dart';
 import 'station_widgets.dart';
+import '../../src/wire.dart' show roomEmojis;
 import 'chapter_widgets.dart';
 
 /// Spring-animated glass bottom sheet host over a blurred backdrop.
@@ -42,7 +45,50 @@ class BreezeGlassSheetOverlay extends StatefulWidget {
 }
 
 class _BreezeGlassSheetOverlayState extends State<BreezeGlassSheetOverlay> {
-  double _dragOffset = 0;
+  /// How far the sheet is dragged down. Only its place follows this: nothing
+  /// in it is built again.
+  final _drag = ValueNotifier<double>(0);
+  final _sheet = GlobalKey();
+  double _height = 420;
+  bool _fromTop = false, _held = false;
+
+  @override
+  void dispose() {
+    _drag.dispose();
+    super.dispose();
+  }
+
+  /// Moves the sheet with the finger. Returns what is left to scroll.
+  double _pull(double by) {
+    if (by <= 0 && _drag.value == 0) return by;
+    if (_sheet.currentContext?.size?.height case final h? when h > 0) {
+      _height = h;
+    }
+    final to = _drag.value + by;
+    _held = true;
+    _drag.value = to.clamp(0, _height);
+    return math.min(to, 0);
+  }
+
+  void _letGo(BreezeUiController ui, double speed) {
+    final away = _drag.value > 90 || speed > 420;
+    _held = false;
+    _drag.value = 0;
+    if (away) ui.closeSheet();
+  }
+
+  /// A drag that starts with its content at the top takes the sheet along,
+  /// wherever the finger is.
+  bool _scrolled(BreezeUiController ui, ScrollNotification n) {
+    if (n.depth > 0) return false;
+    if (n is ScrollStartNotification) {
+      _fromTop =
+          n.dragDetails != null && n.metrics.pixels <= n.metrics.minScrollExtent;
+    } else if (n is ScrollEndNotification && _held) {
+      _letGo(ui, n.dragDetails?.primaryVelocity ?? 0);
+    }
+    return false;
+  }
 
   /// Stays while a closed sheet slides away.
   BreezeSheetType? _last;
@@ -59,6 +105,10 @@ class _BreezeGlassSheetOverlayState extends State<BreezeGlassSheetOverlay> {
     final sheet = _last;
     // On a wide window signing in is a popup in the middle, not a sheet.
     final popup = widget.wide && sheet == BreezeSheetType.signIn;
+
+    // A phone blurs its window once, for the sheet too: twice for every
+    // picture was too much for small graphics chips.
+    final blur = widget.wide ? 10.0 : 18.0;
 
     return CallbackShortcuts(
       bindings: <ShortcutActivator, VoidCallback>{
@@ -77,13 +127,13 @@ class _BreezeGlassSheetOverlayState extends State<BreezeGlassSheetOverlay> {
               child: GestureDetector(
                 key: const ValueKey('glass-sheet-backdrop'),
                 onTap: () {
-                  _dragOffset = 0;
+                  _drag.value = 0;
                   ui.closeSheet();
                 },
                 child: BackdropFilter(
                   filter: ImageFilter.blur(
-                    sigmaX: visible ? 10 : 0,
-                    sigmaY: visible ? 10 : 0,
+                    sigmaX: visible ? blur : 0,
+                    sigmaY: visible ? blur : 0,
                   ),
                   child: Container(color: Colors.black.withValues(alpha: 0.48)),
                 ),
@@ -95,12 +145,16 @@ class _BreezeGlassSheetOverlayState extends State<BreezeGlassSheetOverlay> {
               padding: EdgeInsets.only(bottom: keyboard),
               child: Align(
                 alignment: popup ? Alignment.center : Alignment.bottomCenter,
-                child: AnimatedSlide(
-                  duration: _dragOffset > 0 ? Duration.zero : duration,
-                  curve: BreezeTokens.springCurve,
-                  offset: visible
-                      ? Offset(0, reduced ? 0 : (_dragOffset / 420).clamp(0, 1))
-                      : Offset(0, reduced ? 0 : (popup ? 0.1 : 1.05)),
+                child: ValueListenableBuilder(
+                  valueListenable: _drag,
+                  builder: (context, drag, child) => AnimatedSlide(
+                    duration: _held ? Duration.zero : duration,
+                    curve: BreezeTokens.springCurve,
+                    offset: visible
+                        ? Offset(0, reduced ? 0 : (drag / _height).clamp(0, 1))
+                        : Offset(0, reduced ? 0 : (popup ? 0.1 : 1.05)),
+                    child: child,
+                  ),
                   child: AnimatedOpacity(
                     duration: duration,
                     opacity: visible ? 1 : 0,
@@ -120,6 +174,7 @@ class _BreezeGlassSheetOverlayState extends State<BreezeGlassSheetOverlay> {
                                   )
                                 : EdgeInsets.zero,
                             child: ConstrainedBox(
+                              key: _sheet,
                               constraints: BoxConstraints(
                                 maxWidth: popup
                                     ? 400
@@ -138,23 +193,12 @@ class _BreezeGlassSheetOverlayState extends State<BreezeGlassSheetOverlay> {
                                 ),
                               ),
                               child: GestureDetector(
-                                onVerticalDragUpdate: (details) {
-                                  if (details.delta.dy > 0 || _dragOffset > 0) {
-                                    setState(() {
-                                      _dragOffset =
-                                          (_dragOffset + details.delta.dy)
-                                              .clamp(0, 500);
-                                    });
-                                  }
-                                },
-                                onVerticalDragEnd: (details) {
-                                  if (_dragOffset > 90 ||
-                                      (details.primaryVelocity ?? 0) > 420) {
-                                    setState(() => _dragOffset = 0);
-                                    ui.closeSheet();
-                                  } else {
-                                    setState(() => _dragOffset = 0);
-                                  }
+                                onVerticalDragUpdate: (d) => _pull(d.delta.dy),
+                                onVerticalDragEnd: (d) =>
+                                    _letGo(ui, d.primaryVelocity ?? 0),
+                                onVerticalDragCancel: () {
+                                  _held = false;
+                                  _drag.value = 0;
                                 },
                                 child: BreezeGlassSurface(
                                   key: ValueKey('glass-sheet-${sheet.name}'),
@@ -166,6 +210,7 @@ class _BreezeGlassSheetOverlayState extends State<BreezeGlassSheetOverlay> {
                                   appearance: ui.glassAppearance,
                                   themeMode: ui.themeMode,
                                   elevatedSheet: true,
+                                  still: !widget.wide,
                                   // Its last button stays above Android's own
                                   // three; the glass goes on behind them.
                                   padding: EdgeInsets.fromLTRB(
@@ -181,15 +226,29 @@ class _BreezeGlassSheetOverlayState extends State<BreezeGlassSheetOverlay> {
                                   ),
                                   child: Material(
                                     type: MaterialType.transparency,
-                                    child: SingleChildScrollView(
-                                      child: RepaintBoundary(
-                                        child: _SheetBody(
-                                          sheet: sheet,
-                                          loadNetworkImage:
-                                              widget.loadNetworkImage,
+                                    child:
+                                        NotificationListener<ScrollNotification>(
+                                          onNotification: (n) =>
+                                              _scrolled(ui, n),
+                                          child: SingleChildScrollView(
+                                            physics: _SheetPhysics(
+                                              (at, by) =>
+                                                  _fromTop &&
+                                                      (_drag.value > 0 ||
+                                                          at.pixels <=
+                                                              at.minScrollExtent)
+                                                  ? _pull(by)
+                                                  : by,
+                                            ),
+                                            child: RepaintBoundary(
+                                              child: _SheetBody(
+                                                sheet: sheet,
+                                                loadNetworkImage:
+                                                    widget.loadNetworkImage,
+                                              ),
+                                            ),
+                                          ),
                                         ),
-                                      ),
-                                    ),
                                   ),
                                 ),
                               ),
@@ -203,6 +262,22 @@ class _BreezeGlassSheetOverlayState extends State<BreezeGlassSheetOverlay> {
         ),
       ),
     );
+  }
+}
+
+/// Lets the sheet take a finger's movement before its content scrolls.
+class _SheetPhysics extends ScrollPhysics {
+  final double Function(ScrollMetrics at, double by) take;
+  const _SheetPhysics(this.take, {super.parent});
+
+  @override
+  _SheetPhysics applyTo(ScrollPhysics? ancestor) =>
+      _SheetPhysics(take, parent: buildParent(ancestor));
+
+  @override
+  double applyPhysicsToUserOffset(ScrollMetrics position, double offset) {
+    final left = take(position, offset);
+    return left == 0 ? 0 : super.applyPhysicsToUserOffset(position, left);
   }
 }
 
@@ -239,6 +314,9 @@ class _SheetBody extends StatelessWidget {
       BreezeSheetType.chapters => t('Chapters'),
       BreezeSheetType.share => t('Share'),
       BreezeSheetType.scrobble => ui.scrobbleService.label,
+      BreezeSheetType.interests => t('Your interests'),
+      BreezeSheetType.clearHistory => t('Clear history & preferences'),
+      BreezeSheetType.downloadOptions => t('Downloads & storage'),
       // The wordmark is its heading.
       BreezeSheetType.signIn => '',
     };
@@ -323,6 +401,11 @@ class _SheetBody extends StatelessWidget {
           BreezeSheetType.chapters => const ChaptersSheet(),
           BreezeSheetType.share => const ShareSheet(),
           BreezeSheetType.scrobble => const ScrobbleSheet(),
+          BreezeSheetType.interests => const InterestsSheet(),
+          BreezeSheetType.clearHistory => const ClearHistorySheet(),
+          BreezeSheetType.downloadOptions => BreezeStorageOptions(
+            palette: palette,
+          ),
           BreezeSheetType.signIn => const BreezeSignInSheet(),
         },
       ],
@@ -438,15 +521,60 @@ class _TogetherSheetContentState extends State<_TogetherSheetContent> {
                       : t('You joined as a guest'),
                   style: TextStyle(color: palette.inkMuted, fontSize: 12),
                 ),
+                const SizedBox(height: 4),
                 for (final m in ui.togetherMembers)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 4),
-                    child: Text(
-                      '• ${m['displayName'] ?? m['name'] ?? ''}'
-                      '${m['isHost'] == true ? ' · ${t('Host')}' : ''}',
-                      style: TextStyle(color: palette.ink, fontSize: 12.5),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 2),
+                          child: Text(
+                            '• ${m['displayName'] ?? m['name'] ?? ''}'
+                            '${m['isHost'] == true ? ' · ${t('Host')}' : ''}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(color: palette.ink, fontSize: 13),
+                          ),
+                        ),
+                      ),
+                      if (ui.canRemoveMember(m))
+                        IconButton(
+                          key: ValueKey('together-remove-${m['id']}'),
+                          onPressed: () => ui.removeMember(m),
+                          icon: const Icon(Icons.close_rounded, size: 17),
+                          color: palette.inkMuted,
+                          visualDensity: VisualDensity.compact,
+                          tooltip: t('Remove {name}', {
+                            'name': '${m['displayName'] ?? ''}',
+                          }),
+                        ),
+                    ],
+                  ),
+                if (ui.onReact != null) ...[
+                  const SizedBox(height: 8),
+                  Semantics(
+                    label: t('Send a reaction'),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        for (final emoji in roomEmojis)
+                          InkResponse(
+                            key: ValueKey('together-react-$emoji'),
+                            onTap: () => ui.onReact!(emoji),
+                            radius: 24,
+                            child: Padding(
+                              padding: const EdgeInsets.all(8),
+                              child: Text(
+                                emoji,
+                                style: const TextStyle(fontSize: 24),
+                              ),
+                            ),
+                          ),
+                      ],
                     ),
                   ),
+                  const SizedBox(height: 4),
+                ],
                 if (ui.togetherHost)
                   Row(
                     children: [
@@ -723,6 +851,13 @@ class _TogetherSheetContentState extends State<_TogetherSheetContent> {
 class _EqSheetContent extends StatelessWidget {
   const _EqSheetContent();
 
+  static final sortedHeadsets = eq.autoEq.entries.toList()
+    ..sort(
+      (a, b) => '${a.value.brand} ${a.value.model}'.compareTo(
+        '${b.value.brand} ${b.value.model}',
+      ),
+    );
+
   static String _formatPreset(String key) {
     if (key == 'rnb') return 'R&B';
     if (key == 'hip-hop') return 'Hip-Hop';
@@ -743,12 +878,6 @@ class _EqSheetContent extends StatelessWidget {
     final selectedPreset = presetKeys.contains(ui.eqPreset)
         ? ui.eqPreset
         : 'custom';
-    final sortedHeadsets = eq.autoEq.entries.toList()
-      ..sort(
-        (a, b) => '${a.value.brand} ${a.value.model}'.compareTo(
-          '${b.value.brand} ${b.value.model}',
-        ),
-      );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

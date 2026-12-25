@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:math';
 import 'package:dio/dio.dart';
+import 'interests.dart';
 import 'json.dart';
 import 'models.dart';
 import 'playback.dart';
@@ -122,8 +123,11 @@ CatalogPage parseCatalog(Json page, String filter, {String? seed}) {
         filter == 'songs' &&
         _find(meta, 'pageType') == 'MUSIC_PAGE_TYPE_USER_CHANNEL')
       continue;
-    if (artists.isEmpty && runs.isNotEmpty)
-      artists[''] = _find(runs.first, 'text');
+    if (artists.isEmpty && runs.isNotEmpty) {
+      // On an album's page the play count can come first, without an artist.
+      final name = _find(runs.first, 'text');
+      if (parsePlays(name) == 0) artists[''] = name;
+    }
     final (recording, evidence) = switch (type) {
       'MUSIC_VIDEO_TYPE_ATV' => ('audio', 'art-track'),
       'MUSIC_VIDEO_TYPE_OMV' ||
@@ -299,15 +303,43 @@ class Catalog {
   );
   Future<List<Track>> radio(Track seed) async {
     if (!videoId.hasMatch(seed.id)) throw ArgumentError('Invalid seed');
-    return parseCatalog(
-      await _request('next', {
-        'videoId': seed.id,
-        'playlistId': 'RDAMVM${seed.id}',
-        'isAudioOnly': true,
-      }),
-      'radio',
-      seed: seed.id,
-    ).tracks;
+    final found = await _radio(seed.id);
+    if (found.isNotEmpty || seed.kind != 'music' || seed.officialAudio) {
+      return found;
+    }
+    // A music video's radio is all videos: the song itself has a better one.
+    final song = await _audioOf(seed);
+    if (song == null) return found;
+    return [
+      for (final t in await _radio(song.id))
+        if (t.id != seed.id) t,
+    ];
+  }
+
+  Future<List<Track>> _radio(String id) async => parseCatalog(
+    await _request('next', {
+      'videoId': id,
+      'playlistId': 'RDAMVM$id',
+      'isAudioOnly': true,
+    }),
+    'radio',
+    seed: id,
+  ).tracks;
+
+  /// The audio release of the song in a music video, by the same artist.
+  Future<Track?> _audioOf(Track video) async {
+    String plain(String title) => searchWords(
+      title.replaceAll(RegExp(r'\([^)]*\)|\[[^\]]*\]'), ' '),
+    ).join(' ');
+    final artists = artistKeys(video).toSet(), title = plain(video.title);
+    final query = '$title ${video.artist}';
+    if (artists.isEmpty || title.isEmpty || query.length > 500) return null;
+    final songs = (await search(query)).tracks
+        .where((t) => t.officialAudio && artistKeys(t).any(artists.contains))
+        .toList();
+    // Their best-known recording rather than a remix.
+    return songs.where((t) => plain(t.title) == title).firstOrNull ??
+        songs.firstOrNull;
   }
 
   Future<List<Json>> streams(String id, CancelToken token) async {

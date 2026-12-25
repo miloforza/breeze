@@ -138,7 +138,7 @@ class _BreezeOfflineScreenState extends State<BreezeOfflineScreen> {
             ),
           ],
         )
-      else if (all.isNotEmpty)
+      else
         Wrap(
           spacing: 8,
           runSpacing: 6,
@@ -152,11 +152,18 @@ class _BreezeOfflineScreenState extends State<BreezeOfflineScreen> {
                 icon: const Icon(Icons.play_arrow_rounded),
                 label: Text(t('Play')),
               ),
+            if (all.isNotEmpty)
+              OutlinedButton.icon(
+                key: const ValueKey('offline-select'),
+                onPressed: () => setState(() => _selected = {}),
+                icon: const Icon(Icons.checklist_rounded),
+                label: Text(t('Select')),
+              ),
             OutlinedButton.icon(
-              key: const ValueKey('offline-select'),
-              onPressed: () => setState(() => _selected = {}),
-              icon: const Icon(Icons.checklist_rounded),
-              label: Text(t('Select')),
+              key: const ValueKey('offline-options'),
+              onPressed: () => ui.openSheet(BreezeSheetType.downloadOptions),
+              icon: const Icon(Icons.tune_rounded),
+              label: Text(t('Options')),
             ),
           ],
         ),
@@ -179,8 +186,7 @@ class _BreezeOfflineScreenState extends State<BreezeOfflineScreen> {
           ),
         ),
         SliverPadding(
-          padding: EdgeInsets.fromLTRB(side, 20, side, widget.bottomInset + 24),
-          sliver: SliverToBoxAdapter(child: BreezeStorageOptions(palette: palette)),
+          padding: EdgeInsets.only(bottom: widget.bottomInset + 24),
         ),
       ],
     );
@@ -309,8 +315,8 @@ class _BreezeOfflineScreenState extends State<BreezeOfflineScreen> {
   }
 }
 
-/// What gets saved, and how much room it takes. Shown under the offline songs
-/// and in Settings, so there is one place to look for each.
+/// What gets saved, and how much room it takes. Shown behind Options on
+/// the offline songs, and in Settings.
 class BreezeStorageOptions extends StatefulWidget {
   final BreezePalette palette;
   const BreezeStorageOptions({super.key, required this.palette});

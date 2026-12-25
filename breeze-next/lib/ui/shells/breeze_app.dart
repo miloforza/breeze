@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../components/room_reactions.dart';
 import '../components/artwork_box.dart';
 import '../components/context_menu.dart';
 import '../components/glass_sheets.dart';
@@ -122,8 +123,14 @@ class _BreezeAppState extends State<BreezeApp> with WidgetsBindingObserver {
                             ? BreezeWideShell(
                                 loadNetworkImage: loadNetworkImage,
                               )
-                            : BreezeCompactShell(
-                                loadNetworkImage: loadNetworkImage,
+                            // Every step of a slider would build all of this
+                            // again, blurred behind the equalizer.
+                            : SleepingPage(
+                                awake: ui.activeSheet != BreezeSheetType.eq,
+                                moves: true,
+                                child: BreezeCompactShell(
+                                  loadNetworkImage: loadNetworkImage,
+                                ),
                               ),
                       ),
                       // The TV shell has panels for a remote instead.
@@ -137,6 +144,7 @@ class _BreezeAppState extends State<BreezeApp> with WidgetsBindingObserver {
                           loadNetworkImage: loadNetworkImage,
                         ),
                       ],
+                      const RoomReactions(),
                       if (ui.toast != null)
                         Positioned(
                           // Below a phone's status bar.

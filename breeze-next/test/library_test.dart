@@ -305,6 +305,61 @@ void main() {
       expect(requests.last.data['playlistId'], 'RDAMVMabcdefghijk');
     },
   );
+  test('A music video gets the radio of its song, and a play count is no artist', () async {
+    Json row(String id, String title, String by, String type) => {
+      'title': {'runs': [{'text': title}]},
+      'navigationEndpoint': {
+        'watchEndpoint': {'videoId': id, 'musicVideoType': type},
+      },
+      'shortBylineText': {'runs': [{'text': by}]},
+    };
+    const video = 'MUSIC_VIDEO_TYPE_OMV', audio = 'MUSIC_VIDEO_TYPE_ATV';
+    final asked = <String>[];
+    final catalog = Catalog(
+      stub((o) {
+        final body = o.data as Map;
+        if (o.uri.path.endsWith('/search')) {
+          asked.add('${body['query']}');
+          return (200, {
+            'x': [
+              for (final r in [
+                row('coversong01', 'Song', 'Somebody Else', audio),
+                row('remixsong01', 'Song Two', 'Singer', audio),
+                row('audiosong01', 'Song (Remastered)', 'Singer', audio),
+              ])
+                {'musicResponsiveListItemRenderer': r},
+            ],
+          });
+        }
+        asked.add('${body['videoId']}');
+        return (200, {
+          'x': [
+            for (final r in body['videoId'] == 'audiosong01'
+                ? [
+                    row('videosong01', 'Song', 'Singer', audio),
+                    row('nextsong001', 'Next', 'Singer', audio),
+                  ]
+                : [row('othervideo1', 'Other', 'Singer', video)])
+              {'playlistPanelVideoRenderer': r},
+          ],
+        });
+      }),
+      'fixture',
+    );
+    final seed = Track.fromJson({
+      'id': 'videosong01',
+      'title': 'Song (Official Video)',
+      'artist': 'Singer',
+    });
+    expect((await catalog.radio(seed)).map((t) => t.id), ['nextsong001']);
+    expect(asked, ['videosong01', 'song Singer', 'audiosong01']);
+
+    final counted = parseCatalog({
+      'musicResponsiveListItemRenderer': row('videosong01', 'Song', '101m\u00a0plays', video),
+    }, 'browse').tracks.single;
+    expect(counted.artist, 'YouTube Music');
+    expect(counted.catalog!['artists'], isEmpty);
+  });
   test(
     'Quality caps, HTTPS audio-only filtering, expiration and forced refresh',
     () async {

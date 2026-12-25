@@ -4,6 +4,7 @@ export 'src/blocks.dart';
 export 'src/catalog.dart';
 export 'src/equalizer.dart';
 export 'src/headset.dart';
+export 'src/interests.dart';
 export 'src/json.dart' show Json, decodeObject, rows, object;
 export 'src/listening.dart';
 export 'src/lyrics.dart';

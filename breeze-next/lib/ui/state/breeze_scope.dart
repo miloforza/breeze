@@ -40,10 +40,34 @@ class _BreezeScopeElement extends InheritedElement {
   BreezeScope get widget => super.widget as BreezeScope;
 
   bool _missed = false;
+  _BreezeScopeElement? _outer;
+
+  /// Within one that sleeps, all sleep. Waking, it rebuilds those within.
+  bool get _awake => widget.awake && (_outer?._awake ?? true);
+
+  void _findOuter() {
+    _outer = null;
+    visitAncestorElements((e) {
+      if (e is _BreezeScopeElement) _outer = e;
+      return _outer == null;
+    });
+  }
+
+  @override
+  void mount(Element? parent, Object? newSlot) {
+    super.mount(parent, newSlot);
+    _findOuter();
+  }
+
+  @override
+  void activate() {
+    super.activate();
+    _findOuter();
+  }
 
   void _changed() {
     _missed = true;
-    if (widget.awake) markNeedsBuild();
+    if (_awake) markNeedsBuild();
   }
 
   @override
@@ -57,7 +81,7 @@ class _BreezeScopeElement extends InheritedElement {
 
   @override
   Widget build() {
-    if (_missed && widget.awake) {
+    if (_missed && _awake) {
       _missed = false;
       notifyClients(widget);
     }
@@ -73,11 +97,16 @@ class _BreezeScopeElement extends InheritedElement {
 
 /// A page that stays in the tree with its scroll position and text while
 /// another is open. It costs nothing until then: it neither rebuilds nor
-/// animates.
+/// animates. One that still shows behind something else [moves] on.
 class SleepingPage extends StatefulWidget {
-  final bool awake;
+  final bool awake, moves;
   final Widget child;
-  const SleepingPage({super.key, required this.awake, required this.child});
+  const SleepingPage({
+    super.key,
+    required this.awake,
+    this.moves = false,
+    required this.child,
+  });
 
   @override
   State<SleepingPage> createState() => _SleepingPageState();
@@ -94,7 +123,7 @@ class _SleepingPageState extends State<SleepingPage> {
     // Colours fade over many pictures; a hidden page skips that too.
     if (widget.awake || _theme == null) _theme = theme;
     return TickerMode(
-      enabled: widget.awake,
+      enabled: widget.awake || widget.moves,
       child: BreezeScope(
         controller: BreezeScope.of(context),
         awake: widget.awake,

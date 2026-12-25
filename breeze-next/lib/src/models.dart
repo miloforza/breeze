@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:math';
 import 'package:crypto/crypto.dart';
+import 'interests.dart' show artistKeys;
 import 'json.dart';
 
 final videoId = RegExp(r'^[\w-]{11}$');
@@ -391,6 +392,19 @@ class _LibraryViews {
     ])
       t['id']: Track.fromJson(t),
   }.values);
+  late final Set<String> familiarArtists = () {
+    final music = object(object(_state['preferences'])['music']);
+    final reactions = object(_state['reactions']);
+    final stats = object(_state['listeningStats']);
+    return {
+      for (final a in music['artists'] as List? ?? const [])
+        '$a'.toLowerCase(),
+      for (final t in tracks)
+        if (reactions[t.id] == 'like' ||
+            integer(object(stats[t.id])['seconds']) >= 60)
+          ...artistKeys(t),
+    };
+  }();
 }
 
 class Library {
@@ -562,6 +576,88 @@ class Library {
       if (isNew) 'knownTracks': [...known.take(9999), t.toJson()],
     }, isNew ? null : _views);
   }
+
+  Json get _settings => object(_state['settings']);
+  bool get personalized => _settings['personalization'] != false;
+
+  /// Whether suggestions may include songs heard before.
+  bool get allowRepeats => _settings['allowRepeats'] != false;
+
+  /// How adventurous suggestions are: `familiar`, `balanced` or `discover`.
+  String get discovery => switch (_settings['discovery']) {
+    'familiar' => 'familiar',
+    'discover' => 'discover',
+    _ => 'balanced',
+  };
+
+  /// What was picked by hand: `genres` or `artists`.
+  List<String> interests(String field) => [
+    for (final x
+        in object(object(_state['preferences'])['music'])[field] as List? ??
+            const [])
+      '$x',
+  ];
+  bool played(String id) =>
+      integer(object(object(_state['listeningStats'])[id])['plays']) > 0;
+
+  /// Artists picked, liked or listened to for a while.
+  Set<String> get familiarArtists => _views.familiarArtists;
+
+  Library withSetting(String key, Object value) => Library._({
+    ..._state,
+    'settings': {..._settings, key: value},
+  });
+
+  Library withInterests({
+    required Iterable<String> genres,
+    required Iterable<String> artists,
+  }) {
+    final preferences = object(_state['preferences']);
+    final names = <String, String>{
+      for (final a in artists.map((a) => clip(a.trim(), 100)))
+        if (a.isNotEmpty) a.toLowerCase(): a,
+    };
+    return Library._({
+      ..._state,
+      'preferences': {
+        ...preferences,
+        'music': {
+          ...object(preferences['music']),
+          'genres': genres.toSet().take(20).toList(),
+          'artists': names.values.take(20).toList(),
+        },
+      },
+    });
+  }
+
+  /// Forgets what was picked. The marks tell the account and the other devices
+  /// to forget it too, instead of bringing it back.
+  Library clear({
+    bool listening = false,
+    bool searches = false,
+    bool interests = false,
+    bool dislikes = false,
+    required int now,
+  }) => Library._({
+    ..._state,
+    if (listening) ...{
+      'history': <Json>[],
+      'listeningStats': <String, dynamic>{},
+      'historyClearedAt': now,
+    },
+    if (searches) ...{
+      'searchHistory': <String, dynamic>{},
+      'searchClearedAt': now,
+    },
+    if (interests) 'preferences': <String, dynamic>{},
+    if (dislikes) ...{
+      'reactions': {
+        for (final e in object(_state['reactions']).entries)
+          if (e.value != 'dislike') e.key: e.value,
+      },
+      'dismissedTracks': <String, dynamic>{},
+    },
+  });
 
   Library recordPlay(Track t) => t.live
       ? this

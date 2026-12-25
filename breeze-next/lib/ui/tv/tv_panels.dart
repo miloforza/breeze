@@ -20,6 +20,7 @@ import '../theme/tokens.dart';
 import 'tv_focus.dart';
 import 'tv_radio.dart';
 import 'tv_sign_in.dart';
+import '../../src/wire.dart' show roomEmojis;
 import 'tv_widgets.dart';
 
 /// Glass with a title and a list, at the right edge; [wide] in the middle.
@@ -571,6 +572,22 @@ class _SongMenu extends StatelessWidget {
             'Credits',
             () => ui.openSheet(BreezeSheetType.stats, track: track),
           ),
+        if (queued) ...[
+          if (ui.canNudge(queueId, up: true))
+            row(
+              'move-up',
+              Icons.arrow_upward_rounded,
+              'Move up',
+              () => ui.nudgeInQueue(queueId, up: true),
+            ),
+          if (ui.canNudge(queueId, up: false))
+            row(
+              'move-down',
+              Icons.arrow_downward_rounded,
+              'Move down',
+              () => ui.nudgeInQueue(queueId, up: false),
+            ),
+        ],
         if (queued)
           row(
             'remove-queue',
@@ -1136,15 +1153,36 @@ class _TvTogetherState extends State<TvTogether> {
                   : palette.playingGreen,
             ),
             for (final m in ui.togetherMembers.take(5))
-              Padding(
-                padding: const EdgeInsets.only(top: 3),
-                child: TvText(
-                  '• ${m['displayName'] ?? m['name'] ?? ''}'
-                  '${m['isHost'] == true ? ' · ${t('Host')}' : ''}',
-                  size: 16,
+              if (ui.canRemoveMember(m))
+                TvTile(
+                  key: ValueKey('tv-together-remove-${m['id']}'),
+                  icon: Icons.person_remove_outlined,
+                  title: t('Remove {name}', {'name': '${m['displayName'] ?? ''}'}),
+                  onSelect: () => ui.removeMember(m),
+                )
+              else
+                Padding(
+                  padding: const EdgeInsets.only(top: 3),
+                  child: TvText(
+                    '• ${m['displayName'] ?? m['name'] ?? ''}'
+                    '${m['isHost'] == true ? ' · ${t('Host')}' : ''}',
+                    size: 16,
+                  ),
                 ),
+            const SizedBox(height: 10),
+            if (ui.onReact != null)
+              Wrap(
+                spacing: 8,
+                children: [
+                  for (final emoji in roomEmojis)
+                    TvButton(
+                      key: ValueKey('tv-react-$emoji'),
+                      label: emoji,
+                      onSelect: () => ui.onReact!(emoji),
+                    ),
+                ],
               ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 10),
             if (ui.togetherHost)
               TvTile(
                 key: const ValueKey('tv-together-guests'),

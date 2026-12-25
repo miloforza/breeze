@@ -327,36 +327,12 @@ class PlayOnRelay {
   /// The queue edits of every Breeze app (`editQueue` in the live one). An
   /// edit made on an outdated queue changes nothing.
   Future<void> _edit(Json edit) async {
-    final id = '${edit['queueId'] ?? ''}', before = edit['beforeId'];
-    var tl = container.read(queueProvider);
+    if (edit['action'] == 'select') {
+      return ui.selectQueueEntry('${edit['queueId'] ?? ''}');
+    }
+    final Timeline tl;
     try {
-      switch (edit['action']) {
-        case 'enqueue':
-          for (final track in rows(edit['tracks'])) {
-            tl = tl.enqueue(QueueEntry.received(track).track);
-          }
-        case 'playNext':
-          for (final track in rows(edit['tracks']).reversed) {
-            tl = tl.enqueue(QueueEntry.received(track).track, next: true);
-          }
-        case 'select':
-          return await ui.selectQueueEntry(id);
-        case 'remove' || 'removePlayed':
-          tl = tl.remove(id);
-        case 'promote':
-          tl = tl.move(id, promote: true);
-        case 'move':
-          tl = tl.move(
-            id,
-            before: before is String && before.isNotEmpty ? before : null,
-          );
-        case 'clear':
-          tl = tl.clearUpcoming();
-        case 'clearPlayed':
-          tl = tl.clearHistory();
-        default:
-          return;
-      }
+      tl = container.read(queueProvider).edited(edit);
     } on StateError {
       return;
     } on FormatException {

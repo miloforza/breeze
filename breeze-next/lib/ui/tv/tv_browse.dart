@@ -440,7 +440,9 @@ class TvDetail extends StatelessWidget {
           if (save && tracks.isNotEmpty)
             TvButton(
               key: const ValueKey('tv-detail-save'),
-              label: t('Save to Library'),
+              label: view.entity.kind == EntityKind.album
+                  ? t('Save album')
+                  : t('Save playlist'),
               icon: Icons.library_add_rounded,
               onSelect: () => ui.savePlaylistCopy(title, tracks),
             ),

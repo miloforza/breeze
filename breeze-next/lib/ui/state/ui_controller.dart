@@ -32,6 +32,7 @@ import 'phone_actions.dart';
 import 'look_state.dart';
 import 'radio_state.dart';
 import 'remote_playback.dart';
+import '../../src/wire.dart' show roomEmojis;
 import 'window_actions.dart';
 
 enum BreezeRoute {
@@ -98,7 +99,13 @@ enum BreezeSheetType {
   chapters,
   share,
   scrobble,
+  interests,
+  clearHistory,
+  downloadOptions,
 }
+
+/// The order songs are shown in on a list of the Library.
+enum SongSort { custom, title, artist }
 
 /// How one speaker or headset is set to sound.
 typedef DeviceSound = ({
@@ -294,6 +301,19 @@ class BreezeUiController extends ChangeNotifier
   /// Returns true when the command was relayed and must not run locally.
   Future<bool> Function(String command, Json payload)? onRemoteCommand;
 
+  /// A guest's change to the room's queue. True when it was taken care of.
+  bool Function(Json edit)? onEditRoomQueue;
+  void Function(String emoji)? onReact;
+  void Function(String memberId)? onRemoveMember;
+
+  /// The latest emoji someone in the room sent.
+  final roomReaction = ValueNotifier<({String emoji, String name})?>(null);
+  void showReaction(String emoji, String name) {
+    if (!roomEmojis.contains(emoji)) return;
+    roomReaction.value = null;
+    roomReaction.value = (emoji: emoji, name: clip(name.trim(), 40));
+  }
+
   /// The listener is moving on from the current song before its end.
   void Function()? onSkip;
   Future<Feed> Function(String url)? onFetchFeed;
@@ -465,8 +485,15 @@ class BreezeUiController extends ChangeNotifier
   void openPlaylist(String id) {
     _openedPlaylistId = id;
     _librarySubView = LibrarySubView.playlist;
+    // From the Library itself the page stays the same, and only this changes.
+    if (_route == BreezeRoute.library) return notifyListeners();
+    final searched = _route == BreezeRoute.search;
     setRoute(BreezeRoute.library);
+    _playlistFromSearch = searched;
   }
+
+  /// Back from the open playlist returns to the search that found it.
+  bool _playlistFromSearch = false;
 
   /// The listener's preferred Quran reciter, or empty for a daily change.
   String get quranReciter => _quranReciter;
@@ -664,6 +691,18 @@ class BreezeUiController extends ChangeNotifier
 
   bool get togetherHost => _togetherHost;
   List<Json> get togetherMembers => _togetherMembers;
+  String _togetherMe = '';
+
+  /// Whether this host can remove [member] from the room.
+  bool canRemoveMember(Json member) =>
+      _togetherHost &&
+      onRemoveMember != null &&
+      member['isHost'] != true &&
+      member['id'] is String &&
+      member['id'] != _togetherMe;
+  void removeMember(Json member) {
+    if (canRemoveMember(member)) onRemoveMember!('${member['id']}');
+  }
   String? get togetherError => _togetherError;
   bool get togetherBusy => _togetherBusy;
   Json? get cloudUser => _cloudUser;
@@ -785,6 +824,7 @@ class BreezeUiController extends ChangeNotifier
       setReplayStory(false);
     }
     if (value != BreezeRoute.detail) _details.clear();
+    _playlistFromSearch = false;
     _route = value;
     _mobileNavCollapsed = false;
     notifyListeners();
@@ -1002,6 +1042,16 @@ class BreezeUiController extends ChangeNotifier
     notifyListeners();
   }
 
+  /// The listener's playlists with the searched words in their name.
+  List<Playlist> searchedPlaylists() {
+    if (searchState.scope != Scope.library) return const [];
+    final q = searchState.query.trim().toLowerCase();
+    return [
+      for (final p in _library.playlists)
+        if (p.name.toLowerCase().contains(q)) p,
+    ];
+  }
+
   List<Track> filteredSearchResults() {
     final q = searchState.query.trim().toLowerCase();
     final pool = searchState.scope == Scope.library
@@ -1136,21 +1186,6 @@ class BreezeUiController extends ChangeNotifier
       at: startPositionFor?.call(track) ?? Duration.zero,
       play: true,
     );
-  }
-
-  /// Stops the music and empties the queue.
-  Future<void> Function()? onEndSession;
-
-  /// Not in a room, and not while another device plays: that music belongs to
-  /// others too.
-  bool get canEndSession =>
-      onEndSession != null &&
-      timeline.current != null &&
-      !_togetherActive &&
-      _remote == null;
-
-  Future<void> endSession() async {
-    if (canEndSession) await onEndSession!();
   }
 
   Future<void> togglePlayPause() async {
@@ -1296,8 +1331,84 @@ class BreezeUiController extends ChangeNotifier
     _settingsChanged();
   }
 
+  /// Sends a queue edit to where the queue lives: the controlled device, or
+  /// the host of the room.
+  bool _editedElsewhere(Json edit) =>
+      _controls('queueEdit', edit) || (onEditRoomQueue?.call(edit) ?? false);
+
+  /// A song someone picks here; in a room it carries their name.
+  QueueEntry _picked(Track track) {
+    final me = _togetherActive
+        ? _togetherMembers.where((m) => m['id'] == _togetherMe).firstOrNull
+        : null;
+    return QueueEntry(
+      track,
+      origin: Origin.manual,
+      addedBy: '${me?['displayName'] ?? ''}',
+      addedById: me == null ? '' : _togetherMe,
+    );
+  }
+
+  /// Moves an upcoming song in front of [before], or to the end.
+  void moveInQueue(String queueId, {String? before}) {
+    if (queueId == before) return;
+    final tl = timeline;
+    final entry = tl.upcoming.where((e) => e.queueId == queueId).firstOrNull;
+    final target = tl.upcoming.where((e) => e.queueId == before).firstOrNull;
+    if (entry == null || before != null && target == null) return;
+    if (_remote != null) {
+      final auto = entry.origin == Origin.autoplay;
+      final ontoAuto = target?.origin == Origin.autoplay;
+      if (auto && target != null && !ontoAuto) {
+        _controls('queueEdit', {'action': 'promote', 'queueId': queueId});
+      }
+      _controls('queueEdit', {
+        'action': 'move',
+        'queueId': queueId,
+        // A chosen song stays in front of the suggestions.
+        'beforeId': !auto && ontoAuto ? null : before,
+      });
+      return;
+    }
+    if (_editedElsewhere({
+      'action': 'move',
+      'queueId': queueId,
+      'beforeId': before,
+    })) {
+      return;
+    }
+    container
+        .read(queueProvider.notifier)
+        .replace(tl.place(queueId, before: before));
+    notifyListeners();
+  }
+
+  bool canNudge(String queueId, {required bool up}) {
+    final list = timeline.upcoming.toList();
+    final i = list.indexWhere((e) => e.queueId == queueId);
+    if (i < 0) return false;
+    final other = i + (up ? -1 : 1);
+    return other >= 0 &&
+        other < list.length &&
+        // Down past the last chosen song would do nothing.
+        (up ||
+            list[i].origin == Origin.autoplay ||
+            list[other].origin != Origin.autoplay);
+  }
+
+  /// One place up or down, for a remote control.
+  void nudgeInQueue(String queueId, {required bool up}) {
+    if (!canNudge(queueId, up: up)) return;
+    final list = timeline.upcoming.toList();
+    final i = list.indexWhere((e) => e.queueId == queueId);
+    moveInQueue(
+      queueId,
+      before: up ? list[i - 1].queueId : list.elementAtOrNull(i + 2)?.queueId,
+    );
+  }
+
   void clearHistory() {
-    if (_controls('queueEdit', {'action': 'clearPlayed'})) return;
+    if (_editedElsewhere({'action': 'clearPlayed'})) return;
     final cur = timeline.current;
     if (cur == null) return;
     final kept = [cur, ...timeline.upcoming];
@@ -1315,20 +1426,20 @@ class BreezeUiController extends ChangeNotifier
   /// Appends a track to the end of the manual queue (before AutoPlay picks).
   void addToQueue(Track track) {
     if (!_liveAllowed(track)) return;
-    if (_controls('queueEdit', {
+    if (_editedElsewhere({
       'action': 'enqueue',
       'tracks': [track.toJson()],
     })) {
       return;
     }
-    container.read(queueProvider.notifier).replace(timeline.enqueue(track));
+    container.read(queueProvider.notifier).replace(timeline.insert(_picked(track)));
     notifyListeners();
   }
 
   void removeFromQueue(String queueId) {
     if (timeline.current?.queueId == queueId) return;
     final played = timeline.history.any((e) => e.queueId == queueId);
-    if (_controls('queueEdit', {
+    if (_editedElsewhere({
       'action': played ? 'removePlayed' : 'remove',
       'queueId': queueId,
     })) {
@@ -1346,7 +1457,7 @@ class BreezeUiController extends ChangeNotifier
 
   void playNext(Track track) {
     if (!_liveAllowed(track)) return;
-    if (_controls('queueEdit', {
+    if (_editedElsewhere({
       'action': 'playNext',
       'tracks': [track.toJson()],
     })) {
@@ -1354,7 +1465,7 @@ class BreezeUiController extends ChangeNotifier
     }
     final entries = List<QueueEntry>.from(timeline.entries);
     final insertAt = (timeline.index + 1).clamp(0, entries.length);
-    entries.insert(insertAt, QueueEntry(track, origin: Origin.manual));
+    entries.insert(insertAt, _picked(track));
     container
         .read(queueProvider.notifier)
         .replace(
@@ -1936,6 +2047,7 @@ class BreezeUiController extends ChangeNotifier
   /// Backend → UI: room lifecycle and roster updates.
   void setTogetherState({
     required bool active,
+    String? me,
     String? code,
     bool? host,
     List<Json>? members,
@@ -1952,8 +2064,10 @@ class BreezeUiController extends ChangeNotifier
       _togetherCode = '';
       _togetherCount = 1;
       _togetherMembers = const [];
+      _togetherMe = '';
       _togetherHost = false;
     } else {
+      if (me != null) _togetherMe = me;
       if (code != null) _togetherCode = code;
       if (host != null) _togetherHost = host;
       if (members != null) {
@@ -2392,6 +2506,91 @@ class BreezeUiController extends ChangeNotifier
     notifyListeners();
   }
 
+  /// What was picked under Interests. Home and AutoPlay follow it.
+  void saveInterests({
+    required Iterable<String> genres,
+    required Iterable<String> artists,
+  }) {
+    _setLibrary(_library.withInterests(genres: genres, artists: artists));
+    closeSheet();
+    showToast(i18n.t('Your interests have been saved.'));
+    _freshSuggestions();
+  }
+
+  void setDiscovery(String value) => _suggest('discovery', value);
+  void setPersonalized(bool on) => _suggest('personalization', on);
+  void setAllowRepeats(bool on) => _suggest('allowRepeats', on);
+  void _suggest(String setting, Object value) {
+    _setLibrary(_library.withSetting(setting, value));
+    _freshSuggestions();
+  }
+
+  void _freshSuggestions() {
+    if (onRefreshHome != null) unawaited(refreshHome());
+  }
+
+  /// Forgets the picked parts here and on the account.
+  void clearData({
+    bool listening = false,
+    bool searches = false,
+    bool interests = false,
+    bool dislikes = false,
+  }) {
+    _setLibrary(
+      _library.clear(
+        listening: listening,
+        searches: searches,
+        interests: interests,
+        dislikes: dislikes,
+        now: DateTime.now().millisecondsSinceEpoch,
+      ),
+    );
+    if (searches) clearRecentSearches();
+    // The queue of a room or another device is not this one's to clear.
+    if (listening && _remote == null && (!_togetherActive || _togetherHost)) {
+      clearHistory();
+    }
+    closeSheet();
+    showToast(i18n.t('Cleared.'));
+    _freshSuggestions();
+  }
+
+  SongSort get songSort => _songSort;
+  SongSort _songSort = SongSort.custom;
+  void setSongSort(SongSort value) {
+    _songSort = value;
+    _settingsChanged();
+  }
+
+  ({List<Track> of, SongSort by, List<Track> tracks})? _sorted;
+
+  /// [tracks] in the chosen order. Songs that tie keep their own.
+  List<Track> sortSongs(List<Track> tracks) {
+    if (_songSort == SongSort.custom || tracks.length < 2) return tracks;
+    if (_sorted case final s?
+        when s.by == _songSort && listEquals(s.of, tracks)) {
+      return s.tracks;
+    }
+    final keys = [
+      for (final (i, t) in tracks.indexed)
+        (
+          foldAccents(
+            (_songSort == SongSort.title ? t.title : t.artist).toLowerCase(),
+          ),
+          foldAccents(t.title.toLowerCase()),
+          i,
+        ),
+    ]..sort((a, b) {
+        final c = a.$1.compareTo(b.$1);
+        if (c != 0) return c;
+        final d = a.$2.compareTo(b.$2);
+        return d != 0 ? d : a.$3.compareTo(b.$3);
+      });
+    final sorted = [for (final k in keys) tracks[k.$3]];
+    _sorted = (of: tracks, by: _songSort, tracks: sorted);
+    return sorted;
+  }
+
   void deletePlaylist(String id) {
     _setLibrary(_library.removePlaylist(id));
     if (_librarySubView == LibrarySubView.playlist && _openedPlaylistId == id) {
@@ -2412,7 +2611,7 @@ class BreezeUiController extends ChangeNotifier
     final clean = name.trim().isEmpty ? i18n.t('Imported playlist') : name;
     _setLibrary(_library.savePlaylist(Playlist(
       'pl-${DateTime.now().millisecondsSinceEpoch}',
-      clean.length > 200 ? clean.substring(0, 200) : clean,
+      clean.length > 100 ? clean.substring(0, 100) : clean,
       tracks: tracks.take(500),
     )));
     showToast(i18n.t('Saved to Library'));
@@ -2484,6 +2683,7 @@ class BreezeUiController extends ChangeNotifier
     'openingAnimation': _openingAnimation,
     'lastOpening': _lastOpening,
     'recentSearches': _recentSearches,
+    'songSort': _songSort.name,
     'device': _activeDeviceName,
     'profileName': _profileName,
     'profileAvatarPath': _profileAvatarPath,
@@ -2617,6 +2817,8 @@ class BreezeUiController extends ChangeNotifier
       fallback: defaultOpening,
     );
     _lastOpening = '${s['lastOpening'] ?? ''}';
+    _songSort =
+        SongSort.values.asNameMap()[s['songSort']] ?? SongSort.custom;
     final recent = s['recentSearches'];
     if (recent is List) {
       _recentSearches
@@ -2780,6 +2982,12 @@ class BreezeUiController extends ChangeNotifier
     if ((_route == BreezeRoute.library || _route == BreezeRoute.downloads) &&
         _librarySubView != LibrarySubView.overview) {
       if (_route == BreezeRoute.downloads) _route = BreezeRoute.library;
+      if (_librarySubView == LibrarySubView.playlist && _playlistFromSearch) {
+        _playlistFromSearch = false;
+        _route = BreezeRoute.search;
+        setLibrarySubView(LibrarySubView.overview);
+        return true;
+      }
       setLibrarySubView(
         _librarySubView == LibrarySubView.playlist
             ? LibrarySubView.playlists

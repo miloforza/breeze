@@ -6,6 +6,7 @@ import 'dart:math';
 import 'package:dio/dio.dart';
 import 'package:drift/drift.dart' show QueryExecutor;
 import 'package:drift/native.dart';
+import 'package:flutter/painting.dart' show FileImage;
 import 'package:media_kit/media_kit.dart' as mk;
 import 'package:riverpod/riverpod.dart';
 import 'package:sqlite3/open.dart';
@@ -41,6 +42,7 @@ import 'mpris.dart';
 import 'output_watch.dart';
 import 'play_on.dart';
 import 'smtc.dart';
+import '../src/interests.dart';
 import 'together_session.dart';
 
 /// Prefers the bundled `sqlite3_flutter_libs` symbols when linked into the
@@ -298,6 +300,10 @@ class DesktopBreeze {
   }) {
     final cover = files.artworkFor(track.id);
     if (!removed && cover.existsSync()) {
+      // The file keeps its name when a sharper cover replaces it.
+      if (BreezeArtworkBox.offline.containsKey(track.id)) {
+        unawaited(FileImage(cover).evict());
+      }
       BreezeArtworkBox.offline[track.id] = cover;
     } else {
       BreezeArtworkBox.offline.remove(track.id);
@@ -340,6 +346,7 @@ class DesktopBreeze {
       _offlineArtwork(offline, d.track);
     }
     if (downloads.busy) unawaited(downloads.drain());
+    unawaited(downloads.repairArtwork());
     await _applyRate();
     await host?.attach(this);
 
@@ -473,9 +480,11 @@ class DesktopBreeze {
       ..onStartTogether = _startTogether
       ..onJoinTogether = _joinTogether
       ..onLeaveTogether = (() async => _together?.leave())
-      ..onEndSession = _endSession
       ..onGuestControlChanged = ((v) async => _together?.setGuestControl(v))
       ..onRemoteCommand = _relay
+      ..onEditRoomQueue = ((edit) => _together?.editQueue(edit) ?? false)
+      ..onReact = ((emoji) => _together?.react(emoji))
+      ..onRemoveMember = ((id) => _together?.remove(id))
       ..onSkip = (() => _listening.finish(skipped: true))
       ..onTransferTo = ((id) async => _playOn?.transferTo(id))
       ..onControlDevice = ((id, command, payload) =>
@@ -668,29 +677,65 @@ class DesktopBreeze {
     ];
   }
 
+  /// Songs of the picked artists and styles, taking turns.
+  Future<List<Track>> _interestSongs(Library library) async {
+    final now = DateTime.now();
+    final queries = interestQueries(
+      library,
+      day: DateTime.utc(now.year, now.month, now.day).difference(DateTime.utc(2024)).inDays,
+    );
+    final lists = await Future.wait([
+      for (final q in queries)
+        catalog
+            .search(q)
+            .then((page) => extras.allowed(page.tracks))
+            .catchError((Object _) => <Track>[]),
+    ]);
+    return suggestionOrder([
+      for (var i = 0; i < 10; i++)
+        for (final list in lists)
+          if (i < list.length &&
+              list[i].kind == 'music' &&
+              !library.excluded(list[i].id))
+            list[i],
+    ], library);
+  }
+
   Future<void> _refreshHome() async {
     final history = rows(ui.library.toJson()['history']);
     final seed = history
         .map(Track.fromJson)
         .where((t) => t.source == 'youtube' && t.kind == 'music')
         .firstOrNull;
+    final library = ui.library;
     final results = await Future.wait<Object?>([
       seed == null
           ? Future.value(null)
           : _radio(seed).catchError((Object _) => <Track>[]),
       catalog.home().catchError((Object _) => <CatalogSection>[]),
       catalog.genres().catchError((Object _) => <CatalogEntity>[]),
+      _interestSongs(library).catchError((Object _) => <Track>[]),
     ]);
     final radio = (results[0] as List<Track>?) ?? const [];
     final home = results[1] as List<CatalogSection>;
     final genres = results[2] as List<CatalogEntity>;
-    if (radio.isEmpty && home.isEmpty && genres.isEmpty) {
+    final forYou = suggestionOrder(
+      radio.where((t) => !library.excluded(t.id)),
+      library,
+    );
+    final known = {for (final t in forYou) t.id};
+    final picked = [
+      for (final t in results[3] as List<Track>)
+        if (known.add(t.id)) t,
+    ];
+    if (radio.isEmpty && home.isEmpty && genres.isEmpty && picked.isEmpty) {
       throw StateError(t('Could not load this page.'));
     }
     ui.setHome(
       sections: [
-        if (radio.isNotEmpty)
-          CatalogSection(t('For you'), radio.where((t) => !ui.library.excluded(t.id)).toList(), const []),
+        if (forYou.isNotEmpty) CatalogSection(t('For you'), forYou, const []),
+        if (picked.isNotEmpty)
+          CatalogSection(t('Your interests'), picked, const []),
         ...home,
       ],
       genres: genres,
@@ -885,27 +930,6 @@ class DesktopBreeze {
     container.read(queueProvider.notifier).replace(queue);
     _findLyrics(track);
     return player.clear();
-  }
-
-  /// The mini player was dragged down.
-  Future<void> _endSession() async {
-    final before = _queueNow();
-    if (before == null) return;
-    _listening.sample();
-    final empty = Timeline(const [], autoplay: before.queue.autoplay);
-    container.read(queueProvider.notifier).replace(empty);
-    ui.showToast(
-      t('Session ended. The queue is empty.'),
-      stays: const Duration(seconds: 6),
-      action: (
-        label: t('Undo'),
-        run: () {
-          if (container.read(queueProvider).current != null) return;
-          unawaited(_show(before.queue, before.at));
-        },
-      ),
-    );
-    await player.clear();
   }
 
   Future<void> _startTogether(bool guestsCanControl) async {

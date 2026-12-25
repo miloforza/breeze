@@ -130,7 +130,8 @@ const Map<String, String> desktopPortuguese = {
   'Like songs, add them to playlists, or download them to build your Library.':
       'Curta músicas, adicione a playlists ou baixe para montar sua biblioteca.',
   'Genres': 'Gêneros',
-  'Save to Library': 'Salvar na biblioteca',
+  'Save playlist': 'Salvar playlist',
+  'Save album': 'Salvar álbum',
   'Saved to Library': 'Salvo na biblioteca',
 
   // ---- Home & search ----

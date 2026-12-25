@@ -9,6 +9,7 @@ import '../components/glass_menu.dart';
 import '../../src/scrobble.dart';
 import '../components/phone_settings.dart';
 import '../components/scrobble_sheet.dart';
+import '../components/taste_sheets.dart';
 import '../i18n/i18n.dart';
 import '../state/breeze_scope.dart';
 import '../state/phone_actions.dart';
@@ -16,6 +17,7 @@ import '../state/ui_controller.dart';
 import '../theme/accent.dart';
 import '../theme/opening_style.dart';
 import '../theme/tokens.dart';
+import '../../src/interests.dart' show discoveryOptions;
 import 'offline_screen.dart';
 
 /// Settings: language, appearance, playback, downloads, hidden Categories,
@@ -349,6 +351,60 @@ class BreezeSettingsScreen extends StatelessWidget {
             ui.setTranslateLyrics,
           ),
         ]),
+        section(t('Suggestions'), key: const ValueKey('settings-suggestions'), [
+          ListTile(
+            key: const ValueKey('settings-interests'),
+            contentPadding: EdgeInsets.zero,
+            onTap: () => ui.openSheet(BreezeSheetType.interests),
+            title: Text(
+              t('Your interests'),
+              style: TextStyle(color: palette.ink, fontSize: 14),
+            ),
+            subtitle: Text(
+              switch (interestSummary(ui)) {
+                '' => t('Genres and artists to hear more of.'),
+                final picked => picked,
+              },
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(color: palette.inkMuted, fontSize: 12),
+            ),
+            trailing: Icon(
+              Icons.chevron_right_rounded,
+              color: palette.inkMuted,
+            ),
+          ),
+          choice<String>(
+            t('How adventurous?'),
+            'settings-discovery',
+            discoveryOptions,
+            ui.library.discovery,
+            ui.setDiscovery,
+          ),
+          option(
+            'settings-personalized',
+            t('Personalized suggestions'),
+            t('Learns from your likes and listening.'),
+            ui.library.personalized,
+            ui.setPersonalized,
+          ),
+          option(
+            'settings-repeats',
+            t('Allow previously played suggestions'),
+            t('Off: suggestions are songs you have not played yet.'),
+            ui.library.allowRepeats,
+            ui.setAllowRepeats,
+          ),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              key: const ValueKey('settings-clear-history'),
+              onPressed: () => ui.openSheet(BreezeSheetType.clearHistory),
+              icon: const Icon(Icons.delete_sweep_outlined, size: 19),
+              label: Text(t('Clear history & preferences')),
+            ),
+          ),
+        ]),
         section(t('Downloads & storage'), [
           BreezeStorageOptions(palette: palette),
           if (ui.onChooseDownloadFolder != null) _DownloadFolder(palette: palette),
@@ -423,7 +479,7 @@ class BreezeSettingsScreen extends StatelessWidget {
         Center(
           child: Text(
             ui.phone == null
-                ? 'Breeze Next 0.1.10-beta.1'
+                ? 'Breeze Next 0.1.11-beta.1'
                 : '${ui.phone!.appName} ${ui.phone!.version}',
             style: TextStyle(color: palette.inkMuted, fontSize: 12),
           ),

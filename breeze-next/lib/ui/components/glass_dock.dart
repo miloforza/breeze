@@ -143,21 +143,9 @@ class _BreezeGlassDockState extends State<BreezeGlassDock>
             )!;
             final search = Rect.fromLTWH(w - f + 5 * c, h - f - 3 * c, f, f)
                 .inflate(8 * _searchGlow.value * (1 - c));
-            // It rises over the opening menu, then rests behind it: dragged away,
-            // it slides under the menu's glass.
-            final player = Positioned.fromRect(
-              key: const ValueKey('dock-player'),
-              rect: mini,
-              child: FloatingPlayerPill(
-                wide: false,
-                unfolded: c,
-                loadNetworkImage: widget.loadNetworkImage,
-              ),
-            );
             return Stack(
               clipBehavior: Clip.none,
               children: [
-                if (c > 0.95) player,
                 // The menu soon covers this circle, so it needs no fade.
                 if (c < 0.86)
                   Positioned.fromRect(
@@ -193,7 +181,14 @@ class _BreezeGlassDockState extends State<BreezeGlassDock>
                       route: BreezeRoute.home,
                     ),
                   ),
-                if (c <= 0.95) player,
+                Positioned.fromRect(
+                  rect: mini,
+                  child: FloatingPlayerPill(
+                    wide: false,
+                    unfolded: c,
+                    loadNetworkImage: widget.loadNetworkImage,
+                  ),
+                ),
               ],
             );
           },

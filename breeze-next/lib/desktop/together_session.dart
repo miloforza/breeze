@@ -207,6 +207,7 @@ class TogetherSession {
     if (state == null) return;
     ui.setTogetherState(
       active: true,
+      me: room.memberId,
       code: room.code,
       host: room.host,
       members: rows(state['participants']),
@@ -234,6 +235,15 @@ class TogetherSession {
       case 'snapshot' || 'state' || 'delta':
         _publishState();
         if (!hosting) _mirror();
+        if (msg['type'] != 'snapshot') _tell(object(msg['activity']));
+      case 'reaction':
+        final reaction = object(msg['reaction']);
+        if (reaction['actorId'] != room.memberId) {
+          ui.showReaction(
+            '${reaction['emoji'] ?? ''}',
+            '${reaction['actorName'] ?? ''}',
+          );
+        }
       case 'command':
         if (room.acceptCommand(msg)) {
           unawaited(_execute('${msg['command']}', object(msg['payload'])));
@@ -241,10 +251,79 @@ class TogetherSession {
       case 'ended':
         _finish(error: t('The Breeze Together session ended.'));
       case 'kicked':
-        _finish(error: t('Disconnected from Breeze Together session.'));
+        _finish(error: t('You were removed by the session host.'));
       case 'error':
         ui.showToast('${msg['message'] ?? msg['error'] ?? ''}');
     }
+  }
+
+  /// What others in the room just did, in a few words.
+  void _tell(Json activity) {
+    final kind = activity['kind'];
+    if (activity['actorId'] == room.memberId) return;
+    final by = '${activity['actorName'] ?? ''}'.trim();
+    final title = '${activity['trackTitle'] ?? ''}'.trim();
+    final names = {
+      'name': by.isEmpty ? t('Someone') : by,
+      'title': title.isEmpty ? t('a track') : title,
+    };
+    final said = switch (kind) {
+      'joined' => '{name} joined the session.',
+      'left' => '{name} left the session.',
+      'kicked' => '{name} was removed from the session.',
+      'host_transferred' => '{name} is now the host.',
+      'permissions_changed' when !hosting =>
+        activity['guestsCanControl'] == true
+            ? 'Guests can now control playback.'
+            : 'Playback control is now host-only.',
+      'queue_added' => '{name} added {title}.',
+      'queue_play_next' => '{name} set {title} to play next.',
+      'queue_removed' => '{name} removed {title}.',
+      'queue_cleared' => '{name} cleared upcoming tracks.',
+      _ => null,
+    };
+    if (said != null) ui.showToast(t(said, names));
+  }
+
+  DateTime _reacted = DateTime(0);
+
+  /// Sends an emoji to everyone. The room takes a few a second from each.
+  void react(String emoji) {
+    final now = DateTime.now();
+    if (_closed || reconnecting) return;
+    if (now.difference(_reacted) < const Duration(milliseconds: 450)) return;
+    _reacted = now;
+    _send(Room.react(emoji));
+    ui.showReaction(emoji, _myName);
+  }
+
+  String get _myName => rows(room.state?['participants'])
+      .where((p) => p['id'] == room.memberId)
+      .map((p) => '${p['displayName'] ?? ''}')
+      .join();
+
+  void remove(String member) {
+    if (hosting) _send(Room.kick(member));
+  }
+
+  /// A guest's change to the queue goes to the host. Adding songs is open to
+  /// everyone; the rest needs the host's permission.
+  bool editQueue(Json edit) {
+    if (hosting) return false;
+    if (reconnecting) return true;
+    final action = '${edit['action']}';
+    final op = action == 'removePlayed' ? 'remove' : action;
+    final allowed = switch (op) {
+      'enqueue' || 'playNext' || 'remove' => true,
+      'move' || 'clear' => room.canControl,
+      _ => false,
+    };
+    if (allowed) {
+      _send(Room.queue(op, {...edit}..remove('action')));
+    } else {
+      ui.showToast(t('Playback control is limited to the host.'));
+    }
+    return true;
   }
 
   // ---- Host ----
@@ -269,19 +348,19 @@ class TogetherSession {
     );
   }
 
+  String _sign(Transport tr) => [
+    tr.timeline.index,
+    Object.hashAll(tr.timeline.entries.map((e) => e.queueId)),
+    tr.playing,
+    tr.loading,
+    ui.shuffle,
+    ui.repeatMode,
+  ].join('|');
+
   void _hostTick() {
     if (_closed || room.state == null) return;
     final tr = _transport();
-    final tl = tr.timeline;
-    final signature = [
-      tl.current?.queueId,
-      tl.entries.length,
-      tl.entries.lastOrNull?.queueId,
-      tr.playing,
-      tr.loading,
-      ui.shuffle,
-      ui.repeatMode,
-    ].join('|');
+    final signature = _sign(tr);
     final expected = _sentPosition + (tr.playing ? (_now - _sentAt) / 1000 : 0);
     if (signature != _signature) {
       _sync('change');
@@ -293,16 +372,7 @@ class TogetherSession {
   void _sync(String reason, {bool full = false}) {
     if (_closed || reconnecting || !hosting) return;
     final tr = _transport();
-    final tl = tr.timeline;
-    _signature = [
-      tl.current?.queueId,
-      tl.entries.length,
-      tl.entries.lastOrNull?.queueId,
-      tr.playing,
-      tr.loading,
-      ui.shuffle,
-      ui.repeatMode,
-    ].join('|');
+    _signature = _sign(tr);
     _sentPosition = tr.position;
     _sentAt = _now;
     _send(
@@ -346,6 +416,8 @@ class TogetherSession {
         if (s is num) await player.seek(Duration(milliseconds: (s * 1000).round()));
       case 'selectQueue':
         await ui.selectQueueEntry('${payload['queueId']}');
+      case 'queueSync':
+        _applyGuestEdit(payload);
       case 'shuffle':
         if ((payload['value'] == true) != ui.shuffle) ui.toggleShuffle();
       case 'repeat':
@@ -353,6 +425,30 @@ class TogetherSession {
           ui.cycleRepeat();
         }
     }
+  }
+
+  /// The room already made this change to its own copy of the queue; this
+  /// device's queue is the one that counts, so it follows and is sent back.
+  void _applyGuestEdit(Json payload) {
+    final shared = rows(object(room.state?['playback'])['queue']);
+    if (_lastQueue != null) _lastQueue = shared;
+    final op = payload['op'];
+    final adds = op == 'enqueue' || op == 'playNext';
+    final queue = container.read(queueProvider.notifier);
+    try {
+      queue.replace(
+        container.read(queueProvider).edited({
+          ...payload,
+          'action': op,
+          if (adds) 'tracks': payload['tracks'] ?? payload['queue'],
+        }),
+      );
+    } on StateError {
+      // Made on a queue that has changed since.
+    } on FormatException {
+      // Not a song this device can play.
+    }
+    _sync('change');
   }
 
   void setGuestControl(bool enabled) {

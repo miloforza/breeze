@@ -13,6 +13,7 @@ import '../state/ui_controller.dart';
 import '../theme/ambient_tint.dart';
 import '../theme/breeze_brand.dart';
 import '../theme/tokens.dart';
+import '../components/glass_menu.dart';
 import 'offline_screen.dart';
 
 /// Upgraded Apple Music-inspired Library screen:
@@ -580,9 +581,10 @@ class _BreezeLibraryScreenState extends State<BreezeLibraryScreen> {
     BreezeUiController ui,
     BreezePalette palette,
     String title,
-    List<Track> tracks, {
+    List<Track> unsorted, {
     Playlist? playlist,
   }) {
+    final tracks = ui.sortSongs(unsorted);
     return ListView(
       key: ValueKey('library-songs-$title'),
       padding: EdgeInsets.fromLTRB(
@@ -616,6 +618,21 @@ class _BreezeLibraryScreenState extends State<BreezeLibraryScreen> {
                     icon: const Icon(Icons.download_rounded),
                     label: Text(t('Download')),
                   ),
+                  if (tracks.length > 1)
+                    BreezeGlassMenu<SongSort>(
+                      key: const ValueKey('songs-sort'),
+                      label: t('Sort tracks'),
+                      options: [
+                        for (final (value, name) in const [
+                          (SongSort.custom, 'Custom order'),
+                          (SongSort.title, 'Title A–Z'),
+                          (SongSort.artist, 'Artist A–Z'),
+                        ])
+                          (value: value, label: t(name), id: 'sort-${value.name}'),
+                      ],
+                      selected: ui.songSort,
+                      onSelected: ui.setSongSort,
+                    ),
                 ],
                 if (playlist != null)
                   TextButton.icon(

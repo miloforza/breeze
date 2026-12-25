@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show HapticFeedback;
 import '../i18n/i18n.dart';
 import '../state/breeze_scope.dart';
 import '../state/ui_controller.dart';
@@ -37,75 +36,8 @@ class FloatingPlayerPill extends StatefulWidget {
   State<FloatingPlayerPill> createState() => _FloatingPlayerPillState();
 }
 
-class _FloatingPlayerPillState extends State<FloatingPlayerPill>
-    with SingleTickerProviderStateMixin {
+class _FloatingPlayerPillState extends State<FloatingPlayerPill> {
   bool _showRemaining = false;
-
-  /// How far the phone's mini player is dragged down: 0 in place, 1 gone.
-  late final AnimationController _away = AnimationController(
-    vsync: this,
-    value: 1,
-  );
-  static const _reach = 92.0;
-  bool _ending = false, _placed = false;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (widget.wide || _ending) return;
-    // A new song brings it back.
-    final placed = _placed;
-    _placed = true;
-    if (BreezeScope.of(context).currentTrack == null) {
-      _away.value = 1;
-    } else if (!placed) {
-      _away.value = 0;
-    } else if (_away.value == 1) {
-      unawaited(_glide(0));
-    }
-  }
-
-  @override
-  void dispose() {
-    _away.dispose();
-    super.dispose();
-  }
-
-  Future<void> _glide(double to) => _away.animateTo(
-    to,
-    duration: BreezeTokens.motion(context, const Duration(milliseconds: 220)),
-    curve: Curves.easeOutCubic,
-  );
-
-  Future<void> _endSession(BreezeUiController ui) async {
-    if (_ending || !ui.canEndSession) return;
-    _ending = true;
-    unawaited(HapticFeedback.mediumImpact());
-    await _glide(1);
-    await ui.endSession();
-    _ending = false;
-    if (mounted && ui.currentTrack != null) unawaited(_glide(0));
-  }
-
-  void _dragged(BreezeUiController ui, DragUpdateDetails d) {
-    if (_ending) return;
-    // It gives a little where it cannot be dragged away.
-    final give = ui.canEndSession ? 1.0 : 0.2;
-    _away.value += d.primaryDelta! * give / _reach;
-  }
-
-  void _released(BreezeUiController ui, DragEndDetails d) {
-    if (_ending) return;
-    final speed = d.primaryVelocity ?? 0;
-    if (speed < -180 && _away.value < 0.1) {
-      ui.openBigPlayer(region: BigPlayerRegion.cover);
-    } else if (ui.canEndSession &&
-        (_away.value > 0.55 || speed > 700 && _away.value > 0.15)) {
-      unawaited(_endSession(ui));
-      return;
-    }
-    unawaited(_glide(0));
-  }
 
   static String _fmtTime(Duration d) {
     final secs = d.inSeconds < 0 ? 0 : d.inSeconds;
@@ -140,16 +72,18 @@ class _FloatingPlayerPillState extends State<FloatingPlayerPill>
 
     if (!widget.wide) {
       final more = widget.unfolded;
-      final pill = GestureDetector(
+      return GestureDetector(
         key: const ValueKey('mobile-mini-player'),
         onLongPress: track == null ? null : () {
           unawaited(Feedback.forLongPress(context));
           ui.openContextMenu(track);
         },
         onTap: () => ui.openBigPlayer(region: BigPlayerRegion.cover),
-        onVerticalDragUpdate: (d) => _dragged(ui, d),
-        onVerticalDragEnd: (d) => _released(ui, d),
-        onVerticalDragCancel: () => _ending ? null : unawaited(_glide(0)),
+        onVerticalDragEnd: (details) {
+          if ((details.primaryVelocity ?? 0) < -180) {
+            ui.openBigPlayer(region: BigPlayerRegion.cover);
+          }
+        },
         child: BreezeGlassSurface(
           borderRadius: BorderRadius.circular(999),
           appearance: ui.glassAppearance,
@@ -254,33 +188,6 @@ class _FloatingPlayerPillState extends State<FloatingPlayerPill>
             ],
           ),
         ),
-      );
-      return AnimatedBuilder(
-        animation: _away,
-        child: pill,
-        builder: (context, child) {
-          final away = _away.value;
-          return Offstage(
-            offstage: away == 1,
-            child: Transform.translate(
-              offset: Offset(0, _reach * away),
-              child: Transform.scale(
-                scale: 1 - 0.12 * away,
-                child: Opacity(
-                  // Glass cannot be faded halfway without losing its blur, so
-                  // this waits until it is nearly gone.
-                  opacity: 1 - ((away - 0.6) / 0.4).clamp(0.0, 1.0),
-                  child: Semantics(
-                    onDismiss: ui.canEndSession
-                        ? () => unawaited(_endSession(ui))
-                        : null,
-                    child: child,
-                  ),
-                ),
-              ),
-            ),
-          );
-        },
       );
     }
 

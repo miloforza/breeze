@@ -36,12 +36,19 @@ class _Server implements HttpClientAdapter {
   Completer<void>? hold;
   final waiting = StreamController<void>.broadcast();
 
+  /// Pictures by address; every other one is missing.
+  final pictures = <String, Uint8List>{};
+
   @override
   Future<ResponseBody> fetch(
     RequestOptions o,
     Stream<Uint8List>? body,
     Future<void>? cancel,
   ) async {
+    if (o.uri.host != 'audio.example') {
+      final picture = pictures['${o.uri}'];
+      return ResponseBody.fromBytes(picture ?? [], picture == null ? 404 : 200);
+    }
     final h = hold;
     if (h != null) {
       waiting.add(null);
@@ -134,7 +141,53 @@ class _Rig {
 
 Track _track(int n) => song(n);
 
+/// A picture one pixel wide and [height] pixels high (BMP).
+Uint8List _picture(int height) {
+  final b = ByteData(54 + height * 4)
+    ..setUint16(0, 0x424d)
+    ..setUint32(2, 54 + height * 4, Endian.little)
+    ..setUint32(10, 54, Endian.little)
+    ..setUint32(14, 40, Endian.little)
+    ..setInt32(18, 1, Endian.little)
+    ..setInt32(22, height, Endian.little)
+    ..setUint16(26, 1, Endian.little)
+    ..setUint16(28, 24, Endian.little);
+  return b.buffer.asUint8List();
+}
+
 void main() {
+  test('downloads keep a sharp cover, also those saved before', () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    final r = _Rig(await Directory.systemTemp.createTemp('breeze-covers'));
+    addTearDown(r.close);
+    Track video(int n) => Track.fromJson({
+      ...song(n).toJson(),
+      'thumbnail':
+          'https://i.ytimg.com/vi/${song(n).id}/hqdefault.jpg?sqp=small',
+    });
+    final small = _picture(94), sharp = _picture(720);
+    for (final n in [1, 2, 3]) {
+      r.server.pictures[video(n).thumbnail] = small;
+    }
+    String sharpOf(int n) => 'https://i.ytimg.com/vi/${song(n).id}/hq720.jpg';
+    r.server.pictures[sharpOf(1)] = sharp;
+    int saved(int n) => r.files.artworkFor(song(n).id).lengthSync();
+
+    r.manager.enqueue(video(1));
+    r.manager.enqueue(video(2));
+    await r.settle();
+    expect(saved(1), sharp.length);
+    expect(saved(2), small.length, reason: 'an old video has no other cover');
+    expect(r.ui.downloads.map((d) => d.bytes), everyElement(2500));
+
+    // Saved small by an earlier version, and brought over without a cover.
+    r.server.pictures[sharpOf(2)] = sharp;
+    r.files.artworkFor(song(1).id).deleteSync();
+    await r.manager.repairArtwork();
+    expect(saved(1), sharp.length);
+    expect(saved(2), sharp.length);
+  });
+
   late _Rig r;
   setUp(() async {
     r = _Rig(await Directory.systemTemp.createTemp('breeze-dl'));

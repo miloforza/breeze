@@ -203,7 +203,9 @@ class _BreezeSearchScreenState extends State<BreezeSearchScreen> {
         (parsedLink.video != null || parsedLink.playlist != null);
     final results = ui.filteredSearchResults();
 
-    final radio = state.scope == Scope.catalog && ui.modeEnabled('radio');
+    final radio = ui.modeEnabled('radio');
+    final own = state.scope == Scope.library;
+    final playlists = ui.searchedPlaylists();
 
     final head = <Widget>[
           Text(t('Search'), style: Theme.of(context).textTheme.headlineMedium),
@@ -422,7 +424,43 @@ class _BreezeSearchScreenState extends State<BreezeSearchScreen> {
             ),
             const SizedBox(height: 16),
           ],
-          if (!hasQuery) ...[
+          for (final p in playlists) ...[
+            ListTile(
+              key: ValueKey('search-playlist-${p.id}'),
+              contentPadding: const EdgeInsets.symmetric(horizontal: 6),
+              leading: Icon(Icons.playlist_play_rounded, color: palette.accent),
+              title: Text(
+                p.name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(color: palette.ink),
+              ),
+              subtitle: Text(
+                t('{count} tracks', {'count': p.tracks.length}),
+                style: TextStyle(color: palette.inkMuted, fontSize: 12),
+              ),
+              trailing: Icon(
+                Icons.chevron_right_rounded,
+                color: palette.inkMuted,
+              ),
+              onTap: () {
+                ui.clearSuggestions();
+                ui.openPlaylist(p.id);
+              },
+            ),
+            Divider(color: palette.hairline, height: 1),
+          ],
+          if (own && !hasQuery) ...[
+            if (playlists.isEmpty && results.isEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 18),
+                child: Text(
+                  t('Like songs, add them to playlists, or download them to build your Library.'),
+                  key: const ValueKey('search-library-empty'),
+                  style: TextStyle(color: palette.inkMuted, fontSize: 13.5),
+                ),
+              ),
+          ] else if (!hasQuery) ...[
             ..._cards(ui, radio),
           ] else if (state.scope == Scope.catalog &&
               results.isEmpty &&
@@ -432,7 +470,7 @@ class _BreezeSearchScreenState extends State<BreezeSearchScreen> {
               error: ui.searchError,
               onRetry: () => ui.updateSearch(query: state.query),
             ),
-          ] else if (results.isEmpty) ...[
+          ] else if (results.isEmpty && playlists.isEmpty) ...[
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 32),
               child: Center(
@@ -449,7 +487,8 @@ class _BreezeSearchScreenState extends State<BreezeSearchScreen> {
             ),
           ],
         ];
-    final rows = hasQuery && (!ui.searchLoading || results.isNotEmpty)
+    final rows =
+        own || hasQuery && (!ui.searchLoading || results.isNotEmpty)
         ? results
         : const <Track>[];
     // Built as they come into view: there may be hundreds of results.
@@ -478,7 +517,7 @@ class _BreezeSearchScreenState extends State<BreezeSearchScreen> {
           i -= head.length;
           if (i == rows.length) {
             // A page shorter than the window is never scrolled.
-            if (rows.isNotEmpty && ui.searchHasMore) {
+            if (!own && rows.isNotEmpty && ui.searchHasMore) {
               WidgetsBinding.instance.addPostFrameCallback((_) {
                 if (mounted) ui.searchMore();
               });
@@ -512,7 +551,7 @@ class _BreezeSearchScreenState extends State<BreezeSearchScreen> {
                 onTap: () {
                   ui.clearSuggestions();
                   ui.updateSearch(selection: track.id);
-                  ui.recordRecentSearch(state.query);
+                  if (hasQuery) ui.recordRecentSearch(state.query);
                   unawaited(ui.playTrack(track, contextTracks: results));
                 },
                 onMore: () => ui.openContextMenu(track),

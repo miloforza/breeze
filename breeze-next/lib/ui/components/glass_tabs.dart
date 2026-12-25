@@ -119,6 +119,23 @@ class _BreezeGlassTabsState<T> extends State<BreezeGlassTabs<T>>
     if (!_raised) unawaited(_settle());
   }
 
+  bool _awake = true;
+
+  /// Another page takes over halfway through the lens's trip to its tab. Back
+  /// here, the lens belongs on this page's own tab, not where it was going.
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final awake = TickerMode.valuesOf(context).enabled;
+    if (awake == _awake) return;
+    _awake = awake;
+    if (!awake) return;
+    _held = _raised = false;
+    _hover = null;
+    _lift.value = 0;
+    if (_index >= 0) _at.jumpTo(_index.toDouble());
+  }
+
   void _moveTo(double target) =>
       _reduced ? _at.jumpTo(target) : _at.moveTo(target);
 

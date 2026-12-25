@@ -3,6 +3,9 @@ import 'dart:io';
 import 'dart:math';
 import 'package:breeze_next/android/app_updates.dart';
 import 'package:breeze_next/breeze_next.dart';
+import 'package:breeze_next/ui/components/genre_card.dart';
+import 'package:breeze_next/ui/components/glass_tabs.dart';
+import 'package:breeze_next/ui/screens/detail_screen.dart';
 import 'package:breeze_next/desktop/play_on.dart';
 import 'package:breeze_next/src/bug_report.dart';
 import 'package:breeze_next/src/quran.dart';
@@ -690,6 +693,181 @@ void main() {
       ui.closeSheet();
       await tester.pumpAndSettle();
     }
+  });
+
+  testWidgets('a panel follows the finger from anywhere, and closes when let go far down', (tester) async {
+    final (ui, _) = await phoneApp(tester);
+    ui.openSheet(BreezeSheetType.eq);
+    await tester.pumpAndSettle();
+    final panel = key('glass-sheet-eq');
+    final place = tester.getRect(panel);
+    final middle = Offset(place.center.dx, place.top + place.height * 0.3);
+    final position = tester
+        .state<ScrollableState>(find.descendant(of: panel, matching: find.byType(Scrollable)).first)
+        .position;
+    Future<TestGesture> pull(double by) async {
+      final finger = await tester.startGesture(middle);
+      for (var i = 0; i < 10; i++) {
+        await finger.moveBy(Offset(0, by / 10));
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      return finger;
+    }
+
+    // A little: it follows, comes back up with the finger, and stays.
+    var finger = await pull(80);
+    expect(tester.getRect(panel).top - place.top, inInclusiveRange(40, 80));
+    await finger.moveBy(const Offset(0, -50));
+    await tester.pump(const Duration(milliseconds: 16));
+    expect(tester.getRect(panel).top - place.top, lessThan(25));
+    expect(position.pixels, 0);
+    await tester.pump(const Duration(milliseconds: 300));
+    await finger.up();
+    await tester.pumpAndSettle();
+    expect(ui.activeSheet, BreezeSheetType.eq);
+    expect(tester.getRect(panel), place);
+
+    // Its content scrolls as before, and a drag begun lower down only scrolls.
+    expect(position.maxScrollExtent, greaterThan(60));
+    position.jumpTo(60);
+    finger = await pull(300);
+    expect(position.pixels, 0);
+    expect(tester.getRect(panel), place);
+    await finger.up();
+    await tester.pumpAndSettle();
+    expect(ui.activeSheet, BreezeSheetType.eq);
+
+    finger = await pull(260);
+    await finger.up();
+    await tester.pumpAndSettle();
+    expect(ui.activeSheet, isNull);
+    expect(panel, findsNothing);
+  });
+
+  testWidgets('the glass highlight is on the open page after going there and back', (tester) async {
+    final (ui, _) = await phoneApp(tester);
+    double lens() {
+      final bar = find.byType(BreezeGlassTabs<BreezeRoute>).hitTestable();
+      final mark = find.descendant(
+        of: bar.first,
+        matching: find.byWidgetPredicate((w) => w is ClipPath && w.clipper is GlassLensClip),
+      );
+      return (tester.widget<ClipPath>(mark.first).clipper! as GlassLensClip).lens.center.dx;
+    }
+
+    // Podcasts, then Radio, with both bars used before, too.
+    final places = <BreezeRoute, double>{ui.route: lens()};
+    for (final (mode, route) in [
+      ('podcasts', BreezeRoute.podcasts),
+      ('music', BreezeRoute.home),
+      ('radio', BreezeRoute.radio),
+      ('podcasts', BreezeRoute.podcasts),
+      ('radio', BreezeRoute.radio),
+      ('music', BreezeRoute.home),
+      ('podcasts', BreezeRoute.podcasts),
+    ]) {
+      await tester.tap(key('mode-$mode').hitTestable());
+      await tester.pumpAndSettle();
+      expect(ui.route, route);
+      expect(lens(), closeTo(places.putIfAbsent(route, lens), 1), reason: mode);
+    }
+    expect(places[BreezeRoute.podcasts], greaterThan(places[BreezeRoute.home]! + 40));
+    expect(places[BreezeRoute.radio], greaterThan(places[BreezeRoute.podcasts]! + 40));
+  });
+
+  testWidgets('one tap opens a playlist from the Library', (tester) async {
+    final (ui, _) = await phoneApp(tester);
+    for (final name in ['First', 'x' * 140]) {
+      ui.savePlaylistCopy(name, const []);
+      // Their ids come from the clock.
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 3)));
+    }
+    expect(ui.library.playlists.map((p) => p.name.length), containsAll([5, 100]));
+    ui.setRoute(BreezeRoute.library);
+    ui.setLibrarySubView(LibrarySubView.playlists);
+    await tester.pumpAndSettle();
+    for (final p in ui.library.playlists.toList()) {
+      await tester.tap(key('playlist-row-${p.id}'));
+      await tester.pump();
+      expect(key('library-songs-${p.name}'), findsOneWidget);
+      await tester.pumpAndSettle();
+      ui.handleBack();
+      await tester.pumpAndSettle();
+      expect(key('playlist-row-${p.id}'), findsOneWidget);
+    }
+    await tester.pump(const Duration(seconds: 10)); // The toast leaves.
+  });
+
+  testWidgets('the Library side of Search shows only what is saved', (tester) async {
+    final (ui, _) = await phoneApp(tester);
+    Track song(int i, String title) => Track.fromJson({
+      'id': 'savedsong0$i', 'title': title, 'artist': 'Someone', 'kind': 'music',
+    });
+    ui.setRoute(BreezeRoute.search);
+    await tester.pumpAndSettle();
+    expect(find.byType(GenreCard), findsWidgets);
+    ui.updateSearch(scope: Scope.library);
+    await tester.pumpAndSettle();
+    expect(find.byType(GenreCard), findsNothing);
+
+    ui.savePlaylistCopy('Morning coffee', [song(1, 'Sunrise'), song(2, 'Kettle')]);
+    final id = ui.library.playlists.firstWhere((p) => p.name == 'Morning coffee').id;
+    await tester.pumpAndSettle();
+    expect(key('search-playlist-$id'), findsOneWidget);
+    expect(find.text('Sunrise'), findsWidgets);
+
+    ui.updateSearch(query: 'kettle');
+    await tester.pumpAndSettle();
+    expect(key('search-playlist-$id'), findsNothing);
+    expect(key('search-row-savedsong02'), findsOneWidget);
+    expect(key('search-row-savedsong01'), findsNothing);
+
+    ui.updateSearch(query: 'coffee');
+    await tester.pumpAndSettle();
+    await tester.tap(key('search-playlist-$id'));
+    await tester.pumpAndSettle();
+    expect(ui.openedPlaylist!.id, id);
+    // Back to the same search, not to the Library.
+    ui.handleBack();
+    await tester.pumpAndSettle();
+    expect(ui.route, BreezeRoute.search);
+    expect(ui.searchState.query, 'coffee');
+    expect(ui.searchState.scope, Scope.library);
+    expect(key('search-playlist-$id'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 10)); // The toast leaves.
+  });
+
+  testWidgets('a genre page shows the picture of the card that was pressed', (tester) async {
+    final (ui, _) = await phoneApp(tester);
+    for (final (title, art) in [('Chill', 'chill'), ('Christmas', genreArt('Christmas')), ('Sleep', 'sleep')]) {
+      ui.openEntity(CatalogEntity('genre-$title', title, kind: EntityKind.genre));
+      await settle(tester);
+      final header = find.descendant(of: find.byType(BreezeDetailScreen), matching: find.byType(GenreCard));
+      expect(tester.widget<GenreCard>(header).art, art, reason: title);
+      expect(art, isNotNull);
+      ui.closeDetail();
+      await settle(tester);
+    }
+  });
+
+  testWidgets('moving a slider in the equalizer leaves the page behind it alone', (tester) async {
+    final (ui, _) = await phoneApp(tester);
+    ui.openSheet(BreezeSheetType.eq);
+    await tester.pumpAndSettle();
+    final built = <Type>{};
+    debugOnRebuildDirtyWidget = (e, _) => built.add(e.widget.runtimeType);
+    addTearDown(() => debugOnRebuildDirtyWidget = null);
+    ui.setBassBoost(5);
+    await tester.pump();
+    debugOnRebuildDirtyWidget = null;
+    expect(find.text('+5 dB'), findsWidgets);
+    expect(built, isNot(contains(BreezeCompactShell)));
+    expect(built, isNot(contains(BreezeHomeScreen)));
+    // What changed meanwhile shows once the panel closes.
+    ui.setRoute(BreezeRoute.library);
+    ui.closeSheet();
+    await tester.pumpAndSettle();
+    expect(find.byType(BreezeLibraryScreen).hitTestable(), findsOneWidget);
   });
 
   testWidgets('the keyboard never covers the sign-in fields', (tester) async {

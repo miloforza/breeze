@@ -73,8 +73,7 @@ class _BreezeHomeScreenState extends State<BreezeHomeScreen> {
             : ui.library.tracks.toList());
     final quickPicks = tracks.take(6).toList();
     final mostPlayed = (liked.isNotEmpty ? liked : tracks).take(12).toList();
-    final recentlyPlayed =
-        (history.isNotEmpty ? history : tracks.reversed.toList()).take(12).toList();
+    final recentlyPlayed = history.take(12).toList();
 
     return ListView(
       key: const ValueKey('home-scroll'),

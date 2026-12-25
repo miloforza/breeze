@@ -270,7 +270,11 @@ class _BreezeContextMenuOverlayState extends State<BreezeContextMenuOverlay>
             height,
           );
           final from = Rect.fromCenter(center: at, width: 44, height: 44);
-          final content = _content(ui, track, palette, list);
+          final phone = box.maxWidth < BreezeTokens.wideBreakpoint;
+          // Painted once, then only moved and faded.
+          final content = RepaintBoundary(
+            child: _content(ui, track, palette, list),
+          );
           return AnimatedBuilder(
             animation: _anim,
             child: content,
@@ -290,15 +294,23 @@ class _BreezeContextMenuOverlayState extends State<BreezeContextMenuOverlay>
                     behavior: HitTestBehavior.opaque,
                     onTap: ui.closeContextMenu,
                     onSecondaryTap: ui.closeContextMenu,
-                    child: BackdropFilter(
-                      filter: ImageFilter.blur(
-                        sigmaX: 3 * shade,
-                        sigmaY: 3 * shade,
-                      ),
-                      child: ColoredBox(
-                        color: Colors.black.withValues(alpha: 0.26 * shade),
-                      ),
-                    ),
+                    // Blurring all of a phone's window for every picture of the
+                    // growing menu held it up, for a blur hardly anyone sees.
+                    child: phone
+                        ? ColoredBox(
+                            color: Colors.black.withValues(alpha: 0.34 * shade),
+                          )
+                        : BackdropFilter(
+                            filter: ImageFilter.blur(
+                              sigmaX: 3 * shade,
+                              sigmaY: 3 * shade,
+                            ),
+                            child: ColoredBox(
+                              color: Colors.black.withValues(
+                                alpha: 0.26 * shade,
+                              ),
+                            ),
+                          ),
                   ),
                   Positioned.fromRect(
                     rect: Rect.lerp(from, target, v)!,

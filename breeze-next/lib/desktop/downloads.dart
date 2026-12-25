@@ -1,8 +1,9 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:ui' show ImageDescriptor, ImmutableBuffer;
 import 'package:dio/dio.dart';
-import '../src/catalog.dart' show largeArt;
+import '../src/catalog.dart' show largeArt, videoStill;
 import '../src/json.dart';
 import '../src/models.dart';
 import '../src/platform.dart';
@@ -584,22 +585,63 @@ class DownloadManager {
   /// Keeps the cover next to the audio, so a downloaded song looks right with
   /// no connection. A missing cover never fails the download.
   Future<void> _artwork(Track track) async {
-    final url = largeArt(track.thumbnail);
-    if (!url.startsWith('https://')) return;
+    // The still of a video comes small and cropped; some old videos have no
+    // other one.
+    for (final url in {
+      ?videoStill(track.thumbnail, small: false),
+      largeArt(track.thumbnail),
+    }) {
+      if (!url.startsWith('https://')) continue;
+      try {
+        final response = await http.get<List<int>>(
+          url,
+          options: Options(responseType: ResponseType.bytes),
+        );
+        final bytes = response.data ?? const [];
+        if (bytes.isEmpty || bytes.length > 8 << 20) continue;
+        final entry = await db.download(track.id);
+        if (entry == null) return;
+        final file = files.artworkFor(track.id);
+        final temp = File('${file.path}.tmp');
+        await temp.writeAsBytes(bytes, flush: true);
+        await temp.rename(file.path);
+        onState(entry);
+        return;
+      } catch (_) {}
+    }
+  }
+
+  /// Gets the covers that finished downloads lack, as those of Breeze 0.6 do,
+  /// and sharp ones for the small stills saved before.
+  Future<void> repairArtwork() async {
     try {
-      final response = await http.get<List<int>>(
-        url,
-        options: Options(responseType: ResponseType.bytes),
-      );
-      final bytes = response.data ?? const [];
-      if (bytes.isEmpty || bytes.length > 8 << 20) return;
-      if (await db.download(track.id) == null) return;
-      final file = files.artworkFor(track.id);
-      final temp = File('${file.path}.tmp');
-      await temp.writeAsBytes(bytes, flush: true);
-      await temp.rename(file.path);
-      onState(Download(track, DownloadStatus.complete));
-    } catch (_) {}
+      if (files.away || await gate() != DownloadBlock.none) return;
+      for (final d in await db.downloads()) {
+        if (d.status != DownloadStatus.complete) continue;
+        final file = files.artworkFor(d.track.id);
+        if (await file.exists()) {
+          if (videoStill(d.track.thumbnail, small: false) == null) continue;
+          final height = await _pictureHeight(file);
+          if (height == null || height >= 360) continue;
+        }
+        await _artwork(d.track);
+      }
+    } catch (_) {
+      // The app closed meanwhile. The next start goes on.
+    }
+  }
+
+  static Future<int?> _pictureHeight(File file) async {
+    try {
+      final buffer = await ImmutableBuffer.fromFilePath(file.path);
+      final picture = await ImageDescriptor.encoded(buffer);
+      final height = picture.height;
+      picture.dispose();
+      buffer.dispose();
+      return height;
+    } catch (_) {
+      return null;
+    }
   }
 }
 

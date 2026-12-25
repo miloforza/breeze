@@ -187,6 +187,9 @@ num projectedPosition(Json pb, num serverNow) {
   return max(0, num.tryParse('${pb['positionSec']}') ?? 0) + elapsed;
 }
 
+/// The reactions a room passes on.
+const roomEmojis = ['🔥', '❤️', '👏', '🎵', '🙌', '😂'];
+
 class Room {
   final String code, memberId;
   Json? state;
