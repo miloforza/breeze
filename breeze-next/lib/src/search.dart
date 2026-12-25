@@ -92,8 +92,13 @@ List<Track> rankSongs(String query, List<Track> songs, {Track? top}) {
   bool version(Track s) =>
       !wantsVersion && searchWords(s.title).any(_versions.contains);
   // The title alone, or the title and who sings it.
+  // A title often carries its name in two scripts, such as 深い森 - Fukai Mori.
+  // Someone who typed Latin letters meant the Latin half.
+  final latin = RegExp('[a-z0-9]');
+  final typedLatin = asked.every(latin.hasMatch);
   bool exact(Track s) {
-    final title = searchWords(s.title.replaceAll(_noise, ''));
+    var title = searchWords(s.title.replaceAll(_noise, ''));
+    if (typedLatin) title = title.where(latin.hasMatch).toList();
     if (title.isEmpty) return false;
     if (title.join(' ') == asked.join(' ')) return true;
     final artist = searchWords(s.artist).toSet();
@@ -108,7 +113,15 @@ List<Track> rankSongs(String query, List<Track> songs, {Track? top}) {
     playsOf(s),
     songs.where((o) => o.id == s.id).map(playsOf).fold(0, max),
   );
-  final same = list.where((s) => exact(s) && !version(s)).toList();
+  var same = list.where((s) => exact(s) && !version(s)).toList();
+  // With a real hit among them, a namesake hardly anyone has played is not
+  // what was meant: it gets no lift, and goes to the end.
+  final hit = same.map(played).fold(0, max);
+  bool obscure(Track s) =>
+      hit >= 100000 && s.id != top?.id && played(s) > 0 && played(s) < 1000;
+  final unheard = list.where(obscure).toList();
+  list.removeWhere(obscure);
+  same = same.where((s) => !obscure(s)).toList();
   if (same.isEmpty) {
     if (!video) return list;
     // Part of a title, say: at least the song of that very video goes first.
@@ -119,7 +132,8 @@ List<Track> rankSongs(String query, List<Track> songs, {Track? top}) {
           sings(s, top) &&
           searchWords(s.title.replaceAll(_noise, '')).join(' ') == name,
     );
-    return own < 1 ? list : [list.removeAt(own), ...list];
+    if (own >= 1) list.insert(0, list.removeAt(own));
+    return [...list, ...unheard];
   }
   double score(Track s) =>
       log(played(s) + 1) / ln10 -
@@ -145,7 +159,35 @@ List<Track> rankSongs(String query, List<Track> songs, {Track? top}) {
         ..insert(0, top);
     }
   }
-  return [...same, ...list.where((s) => !same.contains(s))];
+  return [...same, ...list.where((s) => !same.contains(s)), ...unheard];
+}
+
+/// Adds the much watched videos named after the search, which the songs leave
+/// out: an opening in another language, say, is often only there. They follow
+/// the first few well known songs.
+List<Track> withPopularVideos(
+  String query,
+  List<Track> songs,
+  List<Track> videos,
+) {
+  final asked = searchWords(query).toSet(), have = {for (final s in songs) s.id};
+  if (asked.isEmpty) return songs;
+  final popular = videos
+      .where(
+        (v) =>
+            !have.contains(v.id) &&
+            playsOf(v) >= 100000 &&
+            searchWords(v.title).toSet().containsAll(asked),
+      )
+      .take(5)
+      .toList();
+  if (popular.isEmpty) return songs;
+  var at = 0;
+  while (at < 3 && at < songs.length && playsOf(songs[at]) >= 100000) {
+    at++;
+  }
+  if (at == 0 && songs.isNotEmpty) at = 1;
+  return [...songs.take(at), ...popular, ...songs.skip(at)];
 }
 
 /// One filter of the Search page: what was found so far.

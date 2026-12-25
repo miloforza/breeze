@@ -564,8 +564,8 @@ class DesktopBreeze {
     }
     ui.setSearchResults(loading: true);
     final done = Completer<void>();
-    // Suggestions answer at once; the full search is two requests (three
-    // for a video), so it waits until the typing stops.
+    // Suggestions answer at once; the full search is three requests, so it
+    // waits until the typing stops.
     _searchDebounce = Timer(const Duration(milliseconds: 550), () async {
       final token = _searchToken = CancelToken();
       try {
@@ -574,11 +574,9 @@ class DesktopBreeze {
         final overview = catalog
             .overview(query, token: token)
             .catchError((Object _) => emptyOverview);
-        final videos = wantsVideos
-            ? catalog
-                  .search(query, filter: 'videos', token: token)
-                  .catchError((Object _) => _emptyPage)
-            : Future.value(_emptyPage);
+        final videos = catalog
+            .search(query, filter: 'videos', token: token)
+            .catchError((Object _) => _emptyPage);
         final songPage = await songs;
         final found = await overview;
         final videoPage = await videos;
@@ -598,7 +596,11 @@ class DesktopBreeze {
                     t.id: t,
                 }.values,
               ]
-            : rankSongs(query, songPage.tracks, top: topTrack);
+            : withPopularVideos(
+                query,
+                rankSongs(query, songPage.tracks, top: topTrack),
+                videoPage.tracks,
+              );
         _searchNext = songPage.continuation;
         _searchedFor = query;
         _refused.stop();

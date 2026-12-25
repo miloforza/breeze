@@ -184,7 +184,7 @@ void main() {
       ui.updateSearch(query: 'Nickelback', scope: Scope.catalog);
       await _until(() => ui.filteredSearchResults().isNotEmpty, 'results');
       final once = asked();
-      expect(once, 2, reason: 'a search is two requests');
+      expect(once, 3, reason: 'songs, the overview and videos');
       refuse = true;
       ui.updateSearch(query: 'Nickelbac');
       await _until(() => ui.searchError != null, 'refused');

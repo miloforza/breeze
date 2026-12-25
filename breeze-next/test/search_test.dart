@@ -122,6 +122,28 @@ void main() {
       expect(list, hasLength(5), reason: 'nothing is lost');
     });
 
+    test('a namesake hardly anyone played loses to the known song', () {
+      final list = artists('uma cancao', [
+        _song('Uma Canção', 'The Original', 1700000),
+        _song('Uma Canção', 'Nobody', 284),
+        _song('Another', 'Someone', 9000),
+      ]);
+      expect(list, [
+        'The Original: Uma Canção',
+        'Someone: Another',
+        'Nobody: Uma Canção',
+      ]);
+    });
+
+    test('a title in two scripts is found by its Latin name', () {
+      final list = artists('fukai mori', [
+        _song('深い森 - Fukai Mori', 'Do As Infinity', 64000000),
+        _song('My will', 'dream', 11000000),
+        _song('Fukai Mori', 'Shiro Von', 6200),
+      ]);
+      expect(list.first, 'Do As Infinity: 深い森 - Fukai Mori');
+    });
+
     test('an artist search keeps the order of the catalogue', () {
       final songs = [
         _song('Second Hit', 'Band', 5),
