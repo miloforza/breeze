@@ -318,4 +318,10 @@ const extrasPortuguese = <String, String>{
   '{name} is signed in.': '{name} entrou na sua conta.',
   'Sign in here first, then you can approve the other device.':
       'Entre aqui primeiro, depois você pode autorizar o outro dispositivo.',
+  'App icon': 'Ícone do app',
+  'Glass': 'Vidro',
+  'Classic': 'Clássico',
+  'Night': 'Noite',
+  'With dark Home Screen icons, iOS shows a darker version of the one you pick.': 'Com os ícones escuros na Tela de Início, o iOS mostra uma versão mais escura do ícone escolhido.',
+  'Could not change the icon. Try again.': 'Não foi possível trocar o ícone. Tente de novo.',
 };

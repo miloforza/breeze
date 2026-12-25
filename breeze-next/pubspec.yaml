@@ -42,6 +42,7 @@ flutter:
   assets:
     - assets/genres/
     - assets/pack.bin
+    - assets/icons/
   shaders:
     - shaders/liquid_glass.frag
     - shaders/glass_lens.frag

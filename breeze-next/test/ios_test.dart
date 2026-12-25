@@ -3,6 +3,7 @@ import 'package:breeze_next/breeze_next.dart';
 import 'package:breeze_next/desktop/desktop_app.dart';
 import 'package:breeze_next/desktop/downloads.dart';
 import 'package:breeze_next/ios/ios_host.dart';
+import 'package:breeze_next/ui/components/app_icon_picker.dart';
 import 'package:breeze_next/ui/components/output_button.dart';
 import 'package:breeze_next/ui/state/phone_actions.dart';
 import 'package:breeze_next/ui/theme/tokens.dart';
@@ -172,6 +173,60 @@ void main() {
     expect(app.ui.togetherDraft, 'ABC234');
   });
 
+  test('the icon chosen in Settings goes to iOS', () async {
+    await boot();
+    final phone = app.ui.phone! as ApplePhone;
+    expect(phone.icon, AppIcon.glass);
+    await phone.setIcon(AppIcon.night);
+    expect(sent.last.method, 'icon');
+    expect(sent.last.arguments, 'AppIconNight');
+    expect(phone.icon, AppIcon.night);
+    // Every choice exists in the iOS project, and in Settings.
+    final project = File(
+      'ios/Runner.xcodeproj/project.pbxproj',
+    ).readAsStringSync();
+    for (final icon in AppIcon.values) {
+      final id = icon.id.isEmpty ? 'AppIcon' : icon.id;
+      expect(project, contains(id));
+      expect(
+        File(
+          'ios/Runner/Assets.xcassets/$id.appiconset/$id.png',
+        ).existsSync(),
+        isTrue,
+      );
+      expect(File('assets/icons/${icon.name}.webp').existsSync(), isTrue);
+    }
+  });
+
+  testWidgets('Settings shows the icons and says when iOS refuses', (
+    tester,
+  ) async {
+    // Only for the tear-down, which closes one.
+    app = await tester.runAsync(() async {
+      await boot();
+      return app;
+    }) as DesktopBreeze;
+    final phone = _Phone();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: AppIconPicker(
+            phone: phone,
+            palette: BreezePalette.of(BreezeThemeMode.dark),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.byKey(const ValueKey('app-icon-classic')));
+    await tester.pumpAndSettle();
+    expect(phone.icon, AppIcon.classic);
+    phone.refuses = true;
+    await tester.tap(find.byKey(const ValueKey('app-icon-frosted')));
+    await tester.pumpAndSettle();
+    expect(phone.icon, AppIcon.classic);
+    expect(find.textContaining('Could not change the icon'), findsOneWidget);
+  });
+
   test('a sign-in code from the camera asks in Breeze', () async {
     await boot();
     await ios('link', 'breeze://tv-auth?code=ABC234');
@@ -266,6 +321,15 @@ void main() {
 
 class _Phone implements ApplePhone {
   int picked = 0;
+  bool refuses = false;
+  @override
+  AppIcon icon = AppIcon.glass;
+  @override
+  Future<void> setIcon(AppIcon next) async {
+    if (refuses) throw PlatformException(code: 'icon');
+    icon = next;
+  }
+
   @override
   ({String name, String port}) get output =>
       (name: 'WH-1000XM4', port: 'device');

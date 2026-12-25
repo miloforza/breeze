@@ -61,7 +61,10 @@ final class HostBridge: NSObject {
       #else
         let simulator = false
       #endif
-      result(["deviceName": UIDevice.current.name, "version": version ?? "", "simulator": simulator])
+      result([
+        "deviceName": UIDevice.current.name, "version": version ?? "", "simulator": simulator,
+        "icon": UIApplication.shared.alternateIconName ?? "",
+      ])
     case "ready":
       ready = true
       keepOutOfBackups()
@@ -85,6 +88,13 @@ final class HostBridge: NSObject {
     case "output.pick":
       pickOutput()
       result(nil)
+    case "icon":
+      // iOS remembers it, and says so itself.
+      UIApplication.shared.setAlternateIconName(text.isEmpty ? nil : text) { error in
+        DispatchQueue.main.async {
+          result(error.map { FlutterError(code: "icon", message: $0.localizedDescription, details: nil) })
+        }
+      }
     case "symbol":
       let png = Self.symbol(call.arguments as? [String] ?? [])
       result(png.map(FlutterStandardTypedData.init(bytes:)))

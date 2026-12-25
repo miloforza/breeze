@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../src/playback.dart';
 import '../../src/platform.dart' show desktopVersion;
+import '../components/app_icon_picker.dart';
 import '../components/glass_menu.dart';
 import '../../src/scrobble.dart';
 import '../components/phone_settings.dart';
@@ -234,6 +235,8 @@ class BreezeSettingsScreen extends StatelessWidget {
                 onChanged: ui.setGlassTint,
               ),
             ),
+            if (ui.phone case final ApplePhone phone)
+              AppIconPicker(phone: phone, palette: palette),
             if (ui.movingCoverView != null)
               option(
                 'settings-moving-covers',

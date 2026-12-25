@@ -112,6 +112,19 @@ class IosHost implements BreezeHost, ApplePhone {
   Future<Uint8List?> symbol(List<String> names) =>
       _call<Uint8List>('symbol', names).catchError((Object _) => null);
 
+  late AppIcon _icon = AppIcon.values.firstWhere(
+    (i) => i.id == _status['icon'],
+    orElse: () => AppIcon.glass,
+  );
+  @override
+  AppIcon get icon => _icon;
+
+  @override
+  Future<void> setIcon(AppIcon icon) async {
+    await _call<void>('icon', icon.id);
+    _icon = icon;
+  }
+
   void _showOutputs() => _app?.ui.setAvailableDevices([
     'This Device',
     if (_output.isNotEmpty) _output,

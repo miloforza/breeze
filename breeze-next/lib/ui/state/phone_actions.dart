@@ -92,6 +92,17 @@ abstract interface class PhoneActions {
   Future<Json> reportDetails();
 }
 
+/// The icons Breeze has on an iPhone; [id] is what the iOS project calls it.
+enum AppIcon {
+  glass('', 'Glass'),
+  classic('AppIconClassic', 'Classic'),
+  night('AppIconNight', 'Night'),
+  frosted('AppIconFrosted', 'Frosted');
+
+  const AppIcon(this.id, this.label);
+  final String id, label;
+}
+
 /// An iPhone. iOS draws the lock-screen player and installs updates itself, so
 /// Settings leaves those out.
 abstract interface class ApplePhone implements PhoneActions {
@@ -101,6 +112,11 @@ abstract interface class ApplePhone implements PhoneActions {
 
   /// Opens iOS's own list of headphones and speakers.
   Future<void> pickOutput();
+
+  AppIcon get icon;
+
+  /// Changes the icon on the Home Screen. Throws when iOS refuses.
+  Future<void> setIcon(AppIcon icon);
 
   /// The first of these SF Symbols this iOS knows, as a white PNG.
   Future<Uint8List?> symbol(List<String> names);
