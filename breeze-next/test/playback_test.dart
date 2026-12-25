@@ -113,6 +113,30 @@ void main() {
       expect(player.state.position.inSeconds, 180);
     },
   );
+  test('A refused link is asked for again before giving up', () {
+    fakeAsync((time) {
+      var asked = 0, refuse = 1;
+      final player = Player(
+        Engine(),
+        StreamResolver((id, t) async {
+          if (asked++ < refuse) throw StateError('HTTP 403');
+          return [audio(id)];
+        }),
+      );
+      unawaited(player.load(song(0)));
+      time.elapse(const Duration(seconds: 3));
+      expect(asked, 2);
+      expect(player.state.phase, Phase.playing);
+      refuse = 100;
+      asked = 0;
+      unawaited(player.load(song(1)));
+      time.elapse(const Duration(seconds: 10));
+      expect(asked, 3, reason: 'not for ever');
+      expect(player.state.phase, Phase.failed);
+      unawaited(player.dispose());
+      time.flushMicrotasks();
+    });
+  });
   test(
     'No progress triggers bounded refresh at last position and pause suppresses retries',
     () {

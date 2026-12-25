@@ -373,10 +373,15 @@ class Player {
         await _applyIntent(gen);
       });
     } catch (e) {
-      if (!token.isCancelled) {
-        _fail(e);
-        await _run(gen, engine.stop);
+      if (token.isCancelled) return;
+      // YouTube often refuses a link once and gives a good one when asked
+      // again, so ask again before saying anything went wrong.
+      if (_source == null && e is! UnsupportedError && _attempts++ < 2) {
+        await _resolve(true);
+        return;
       }
+      _fail(e);
+      await _run(gen, engine.stop);
     }
   }
 
