@@ -65,7 +65,8 @@ jobs:
         env:
           BREEZE_UNSIGNED: '1'
         run: |
-          flutter build apk --release --flavor stable --no-pub \
+          # With --no-pub, the plug-in list would still name the test-only ones.
+          flutter build apk --release --flavor stable \
             --target-platform android-arm64,android-arm
       - name: Test the Android code
         run: android/gradlew -p android --no-daemon :app:testStableDebugUnitTest
