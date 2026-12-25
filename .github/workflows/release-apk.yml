@@ -15,6 +15,10 @@ on:
 
 permissions: {}
 
+env:
+  BREEZE_RUN_LIVE: '0'
+  FLUTTER_VERSION: '3.50.3'
+
 jobs:
   build:
     runs-on: ubuntu-24.04
@@ -24,9 +28,6 @@ jobs:
       run:
         shell: bash
         working-directory: breeze-next
-    env:
-      BREEZE_RUN_LIVE: '0'
-      FLUTTER_VERSION: '3.50.3'
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -47,11 +48,7 @@ jobs:
           java-version: '21'
       - uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407 # v3
         with:
-          packages: 'platforms;android-36 build-tools;36.0.0'
-      - name: Install libraries the tests load
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libmpv-dev libsqlite3-dev xz-utils
+          packages: 'platforms;android-36 build-tools;36.0.0 ndk;28.2.13676358 cmake;3.22.1'
       - name: Install checksum-pinned Flutter SDK
         run: |
           set -euo pipefail
@@ -62,11 +59,8 @@ jobs:
           tar -xJf sdk
           rm sdk
           echo "$PWD/flutter/bin" >> "$GITHUB_PATH"
-      - name: Resolve locked dependencies, analyze and test
-        run: |
-          flutter pub get --enforce-lockfile
-          dart analyze
-          flutter test --no-pub --reporter expanded
+      - name: Resolve locked dependencies
+        run: flutter pub get --enforce-lockfile
       - name: Build the unsigned app
         env:
           BREEZE_UNSIGNED: '1'
@@ -85,8 +79,43 @@ jobs:
           if-no-files-found: error
           retention-days: 3
 
+  # Runs beside the build, so a release takes as long as the slower of the two.
+  test:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: bash
+        working-directory: breeze-next
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Install libraries the tests load
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            pkg-config clang libgtk-3-dev libxi-dev libx11-dev \
+            libmpv-dev libsecret-1-dev libjsoncpp-dev libsqlite3-dev xz-utils
+      - name: Install checksum-pinned Flutter SDK
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          curl --retry 3 -fsSL -o sdk \
+            "https://storage.googleapis.com/flutter_infra_release/releases/stable/linux/flutter_linux_${FLUTTER_VERSION}-stable.tar.xz"
+          echo '2e33e549e2dc61593bad95296ca55da2bae072c2d84e9c010d80a982037364ce  sdk' | sha256sum --check
+          tar -xJf sdk
+          rm sdk
+          echo "$PWD/flutter/bin" >> "$GITHUB_PATH"
+      - name: Resolve locked dependencies, analyze and test
+        run: |
+          flutter pub get --enforce-lockfile
+          dart analyze
+          flutter test --no-pub --reporter expanded
+
   sign:
-    needs: build
+    needs: [build, test]
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && vars.BREEZE_SIGN_IN_ACTIONS == 'true'
     runs-on: ubuntu-24.04
     environment: breeze-android-signing
