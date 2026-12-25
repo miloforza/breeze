@@ -167,6 +167,6 @@ Breeze doesn’t send verification or password reset emails.
 
 <img src="public/breeze-icon.png" width="52" alt="Breeze logo">
 
-Breeze uses YouTube’s **InnerTube** interface for music discovery, **NewPipeExtractor** and **AndroidX Media3** for playback on Android, and **mpv** with **FFmpeg** on computers and iPhone (LGPL; the iPhone sound filters are [built by this script](breeze-next/ios/SoundFilters/build.sh)). The iPhone and desktop app also lean on **media_kit** and **youtube_explode_dart**. Thanks to **LRCLIB** for lyrics and **AutoEq** for the headphone profiles.
+Breeze uses YouTube’s **InnerTube** interface for music discovery, **NewPipeExtractor** and **AndroidX Media3** for playback on Android, and **mpv** with **FFmpeg** on computers and iPhone (LGPL; the iPhone sound filters are [built by this script](breeze-next/ios/SoundFilters/build.sh)). The iPhone and desktop app also lean on **media_kit** and **youtube_explode_dart**. Thanks to [**Better Lyrics**](https://betterlyrics.org) for word-by-word lyrics, **LRCLIB** for line-by-line ones and **AutoEq** for the headphone profiles.
 
 See the [Android notices](android/NOTICE.md), [GPL license](android/LICENSE.GPL-3.0.txt) and [QR code library license](public/vendor/qrcode-LICENSE.txt).

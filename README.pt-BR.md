@@ -167,6 +167,6 @@ O Breeze não manda e-mails de verificação nem de redefinição de senha.
 
 <img src="public/breeze-icon.png" width="52" alt="Logo do Breeze">
 
-O Breeze usa a interface **InnerTube** do YouTube pra descobrir música, **NewPipeExtractor** e **AndroidX Media3** pra reprodução no Android, e **mpv** com **FFmpeg** nos computadores e no iPhone (LGPL; os filtros de som do iPhone são [gerados por este script](breeze-next/ios/SoundFilters/build.sh)). O app de iPhone e de computador também usa **media_kit** e **youtube_explode_dart**. Obrigado ao **LRCLIB** pelas letras e ao **AutoEq** pelos perfis de fone.
+O Breeze usa a interface **InnerTube** do YouTube pra descobrir música, **NewPipeExtractor** e **AndroidX Media3** pra reprodução no Android, e **mpv** com **FFmpeg** nos computadores e no iPhone (LGPL; os filtros de som do iPhone são [gerados por este script](breeze-next/ios/SoundFilters/build.sh)). O app de iPhone e de computador também usa **media_kit** e **youtube_explode_dart**. Obrigado ao [**Better Lyrics**](https://betterlyrics.org) pelas letras palavra por palavra, ao **LRCLIB** pelas letras linha por linha e ao **AutoEq** pelos perfis de fone.
 
 Veja os [avisos do Android](android/NOTICE.md), a [licença GPL](android/LICENSE.GPL-3.0.txt) e a [licença da biblioteca de QR code](public/vendor/qrcode-LICENSE.txt).
