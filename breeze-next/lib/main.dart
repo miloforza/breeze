@@ -1,12 +1,16 @@
 import 'dart:io';
-import 'dart:ui' show AppExitResponse, PlatformDispatcher;
+import 'dart:ui' show AppExitResponse, AppExitType, PlatformDispatcher;
 import 'ui/theme/liquid_glass.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show ServicesBinding;
 import 'package:path_provider/path_provider.dart';
 import 'android/android_app.dart';
 import 'breeze_next.dart';
 import 'desktop/app_menu.dart';
+import 'desktop/big_screen.dart';
 import 'desktop/desktop_app.dart';
+import 'desktop/gamepad.dart';
+import 'desktop/leave.dart';
 import 'desktop/window_state.dart';
 
 /// Started by Android's WorkManager, without a screen, to finish downloads.
@@ -34,8 +38,10 @@ Future<void> main() async {
     systemLanguage: locale.languageCode == 'pt' ? 'pt-BR' : 'en',
   );
 
+  final big = onBigScreen();
   final window = WindowPersistence.current();
-  final bounds = window == null
+  // On a big screen the window stays as linux/runner made it.
+  final bounds = big || window == null
       ? null
       : WindowPersistence(window, (json) => app.db.saveState('window', json));
   if (bounds != null) {
@@ -43,9 +49,11 @@ Future<void> main() async {
     bounds.start();
   }
 
+  Gamepads? gamepads;
   Future<void>? closing;
   Future<void> shutdown() => closing ??= () async {
     try {
+      gamepads?.stop();
       await bounds?.stop();
       window?.hide();
       await app.dispose();
@@ -57,6 +65,7 @@ Future<void> main() async {
   final lifecycle = AppLifecycleListener(
     onExitRequested: () async {
       await shutdown();
+      if (Platform.isLinux) leaveNow();
       return AppExitResponse.exit;
     },
   );
@@ -64,14 +73,23 @@ Future<void> main() async {
     ProcessSignal.sigterm.watch().listen((_) async {
       lifecycle.dispose();
       await shutdown();
-      exit(0);
+      leaveNow();
     });
   }
 
   // Before the window shows: that is when the desktop looks for its icon.
   if (Platform.isLinux) await addToAppMenu();
-  if (window != null) app.ui.window = DesktopWindow(window);
+  if (!big && window != null) app.ui.window = DesktopWindow(window);
+  if (big) {
+    app.ui
+      ..isTv = true
+      ..onLeave = () => ServicesBinding.instance.exitApplication(
+        AppExitType.cancelable,
+      );
+  }
   app.ui.playOpening();
   await LiquidGlass.load();
-  runApp(BreezeApp(controller: app.ui));
+  final shown = BreezeApp(controller: app.ui);
+  runApp(big ? BigScreen(child: shown) : shown);
+  if (big) gamepads = Gamepads.start();
 }

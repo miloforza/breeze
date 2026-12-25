@@ -340,6 +340,10 @@ class BreezeUiController extends ChangeNotifier
   /// frame and never changed.
   bool isTv = false;
 
+  /// Back, pressed twice where nothing is left to close, on a computer that
+  /// shows the TV layout. A television puts Breeze in the background instead.
+  void Function()? onLeave;
+
   /// A television often has little memory: there they wait to be turned on.
   bool get movingCovers => movingCoversChoice ?? !isTv;
 

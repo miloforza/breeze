@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../state/breeze_scope.dart';
@@ -50,6 +51,10 @@ class TvFocusable extends StatefulWidget {
   final Widget Function(BuildContext context, bool focused) builder;
   final VoidCallback? onSelect, onMenu;
 
+  /// How long OK, a finger or the mouse stays down for [onMenu]. Longer than
+  /// usual, and the Menu button does nothing here.
+  final Duration hold;
+
   /// Uses an arrow itself, as a progress bar does. False lets the focus move.
   final bool Function(TraversalDirection direction)? onMove;
   final ValueChanged<bool>? onFocus;
@@ -69,6 +74,7 @@ class TvFocusable extends StatefulWidget {
     required this.builder,
     this.onSelect,
     this.onMenu,
+    this.hold = Tv.hold,
     this.onMove,
     this.onFocus,
     this.tag = '',
@@ -136,7 +142,7 @@ class _TvFocusableState extends State<TvFocusable> {
           widget.onSelect?.call();
         } else {
           _hold?.cancel();
-          _hold = Timer(Tv.hold, () {
+          _hold = Timer(widget.hold, () {
             _hold = null;
             widget.onMenu?.call();
           });
@@ -149,7 +155,9 @@ class _TvFocusableState extends State<TvFocusable> {
       return KeyEventResult.handled;
     }
     if (event is KeyUpEvent) return KeyEventResult.ignored;
-    if (key == LogicalKeyboardKey.contextMenu && widget.onMenu != null) {
+    if (key == LogicalKeyboardKey.contextMenu &&
+        widget.onMenu != null &&
+        widget.hold == Tv.hold) {
       if (event is KeyDownEvent) widget.onMenu!();
       return KeyEventResult.handled;
     }
@@ -177,16 +185,30 @@ class _TvFocusableState extends State<TvFocusable> {
         focusable: true,
         focused: _focused,
         onTap: widget.onSelect,
-        child: GestureDetector(
+        child: RawGestureDetector(
           // Some televisions come with a remote that points like a mouse.
           behavior: HitTestBehavior.opaque,
-          onTap: widget.onSelect == null
-              ? null
-              : () {
-                  _node.requestFocus();
-                  widget.onSelect!();
-                },
-          onLongPress: widget.onMenu,
+          gestures: {
+            if (widget.onSelect != null)
+              TapGestureRecognizer:
+                  GestureRecognizerFactoryWithHandlers<TapGestureRecognizer>(
+                    TapGestureRecognizer.new,
+                    (it) => it.onTap = () {
+                      _node.requestFocus();
+                      widget.onSelect!();
+                    },
+                  ),
+            if (widget.onMenu != null)
+              LongPressGestureRecognizer:
+                  GestureRecognizerFactoryWithHandlers<
+                    LongPressGestureRecognizer
+                  >(
+                    () => LongPressGestureRecognizer(
+                      duration: widget.hold == Tv.hold ? null : widget.hold,
+                    ),
+                    (it) => it.onLongPress = widget.onMenu,
+                  ),
+          },
           child: AnimatedScale(
             duration: duration,
             curve: Curves.easeOutCubic,

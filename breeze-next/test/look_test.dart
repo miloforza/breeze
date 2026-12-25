@@ -164,6 +164,56 @@ void main() {
     await close(tester);
   });
 
+  testWidgets('a television wants the same long hold, by button or touch', (
+    tester,
+  ) async {
+    tester.view
+      ..physicalSize = const Size(960, 600)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final card = find.byKey(const ValueKey('tv-search-anime'));
+    for (final touch in [false, true]) {
+      final ui = _controller()..isTv = true;
+      await tester.pumpWidget(
+        BreezeApp(key: UniqueKey(), controller: ui, loadNetworkImage: false),
+      );
+      ui.setRoute(BreezeRoute.search);
+      for (var i = 0; i < 12; i++) {
+        await step(tester);
+      }
+      for (var i = 0; i < 11; i++) {
+        ui.registerWordmarkTap();
+      }
+      await step(tester);
+      bool there() => tester
+          .getRect(card)
+          .contains(FocusManager.instance.primaryFocus!.rect.center);
+      for (var i = 0; i < 20 && !there(); i++) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+        await step(tester);
+      }
+      expect(there(), isTrue);
+      // The Menu button is no short cut.
+      await tester.sendKeyEvent(LogicalKeyboardKey.contextMenu);
+      expect(ui.lookAsking, isFalse);
+      TestGesture? finger;
+      if (touch) {
+        finger = await tester.startGesture(tester.getCenter(card));
+      } else {
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.gameButtonA);
+      }
+      await tester.pump(const Duration(milliseconds: 4800));
+      expect(ui.lookAsking, isFalse);
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(ui.lookAsking, isTrue);
+      await finger?.up();
+      if (!touch) await tester.sendKeyUpEvent(LogicalKeyboardKey.gameButtonA);
+      await step(tester);
+      expect(ui.route, BreezeRoute.search, reason: 'letting go opens nothing');
+      await close(tester);
+    }
+  });
+
   testWidgets('other words change nothing; Back, Escape and a touch close it', (
     tester,
   ) async {

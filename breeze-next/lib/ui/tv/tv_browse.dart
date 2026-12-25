@@ -54,6 +54,7 @@ class TvTopic extends StatelessWidget {
   final Color color;
   final VoidCallback onSelect;
   final VoidCallback? onMenu;
+  final Duration hold;
   final bool selected;
   final String tag;
 
@@ -65,6 +66,7 @@ class TvTopic extends StatelessWidget {
     required this.color,
     required this.onSelect,
     this.onMenu,
+    this.hold = Tv.hold,
     this.selected = false,
     this.tag = '',
     this.art,
@@ -95,6 +97,7 @@ class TvTopic extends StatelessWidget {
         selected: selected ? true : null,
         onSelect: onSelect,
         onMenu: onMenu,
+        hold: hold,
         builder: (context, focused) => ExcludeSemantics(
           child: GenreCard(title: title, art: art, color: deep, fontSize: 17),
         ),

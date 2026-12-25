@@ -298,8 +298,18 @@ class BreezeTvShellState extends State<BreezeTvShell> {
       }
       return KeyEventResult.handled;
     }
+    if (key == LogicalKeyboardKey.gameButtonStart) {
+      if (event is KeyDownEvent && !_sheetOpen && _choice == null) {
+        if (_ui.bigPlayerOpen) {
+          _ui.closeBigPlayer();
+        } else if (_ui.currentTrack != null) {
+          _ui.openBigPlayer();
+        }
+      }
+      return KeyEventResult.handled;
+    }
     if (key == LogicalKeyboardKey.escape) {
-      if (event is KeyDownEvent) back();
+      if (event is KeyDownEvent && !back()) _ui.onLeave?.call();
       return KeyEventResult.handled;
     }
     final direction = arrowOf(key);

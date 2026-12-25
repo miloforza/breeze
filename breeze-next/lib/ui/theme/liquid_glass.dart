@@ -142,6 +142,7 @@ class LiquidGlass extends SingleChildRenderObjectWidget {
     borderRadius,
     style,
     MediaQuery.devicePixelRatioOf(context),
+    View.of(context).devicePixelRatio,
   );
 
   @override
@@ -150,6 +151,7 @@ class LiquidGlass extends SingleChildRenderObjectWidget {
         borderRadius,
         style,
         MediaQuery.devicePixelRatioOf(context),
+        View.of(context).devicePixelRatio,
       );
 }
 
@@ -158,10 +160,24 @@ class _RenderLiquidGlass extends RenderProxyBox {
   LiquidGlassStyle _style;
   double _dpr;
 
-  _RenderLiquidGlass(this._radius, this._style, this._dpr);
+  /// The window's own; [_dpr] is more where Breeze is drawn enlarged.
+  double _window;
 
-  void update(BorderRadius radius, LiquidGlassStyle style, double dpr) {
-    if (radius == _radius && style == _style && dpr == _dpr) return;
+  _RenderLiquidGlass(this._radius, this._style, this._dpr, this._window);
+
+  void update(
+    BorderRadius radius,
+    LiquidGlassStyle style,
+    double dpr,
+    double window,
+  ) {
+    if (radius == _radius &&
+        style == _style &&
+        dpr == _dpr &&
+        window == _window) {
+      return;
+    }
+    _window = window;
     _radius = radius;
     _style = style;
     _dpr = dpr;
@@ -174,7 +190,7 @@ class _RenderLiquidGlass extends RenderProxyBox {
   ui.ImageFilter _filter() => ui.ImageFilter.shader(
     LiquidGlass._shader(
       Size.zero, // The engine writes the backdrop's size.
-      (localToGlobal(Offset.zero) * _dpr) & (size * _dpr),
+      (localToGlobal(Offset.zero) * _window) & (size * _dpr),
       _radius.topLeft.x,
       _style,
       _dpr,

@@ -152,6 +152,7 @@ class _TvSearchState extends State<TvSearch> {
           color: Color(0xFF000000 | animeGenre.color),
           onSelect: () => ui.openEntity(animeGenre),
           onMenu: ui.lookReady ? ui.askLook : null,
+          hold: GenreTile.hold,
         ),
       for (final (i, genre) in ui.genres.indexed)
         TvTopic(

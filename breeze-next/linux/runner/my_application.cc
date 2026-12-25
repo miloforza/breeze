@@ -16,17 +16,35 @@ static void first_frame_cb(MyApplication* self, FlView* view) {
   gtk_widget_show(gtk_widget_get_toplevel(GTK_WIDGET(view)));
 }
 
-// Implements GApplication::activate.
-static void my_application_activate(GApplication* application) {
-  MyApplication* self = MY_APPLICATION(application);
+// Whether Breeze fills a screen of its own, as in the Steam Deck's Game Mode.
+// lib/desktop/big_screen.dart decides the same way.
+static gboolean fills_screen() {
+  const gchar* asked = g_getenv("BREEZE_BIG_SCREEN");
+  if (asked != nullptr && *asked != '\0') return g_strcmp0(asked, "0") != 0;
+  const gchar* socket = g_getenv("GAMESCOPE_WAYLAND_DISPLAY");
+  return (socket != nullptr && *socket != '\0') ||
+         g_strcmp0(g_getenv("XDG_CURRENT_DESKTOP"), "gamescope") == 0;
+}
 
-  GtkWindow* window =
-      GTK_WINDOW(gtk_application_window_new(GTK_APPLICATION(application)));
-  gtk_window_set_default_size(window, 1280, 720);
+// No title bar, and with it no shadow: Game Mode counts the shadow as part of
+// the window, shrinks both to fit and sends the pointer to the wrong place.
+static void fill_screen(GtkWindow* window) {
+  gtk_window_set_decorated(window, FALSE);
+  GdkDisplay* display = gtk_widget_get_display(GTK_WIDGET(window));
+  GdkMonitor* monitor = gdk_display_get_primary_monitor(display);
+  if (monitor == nullptr) monitor = gdk_display_get_monitor(display, 0);
+  if (monitor != nullptr) {
+    GdkRectangle screen;
+    gdk_monitor_get_geometry(monitor, &screen);
+    gtk_window_set_default_size(window, screen.width, screen.height);
+  }
+  gtk_window_fullscreen(window);
+}
 
-  // Breeze draws its own window buttons (lib/ui/shells/window_frame.dart). An
-  // empty title bar removes the system one while GTK keeps the shadow and the
-  // edges that resize the window.
+// Breeze draws its own window buttons (lib/ui/shells/window_frame.dart). An
+// empty title bar removes the system one while GTK keeps the shadow and the
+// edges that resize the window.
+static void own_frame(GtkWindow* window) {
   GtkWidget* no_bar = gtk_fixed_new();
   gtk_style_context_add_class(gtk_widget_get_style_context(no_bar),
                               "breeze-no-bar");
@@ -48,6 +66,22 @@ static void my_application_activate(GApplication* application) {
   gtk_style_context_add_provider_for_screen(
       gtk_window_get_screen(window), GTK_STYLE_PROVIDER(css),
       GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
+}
+
+// Implements GApplication::activate.
+static void my_application_activate(GApplication* application) {
+  MyApplication* self = MY_APPLICATION(application);
+
+  GtkWindow* window =
+      GTK_WINDOW(gtk_application_window_new(GTK_APPLICATION(application)));
+  gtk_window_set_default_size(window, 1280, 720);
+
+  const gboolean fills = fills_screen();
+  if (fills) {
+    fill_screen(window);
+  } else {
+    own_frame(window);
+  }
 
   gtk_window_set_title(window, "Breeze");
 
@@ -58,7 +92,7 @@ static void my_application_activate(GApplication* application) {
   FlView* view = fl_view_new(project);
   GdkRGBA background_color;
   // Clear, so the rounded corners show what is behind the window.
-  gdk_rgba_parse(&background_color, "#00000000");
+  gdk_rgba_parse(&background_color, fills ? "#000000" : "#00000000");
   fl_view_set_background_color(view, &background_color);
   gtk_widget_show(GTK_WIDGET(view));
   gtk_container_add(GTK_CONTAINER(window), GTK_WIDGET(view));
