@@ -155,7 +155,11 @@ class _Account implements BreezeCloudActions {
   @override
   Future<bool> pollPairing(String deviceCode) async => false;
   @override
-  Future<void> approvePairing(String userCode) async => log.add(userCode);
+  Future<String> approvePairing(String userCode) async {
+    log.add(userCode);
+    return 'Living room TV';
+  }
+
   List<Json> signedIn = [];
   @override
   Future<List<Json>> devices() async => signedIn;
@@ -829,7 +833,7 @@ void main() {
       final account = await popup(tester, ui);
       await press(tester, 'sign-in-device');
       expect(key('sign-in-qr'), findsOneWidget);
-      expect(find.text('ABC234'), findsOneWidget);
+      expect(find.text('ABC-234'), findsOneWidget);
       await press(tester, 'sign-in-back');
       await press(tester, 'sign-in-forgot');
       await tester.enterText(key('sign-in-email'), 'a@example.com');
@@ -839,6 +843,58 @@ void main() {
       expect(account.log, ['a@example.com CODE1 test-password']);
       expect(key('sign-in-welcome'), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('a scanned sign-in code asks before it lets a device in', (tester) async {
+      final (ui, _) = await phoneApp(tester);
+      final account = ui.cloud = _Account(ui);
+      ui.setCloudUser({'id': 'u', 'username': 'Mar'});
+      ui.askToApprove('ABC234');
+      await tester.pumpAndSettle();
+      expect(find.text('ABC-234'), findsOneWidget);
+      expect(find.textContaining('your account, Mar'), findsOneWidget);
+      await press(tester, 'approve-no');
+      await tester.pumpAndSettle();
+      expect(ui.activeSheet, isNull);
+      expect(account.log, isEmpty);
+
+      ui.askToApprove('ABC234');
+      await tester.pumpAndSettle();
+      await press(tester, 'approve-yes');
+      expect(account.log, ['ABC234']);
+      expect(find.text('Living room TV is signed in.'), findsOneWidget);
+      ui.closeSheet();
+      await tester.pumpAndSettle();
+      // The next device is asked about anew.
+      ui.askToApprove('XYZ789');
+      await tester.pumpAndSettle();
+      expect(find.text('XYZ-789'), findsOneWidget);
+    });
+
+    testWidgets('signed out, a scanned code waits for the sign-in', (tester) async {
+      final (ui, _) = await phoneApp(tester);
+      final account = ui.cloud = _Account(ui);
+      ui.askToApprove('ABC234');
+      // The sign-in's waves never rest.
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(ui.activeSheet, BreezeSheetType.signIn);
+      expect(find.textContaining('Sign in here first'), findsOneWidget);
+      await tester.enterText(key('sign-in-email'), 'a@example.com');
+      await tester.enterText(key('sign-in-password'), 'test-password');
+      await press(tester, 'sign-in-submit');
+      ui.setCloudUser({'id': 'u', 'username': 'Mar'});
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pumpAndSettle();
+      expect(ui.activeSheet, BreezeSheetType.approveDevice);
+      expect(find.text('ABC-234'), findsOneWidget);
+      expect(account.log.where((l) => l.contains('ABC234')), isEmpty);
+
+      // Closing the sign-in forgets the code.
+      ui.setCloudUser(null);
+      ui.askToApprove('ABC234');
+      ui.closeSheet();
+      expect(ui.signInCode, isNull);
     });
 
     testWidgets('PC shows a centred popup from the sidebar', (tester) async {

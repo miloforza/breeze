@@ -94,6 +94,7 @@ enum BreezeSheetType {
   profile,
   account,
   signIn,
+  approveDevice,
   lyricCard,
   stats,
   blocked,
@@ -3307,7 +3308,25 @@ class BreezeUiController extends ChangeNotifier
   Track? get sheetTrack => _sheetTrack;
   Track? _sheetTrack;
 
+  /// The code another device shows, waiting for a yes in this window.
+  String? signInCode;
+
+  /// Asks before another device may sign in, after signing in here if needed.
+  void askToApprove(String code) {
+    if (cloud == null || isTv) return;
+    signInCode = code;
+    openSheet(
+      cloudUser == null
+          ? BreezeSheetType.signIn
+          : BreezeSheetType.approveDevice,
+    );
+  }
+
   void openSheet(BreezeSheetType type, {Track? track}) {
+    if (type != BreezeSheetType.signIn &&
+        type != BreezeSheetType.approveDevice) {
+      signInCode = null;
+    }
     _contextMenuTrack = null;
     _sheetTrack = track;
     _activeSheet = type;
@@ -3322,6 +3341,7 @@ class BreezeUiController extends ChangeNotifier
   }
 
   void closeSheet() {
+    signInCode = null;
     if (_activeSheet == null) return;
     _activeSheet = null;
     if (_glassWaiting) _offerGlassHint();

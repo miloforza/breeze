@@ -12,6 +12,7 @@ import '../state/ui_controller.dart';
 import '../theme/glass_surface.dart';
 import '../theme/tokens.dart';
 import 'account_sheet.dart';
+import 'approve_device_sheet.dart';
 import 'artwork_box.dart';
 import 'avatar_crop.dart';
 import 'extra_sheets.dart';
@@ -323,6 +324,7 @@ class _SheetBody extends StatelessWidget {
       BreezeSheetType.playOn => t('Play On · Audio Output'),
       BreezeSheetType.profile => t('Profile'),
       BreezeSheetType.account => t('Breeze account'),
+      BreezeSheetType.approveDevice => t('Sign in on another device?'),
       BreezeSheetType.lyricCard => t('Share lyrics'),
       BreezeSheetType.stats => t('Stats for nerds'),
       BreezeSheetType.blocked => t('Blocked artists & songs'),
@@ -416,6 +418,7 @@ class _SheetBody extends StatelessWidget {
           BreezeSheetType.account => AccountSheet(
             loadNetworkImage: loadNetworkImage,
           ),
+          BreezeSheetType.approveDevice => const ApproveDeviceSheet(),
           BreezeSheetType.lyricCard => LyricCardSheet(
             loadNetworkImage: loadNetworkImage,
           ),

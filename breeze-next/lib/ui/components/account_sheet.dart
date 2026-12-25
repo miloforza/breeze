@@ -168,9 +168,8 @@ class _AccountSheetState extends State<AccountSheet> {
   Future<void> _scan(BreezeUiController ui) => _run('pairing', () async {
     try {
       final text = await ui.phone!.scanQr(pairing: true);
-      // Signing in another device stays a second, visible step: the code is
-      // filled in, not approved.
-      if (text != null) _pairing.text = pairingCode(text);
+      // Signing in another device stays a second, visible step.
+      if (text != null) ui.askToApprove(pairingCode(text));
       return null;
     } on FormatException {
       return t('This QR code is not a Breeze sign-in code.');

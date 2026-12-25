@@ -172,6 +172,19 @@ void main() {
     expect(app.ui.togetherDraft, 'ABC234');
   });
 
+  test('a sign-in code from the camera asks in Breeze', () async {
+    await boot();
+    await ios('link', 'breeze://tv-auth?code=ABC234');
+    await pumpEventQueue();
+    // Nobody is signed in here yet, so that comes first.
+    expect(app.ui.signInCode, 'ABC234');
+    expect(app.ui.activeSheet, BreezeSheetType.signIn);
+    app.ui.closeSheet();
+    await ios('link', 'breeze://tv-auth?code=nope');
+    await pumpEventQueue();
+    expect(app.ui.activeSheet, isNull);
+  });
+
   test('settings that only work on Android are not offered', () async {
     await boot();
     expect(app.ui.onCacheAudioChanged, isNull);

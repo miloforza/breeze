@@ -72,6 +72,10 @@ String pairingCode(String input) {
   return code;
 }
 
+/// A sign-in code as every screen shows it, so two devices can be compared.
+String spacedCode(String code) =>
+    code.length == 6 ? '${code.substring(0, 3)}-${code.substring(3)}' : code;
+
 Uri roomUri(
   String base,
   String code, {

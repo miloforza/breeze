@@ -298,8 +298,8 @@ const Map<String, String> desktopPortuguese = {
   'This code has expired.': 'Este código expirou.',
   'Show password': 'Mostrar senha',
   'Hide password': 'Ocultar senha',
-  'Use another device': 'Usar outro dispositivo',
-  'Or type this code there: Settings → Breeze Cloud.': 'Ou digite este código nele: Configurações → Breeze Cloud.',
+  'Or type this code there: Settings → your account → Add a device.':
+      'Ou digite este código nele: Configurações → sua conta → Adicionar um dispositivo.',
   'Sign in or create account': 'Entrar ou criar conta',
   'Glass style': 'Estilo do vidro',
   'Headset profile': 'Perfil do fone',

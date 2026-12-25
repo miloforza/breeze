@@ -310,4 +310,12 @@ const extrasPortuguese = <String, String>{
   'Save as file': 'Salvar como arquivo',
   'This device could not keep a copy, so these are shown only once. Save them now.':
       'Este aparelho não conseguiu guardar uma cópia, então eles só aparecem uma vez. Salve agora.',
+  'Sign in on another device?': 'Entrar em outro dispositivo?',
+  'Check that the other device shows this code:':
+      'Confira se o outro dispositivo mostra este código:',
+  'It will be signed in to your account, {name}. Only approve a device that is in front of you.':
+      'Ele vai entrar na sua conta, {name}. Só autorize um dispositivo que esteja na sua frente.',
+  '{name} is signed in.': '{name} entrou na sua conta.',
+  'Sign in here first, then you can approve the other device.':
+      'Entre aqui primeiro, depois você pode autorizar o outro dispositivo.',
 };

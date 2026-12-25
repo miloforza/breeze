@@ -45,6 +45,7 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="${linkScheme}" android:host="together" />
                 <data android:scheme="${linkScheme}" android:host="invite" />
+                <data android:scheme="${linkScheme}" android:host="tv-auth" />
             </intent-filter>
         </activity>
         <activity android:name=".host.QrScanActivity" android:exported="false" android:screenOrientation="fullSensor" android:theme="@style/zxing_CaptureTheme" tools:ignore="DiscouragedApi" />

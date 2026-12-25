@@ -295,6 +295,7 @@ class AndroidHost implements BreezeHost, PhoneActions {
 
   void _openLink(String link) {
     final uri = Uri.tryParse(link);
+    if (uri?.host == 'tv-auth') unawaited(_app!.openSignInCode(link));
     if (uri?.host != 'together') return;
     final code = uri!.path.replaceAll('/', '');
     final ui = _app!.ui..openSheet(BreezeSheetType.together);

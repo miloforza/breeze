@@ -38,7 +38,8 @@ abstract interface class BreezeCloudActions {
 
   /// Polls a pairing started on this device; true once signed in.
   Future<bool> pollPairing(String deviceCode);
-  Future<void> approvePairing(String userCode);
+  /// Returns the name of the device that may now sign in.
+  Future<String> approvePairing(String userCode);
   Future<List<Json>> devices();
   Future<void> renameDevice(String id, String name);
 

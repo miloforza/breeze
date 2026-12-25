@@ -21,8 +21,8 @@ const tvPortuguese = <String, String>{
   'Lyrics later': 'Atrasar letra',
   'Not on the TV': 'Não disponível na TV',
   'Nothing is saved on this TV.': 'Nada está salvo nesta TV.',
-  'On your phone or PC, open Breeze → Settings → Breeze Cloud, then scan this code or type it:':
-      'No celular ou PC, abra Breeze → Configurações → Breeze Cloud e escaneie este código ou digite:',
+  'On your phone or PC, open Breeze → Settings → your account → Add a device, then scan this code or type it:':
+      'No celular ou PC, abra o Breeze → Configurações → sua conta → Adicionar um dispositivo e escaneie este código ou digite-o:',
   'Recently searched': 'Buscado recentemente',
   'Scan a code. No typing with the remote.':
       'Escaneie um código. Sem digitar com o controle.',

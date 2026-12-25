@@ -21,6 +21,7 @@ import '../src/lyrics.dart';
 import '../src/media_kit_engine.dart';
 import '../src/models.dart';
 import '../src/platform.dart';
+import '../src/wire.dart' show pairingCode;
 import '../src/playback.dart';
 import '../src/podcasts.dart';
 import '../src/profile.dart';
@@ -377,6 +378,7 @@ class DesktopBreeze {
         unawaited(syncAvatar());
       }
     } catch (_) {}
+    _accountKnown.complete();
 
     if (mediaControls && Platform.isLinux) {
       final mpris = MprisBridge(ui);
@@ -386,6 +388,21 @@ class DesktopBreeze {
       final controls = SmtcBridge(ui);
       if (await controls.start()) _smtc = controls;
     }
+  }
+
+  /// Done once Breeze knows whether someone is signed in.
+  final _accountKnown = Completer<void>();
+
+  /// A sign-in QR code was opened from outside Breeze, as with the camera.
+  Future<void> openSignInCode(String link) async {
+    final String code;
+    try {
+      code = pairingCode(link);
+    } on FormatException {
+      return;
+    }
+    await _accountKnown.future;
+    ui.askToApprove(code);
   }
 
   Future<void> _applyRate() async {
@@ -1813,7 +1830,8 @@ class _DesktopCloud implements BreezeCloudActions {
   }
 
   @override
-  Future<void> approvePairing(String userCode) => cloud.approveDevice(userCode);
+  Future<String> approvePairing(String userCode) async =>
+      '${(await cloud.approveDevice(userCode))['deviceName'] ?? ''}';
 
   @override
   Future<List<Json>> devices() async {

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../src/account.dart' show CloudError;
 import '../../src/json.dart';
+import '../../src/wire.dart' show spacedCode;
 import '../components/qr_code.dart';
 import '../i18n/i18n.dart';
 import '../state/breeze_scope.dart';
@@ -122,9 +123,6 @@ class _TvSignInState extends State<TvSignIn> {
     }
   }
 
-  static String _spaced(String code) =>
-      code.length == 6 ? '${code.substring(0, 3)}-${code.substring(3)}' : code;
-
   Widget _problem() => _error == null
       ? const SizedBox.shrink()
       : Padding(
@@ -216,7 +214,7 @@ class _TvSignInState extends State<TvSignIn> {
             children: [
               TvText(
                 t(
-                  'On your phone or PC, open Breeze → Settings → Breeze Cloud, then scan this code or type it:',
+                  'On your phone or PC, open Breeze → Settings → your account → Add a device, then scan this code or type it:',
                 ),
                 size: 17,
                 lines: 4,
@@ -229,7 +227,7 @@ class _TvSignInState extends State<TvSignIn> {
                       ? t('This code has expired.')
                       : pairing == null
                       ? '··· ···'
-                      : _spaced(code),
+                      : spacedCode(code),
                   key: const ValueKey('tv-signin-code'),
                   size: _expired ? 26 : 52,
                   weight: FontWeight.w800,

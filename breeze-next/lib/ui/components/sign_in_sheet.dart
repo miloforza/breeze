@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../src/account.dart' show CloudError;
 import '../../src/json.dart';
-import '../../src/wire.dart' show inviteCode;
+import '../../src/wire.dart' show inviteCode, spacedCode;
 import '../i18n/i18n.dart';
 import '../state/breeze_scope.dart';
 import '../state/ui_controller.dart';
@@ -166,7 +166,10 @@ class _BreezeSignInSheetState extends State<BreezeSignInSheet> {
       _step = _Step.welcome;
     });
     _leave = Timer(const Duration(milliseconds: 1900), () {
-      if (_ui.activeSheet == BreezeSheetType.signIn) _ui.closeSheet();
+      if (_ui.activeSheet != BreezeSheetType.signIn) return;
+      // Back to the other device that was waiting for this.
+      final code = _ui.signInCode;
+      code == null ? _ui.closeSheet() : _ui.askToApprove(code);
     });
   }
 
@@ -200,7 +203,9 @@ class _BreezeSignInSheetState extends State<BreezeSignInSheet> {
     final (title, subtitle) = switch (_step) {
       _Step.signIn => (
         t('Welcome back'),
-        t('Your playlists, likes and podcasts, on every device.'),
+        _ui.signInCode == null
+            ? t('Your playlists, likes and podcasts, on every device.')
+            : t('Sign in here first, then you can approve the other device.'),
       ),
       _Step.create => (
         t('Make yourself at home'),
@@ -497,13 +502,15 @@ class _BreezeSignInSheetState extends State<BreezeSignInSheet> {
                     'Forgot password?',
                     () => _go(_Step.reset),
                   ),
-                  _link(
-                    'sign-in-device',
-                    'Use another device',
-                    () => _go(_Step.device),
-                  ),
                 ],
               ],
+            ),
+          if (!create && !reset)
+            OutlinedButton.icon(
+              key: const ValueKey('sign-in-device'),
+              onPressed: _busy ? null : () => _go(_Step.device),
+              icon: const Icon(Icons.qr_code_rounded, size: 18),
+              label: Text(t('Sign in with another device')),
             ),
         ],
       ),
@@ -532,7 +539,7 @@ class _BreezeSignInSheetState extends State<BreezeSignInSheet> {
           ),
           const SizedBox(height: 12),
           SelectableText(
-            '${pairing['userCode']}',
+            spacedCode('${pairing['userCode']}'),
             key: const ValueKey('sign-in-pair-code'),
             textAlign: TextAlign.center,
             style: TextStyle(
@@ -543,7 +550,7 @@ class _BreezeSignInSheetState extends State<BreezeSignInSheet> {
             ),
           ),
           Text(
-            t('Or type this code there: Settings → Breeze Cloud.'),
+            t('Or type this code there: Settings → your account → Add a device.'),
             textAlign: TextAlign.center,
             style: TextStyle(color: palette.inkMuted, fontSize: 12),
           ),
