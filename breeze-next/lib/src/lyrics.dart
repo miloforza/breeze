@@ -546,7 +546,9 @@ class LyricsClient {
     }
 
     final candidates = [if (direct.isNotEmpty) direct];
-    if (versionId != 0 || !fits(direct) && direct['instrumental'] != true) {
+    // Searched even when the first answer fits: it may be the odd one out.
+    if (versionId != 0 || direct['instrumental'] != true) {
+      try {
       // Every guest is rarely listed; the first name finds the song.
       final first = artist.split(RegExp(r'\s*(?:,|&|;)\s*')).first;
       var found = rows(await get('search', query));
@@ -557,11 +559,28 @@ class LyricsClient {
         ];
       }
       candidates.addAll(found.where((j) => _alike(j, title, artist) > 0));
+      } on DioException {
+        // The first answer is still good.
+        if (!fits(direct)) rethrow;
+      }
     }
-    // The right length matters most, then the right names.
+    // Listeners time the same song differently. Most agree on where it starts,
+    // and one that starts elsewhere is usually timed to another edition.
+    // The first answer is usually in the search too: it has one vote.
+    final starts = {
+      for (final j in candidates)
+        if (fits(j)) j['id']: parseLrc(synced(j)).first.ms,
+    }.values.toList()..sort();
+    final usual = starts.isEmpty ? 0 : starts[starts.length ~/ 2];
+    bool stray(Json j) =>
+        fits(j) && (parseLrc(synced(j)).first.ms - usual).abs() > 1000;
+    // The right length matters most, then that start, then the right names.
     num rank(Json j) => versionId != 0 && j['id'] == versionId
         ? -1
-        : (fits(j) ? 0 : 10000) + diff(j) + (70 - _alike(j, title, artist)) / 100;
+        : (fits(j) ? 0 : 10000) +
+              diff(j) +
+              (stray(j) ? 5 : 0) +
+              (70 - _alike(j, title, artist)) / 100;
     candidates.sort((a, b) => rank(a).compareTo(rank(b)));
     final best = candidates.firstOrNull ?? {};
     final raw = synced(best);

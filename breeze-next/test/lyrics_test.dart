@@ -104,6 +104,26 @@ void main() {
     });
   });
 
+  test('a timing most editions disagree with is passed over', () async {
+    Map<String, Object> entry(int id, String start) => {
+      'id': id,
+      'trackName': song(1).title,
+      'artistName': song(1).artist,
+      'duration': song(1).duration,
+      'syncedLyrics': '[$start]Line $id',
+    };
+    final http = stub(
+      (r) => (
+        200,
+        r.uri.path.contains('search')
+            ? [entry(1, '00:03.50'), entry(2, '00:01.00'), entry(3, '00:01.10')]
+            : entry(1, '00:03.50'),
+      ),
+    );
+    final lyrics = await LyricsClient(http, wordByWord: false).lookup(song(1));
+    expect(lyrics.lines.single.ms, lessThan(2000));
+  });
+
   test('romanization works offline for Hangul, kana and Cyrillic', () {
     expect(needsRomanization(['hello', 'olá']), isFalse);
     expect(needsRomanization(['안녕']), isTrue);
