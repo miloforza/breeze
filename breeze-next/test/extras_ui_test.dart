@@ -111,6 +111,31 @@ void main() {
     expect(_key('lyric-line-0'), findsOneWidget);
   });
 
+  testWidgets('other lines are blurred, until the listener scrolls', (
+    tester,
+  ) async {
+    // Enough lines to scroll.
+    final long = [for (var i = 1; i < 30; i++) '[00:${i + 10}.00]Line $i'];
+    final a = await _start(tester, lyrics: Lyrics(long.join('\n')));
+    a.ui.setRightTab(RightPanelTab.lyrics);
+    await _settle(tester);
+    double blurred(String key) {
+      final soft = tester.widget<ImageFiltered>(
+        find.descendant(of: _key(key), matching: find.byType(ImageFiltered)),
+      );
+      return soft.enabled ? 1 : 0;
+    }
+
+    // Before the first line, all of them wait.
+    expect(blurred('lyric-line-1'), 1);
+    await tester.drag(_key('lyrics-lines'), const Offset(0, -60));
+    await _settle(tester);
+    expect(blurred('lyric-line-1'), 0);
+    await tester.pump(const Duration(seconds: 4));
+    await _settle(tester);
+    expect(blurred('lyric-line-1'), 1);
+  });
+
   testWidgets('a second voice sits on the right, with its backing line', (
     tester,
   ) async {

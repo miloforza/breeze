@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' show ImageFilter;
 import 'package:flutter/material.dart';
 import '../../src/lyrics.dart';
 import '../../src/romanize.dart' show needsRomanization;
@@ -32,11 +33,16 @@ class _SyncedLyricsViewState extends State<SyncedLyricsView> {
   bool _searching = false;
   Lyrics? _shown;
 
+  /// The listener is scrolling to read, so no line is blurred for a while.
+  bool _browsing = false;
+  Timer? _settle;
+
   bool get _tv => widget.tvScale != null;
   double get _scale => widget.tvScale ?? 1;
 
   @override
   void dispose() {
+    _settle?.cancel();
     _query.dispose();
     super.dispose();
   }
@@ -64,6 +70,33 @@ class _SyncedLyricsViewState extends State<SyncedLyricsView> {
         ),
       );
     });
+  }
+
+  bool _onUserScroll(UserScrollNotification notice) {
+    _settle?.cancel();
+    _settle = Timer(const Duration(seconds: 3), _follow);
+    if (!_browsing) setState(() => _browsing = true);
+    return false;
+  }
+
+  /// Back to the line being sung.
+  void _follow() {
+    _settle?.cancel();
+    if (!mounted || !_browsing) return;
+    setState(() {
+      _browsing = false;
+      _lastScrolledLine = -1;
+    });
+  }
+
+  /// How soft line [i] looks: more the further it is from the one being sung.
+  /// A TV is left sharp, as its boxes are slow at blurring.
+  double _blur(int i, int activeIndex) {
+    final away = (i - activeIndex).abs();
+    // Lines far off the screen are not worth the work.
+    if (_tv || _browsing || away == 0 || away > 12) return 0;
+    if (MediaQuery.highContrastOf(context)) return 0;
+    return (0.4 + away * 0.9).clamp(0.0, 4.0);
   }
 
   void _toggleSearch() => setState(() {
@@ -158,7 +191,9 @@ class _SyncedLyricsViewState extends State<SyncedLyricsView> {
             ).createShader(bounds),
             blendMode: BlendMode.dstIn,
             // All lines are laid out, so any of them can be scrolled to.
-            child: SingleChildScrollView(
+            child: NotificationListener<UserScrollNotification>(
+              onNotification: _onUserScroll,
+              child: SingleChildScrollView(
               key: ValueKey(found == null ? 'lyrics-lines' : 'lyrics-found'),
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 16),
               child: Column(
@@ -171,6 +206,7 @@ class _SyncedLyricsViewState extends State<SyncedLyricsView> {
                         : _plainLine(ui, lyrics.text[i], i),
                 ],
               ),
+            ),
             ),
           ),
         ),
@@ -400,6 +436,7 @@ class _SyncedLyricsViewState extends State<SyncedLyricsView> {
       key: ValueKey('lyric-line-$i'),
       onTap: () {
         if (isResult) _toggleSearch();
+        _follow();
         unawaited(ui.seekTo(lyrics.seekTo(i)));
       },
       borderRadius: BorderRadius.circular(10),
@@ -426,7 +463,9 @@ class _SyncedLyricsViewState extends State<SyncedLyricsView> {
               : (!reduced && isActive)
               ? 1.03
               : 1.0,
-          child: Column(
+          child: _Soft(
+            blur: isResult ? 0 : _blur(i, activeIndex),
+            child: Column(
             crossAxisAlignment: line.duet
                 ? CrossAxisAlignment.end
                 : CrossAxisAlignment.start,
@@ -479,10 +518,35 @@ class _SyncedLyricsViewState extends State<SyncedLyricsView> {
                 ),
             ],
           ),
+          ),
         ),
       ),
     );
   }
+}
+
+/// [child] blurred by [blur], easing from one strength to the next.
+class _Soft extends StatelessWidget {
+  final double blur;
+  final Widget child;
+  const _Soft({required this.blur, required this.child});
+
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+    tween: Tween(end: blur),
+    duration: BreezeTokens.motion(context, const Duration(milliseconds: 320)),
+    curve: Curves.easeOutCubic,
+    child: child,
+    builder: (_, value, child) => ImageFiltered(
+      enabled: value > 0.05,
+      imageFilter: ImageFilter.blur(
+        sigmaX: value,
+        sigmaY: value,
+        tileMode: TileMode.decal,
+      ),
+      child: child,
+    ),
+  );
 }
 
 Object? _currentLine(BreezeUiController ui) =>
