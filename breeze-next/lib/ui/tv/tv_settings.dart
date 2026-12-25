@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 import '../../src/account.dart' show CloudError;
 import '../../src/playback.dart' show Quality;
 import '../../src/scrobble.dart';
+import '../components/region_options.dart';
 import '../components/scrobble_sheet.dart' show scrobbleStatus;
+import '../components/whats_new.dart' show supportBreeze;
 import '../i18n/i18n.dart';
 import '../shells/tv_shell.dart';
 import '../state/breeze_scope.dart';
@@ -175,6 +177,14 @@ class _TvSettingsState extends State<TvSettings> {
         languageOptions,
         ui.languagePreference,
         ui.setLanguage,
+      ),
+      pick<String>(
+        'region',
+        Icons.public_rounded,
+        'Music region',
+        musicRegionOptions(),
+        ui.musicRegion,
+        ui.setMusicRegion,
       ),
       pick<BreezeThemeMode?>(
         'theme',
@@ -384,6 +394,22 @@ class _TvSettingsState extends State<TvSettings> {
             (on) => ui.setModeEnabled(id, on),
           ),
       ],
+      heading('About'),
+      TvTile(
+        key: const ValueKey('tv-settings-whats-new'),
+        icon: Icons.auto_awesome_rounded,
+        title: t("What's new"),
+        onSelect: ui.openNews,
+      ),
+      TvTile(
+        key: const ValueKey('tv-settings-support'),
+        icon: Icons.local_cafe_rounded,
+        title: t('Support Breeze'),
+        subtitle: t(
+          'Breeze is free. A coffee on Ko-fi keeps it blowing.',
+        ),
+        onSelect: () => supportBreeze(ui),
+      ),
       if (phone != null) ...[
         heading('Help & updates'),
         ValueListenableBuilder(

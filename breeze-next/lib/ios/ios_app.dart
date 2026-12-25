@@ -38,7 +38,9 @@ Future<void> runBreezeIos() async {
     mediaControls: false,
     systemLanguage: locale.languageCode == 'pt' ? 'pt-BR' : 'en',
   );
-  app.ui.playOpening();
+  app.ui
+    ..playOpening()
+    ..offerNews();
   await LiquidGlass.load();
   runApp(BreezeApp(controller: app.ui));
 }

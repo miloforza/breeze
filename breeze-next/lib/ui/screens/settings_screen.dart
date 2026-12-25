@@ -9,7 +9,9 @@ import '../components/glass_menu.dart';
 import '../../src/scrobble.dart';
 import '../components/phone_settings.dart';
 import '../components/scrobble_sheet.dart';
+import '../components/region_options.dart';
 import '../components/taste_sheets.dart';
+import '../components/whats_new.dart';
 import '../i18n/i18n.dart';
 import '../state/breeze_scope.dart';
 import '../state/phone_actions.dart';
@@ -150,6 +152,17 @@ class BreezeSettingsScreen extends StatelessWidget {
             languageOptions,
             ui.languagePreference,
             ui.setLanguage,
+          ),
+          choice<String>(
+            t('Music region'),
+            'settings-region',
+            musicRegionOptions(),
+            ui.musicRegion,
+            ui.setMusicRegion,
+          ),
+          Text(
+            t('Puts what is popular there on Home.'),
+            style: TextStyle(color: palette.inkMuted, fontSize: 12),
           ),
         ]),
         section(t('Appearance'), [
@@ -476,6 +489,30 @@ class BreezeSettingsScreen extends StatelessWidget {
             PhoneSupport(phone: phone, palette: palette),
           ]),
         ],
+        section(t('About'), key: const ValueKey('settings-about'), [
+          Text(
+            t('Breeze is free. A coffee on Ko-fi keeps it blowing.'),
+            style: TextStyle(color: palette.inkMuted, fontSize: 12.5),
+          ),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 8,
+            children: [
+              TextButton.icon(
+                key: const ValueKey('settings-whats-new'),
+                onPressed: ui.openNews,
+                icon: const Icon(Icons.auto_awesome_rounded, size: 18),
+                label: Text(t("What's new")),
+              ),
+              TextButton.icon(
+                key: const ValueKey('settings-support'),
+                onPressed: () => supportBreeze(ui),
+                icon: const Icon(Icons.local_cafe_rounded, size: 18),
+                label: Text(t('Support Breeze')),
+              ),
+            ],
+          ),
+        ]),
         Center(
           child: Text(
             ui.phone == null

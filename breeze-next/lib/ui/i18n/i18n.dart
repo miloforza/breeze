@@ -1,4 +1,5 @@
 import 'pt_br.dart';
+import 'pt_br_about.dart';
 import 'pt_br_desktop.dart';
 import 'pt_br_extras.dart';
 import 'pt_br_tv.dart';
@@ -38,6 +39,7 @@ String t(String message, [Map<String, Object?>? values]) {
     out = portugueseTable[message] ?? desktopPortuguese[message] ??
         tvPortuguese[message] ??
         extrasPortuguese[message] ??
+        aboutPortuguese[message] ??
         message;
   }
   if (values == null) return out;

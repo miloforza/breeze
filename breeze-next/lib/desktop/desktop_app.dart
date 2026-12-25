@@ -24,6 +24,7 @@ import '../src/podcasts.dart';
 import '../src/profile.dart';
 import '../src/providers.dart';
 import '../src/queue.dart';
+import '../src/region.dart';
 import '../src/search.dart';
 import '../src/storage.dart';
 import '../src/sync.dart';
@@ -714,6 +715,8 @@ class DesktopBreeze {
         .where((t) => t.source == 'youtube' && t.kind == 'music')
         .firstOrNull;
     final library = ui.library;
+    final region = ui.musicRegion, chosen = region != autoRegion;
+    catalog.region = chosen ? region : 'US';
     final results = await Future.wait<Object?>([
       seed == null
           ? Future.value(null)
@@ -721,7 +724,18 @@ class DesktopBreeze {
       catalog.home().catchError((Object _) => <CatalogSection>[]),
       catalog.genres().catchError((Object _) => <CatalogEntity>[]),
       _interestSongs(library).catchError((Object _) => <Track>[]),
+      if (chosen) catalog.charts(region).then<Object?>((c) => c).catchError((Object _) => null),
     ]);
+    final charts = results.length > 4
+        ? results[4] as ({List<Track> songs, List<CatalogEntity> artists})?
+        : null;
+    final country = t(
+      musicCountries.where((c) => c.$1 == region).firstOrNull?.$2 ?? '',
+    );
+    final popular = [
+      for (final t in charts?.songs ?? const <Track>[])
+        if (!library.excluded(t.id)) t,
+    ];
     final radio = (results[0] as List<Track>?) ?? const [];
     final home = results[1] as List<CatalogSection>;
     final genres = results[2] as List<CatalogEntity>;
@@ -742,9 +756,27 @@ class DesktopBreeze {
         if (forYou.isNotEmpty) CatalogSection(t('For you'), forYou, const []),
         if (picked.isNotEmpty)
           CatalogSection(t('Your interests'), picked, const []),
+        if (popular.isNotEmpty)
+          CatalogSection(
+            t('Popular in {country}', {'country': country}),
+            popular,
+            const [],
+          ),
+        if (charts != null && charts.artists.isNotEmpty)
+          CatalogSection(
+            t('Top artists in {country}', {'country': country}),
+            const [],
+            charts.artists,
+          ),
         ...home,
       ],
-      genres: genres,
+      // What is at home there comes first.
+      genres: [
+        for (final e in genres)
+          if (isLocalGenre(e.title, region)) e,
+        for (final e in genres)
+          if (!isLocalGenre(e.title, region)) e,
+      ],
     );
   }
 

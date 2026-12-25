@@ -89,7 +89,9 @@ Future<void> main() async {
         AppExitType.cancelable,
       );
   }
-  app.ui.playOpening();
+  app.ui
+    ..playOpening()
+    ..offerNews();
   await LiquidGlass.load();
   final shown = BreezeApp(controller: app.ui);
   runApp(big ? BigScreen(child: shown) : shown);

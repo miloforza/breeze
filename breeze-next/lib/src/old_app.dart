@@ -266,6 +266,7 @@ class OldAppImport {
       'autoplay': s['autoplay'] != false,
       'crossfade': integer(s['crossfadeSeconds']),
       'language': s['appLanguage'] ?? 'system',
+      'musicRegion': s['musicRegion'],
       'eqEnabled': sound['enabled'] == true,
       if (headset != null && eq.autoEq.containsKey(headset)) ...{
         'eqPreset': 'flat',

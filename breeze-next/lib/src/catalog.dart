@@ -184,7 +184,11 @@ CatalogPage parseCatalog(Json page, String filter, {String? seed}) {
 /// Supply the WEB_REMIX version from the host's client-version provider.
 class Catalog {
   final Dio http;
-  final String clientVersion, region;
+  final String clientVersion;
+
+  /// The country asked for, as two letters. YouTube Music mostly goes by the
+  /// connection instead; only [charts] always keep to a country.
+  String region;
   Catalog(this.http, this.clientVersion, {this.region = 'US'});
   Future<Json> _request(
     String endpoint,
@@ -748,6 +752,33 @@ extension CatalogDiscovery on Catalog {
       out.addAll(parseSections(raw));
     }
     return out;
+  }
+
+  /// What [country] plays most today, and its most played artists.
+  Future<({List<Track> songs, List<CatalogEntity> artists})> charts(
+    String country, {
+    CancelToken? token,
+  }) async {
+    final page = await _request('browse', {
+      'browseId': 'FEmusic_charts',
+      'formData': {
+        'selectedValues': [country],
+      },
+    }, token: token);
+    final all = [for (final s in parseSections(page)) ...s.entities];
+    final lists = all.where((e) => e.kind == EntityKind.playlist).toList();
+    final daily =
+        lists.where((e) => e.title.startsWith('Daily top music')).firstOrNull ??
+        lists.lastOrNull;
+    return (
+      songs: daily == null
+          ? const <Track>[]
+          : (await playlist(daily.id, limit: 20, token: token)).tracks,
+      artists: [
+        for (final e in all)
+          if (e.kind == EntityKind.artist) e,
+      ],
+    );
   }
 
   /// Moods & genres tiles. Each tile opens with [genre].

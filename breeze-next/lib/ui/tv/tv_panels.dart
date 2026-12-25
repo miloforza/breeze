@@ -17,6 +17,7 @@ import '../state/breeze_scope.dart';
 import '../state/ui_controller.dart';
 import '../theme/glass_surface.dart';
 import '../theme/tokens.dart';
+import '../components/whats_new.dart';
 import 'tv_focus.dart';
 import 'tv_radio.dart';
 import 'tv_sign_in.dart';
@@ -267,6 +268,50 @@ abstract final class TvSheet {
         t('Credits'),
         const _Credits(),
         subtitle: (ui.sheetTrack ?? ui.currentTrack)?.title,
+      ),
+      BreezeSheetType.whatsNew => TvPanel(
+        key: const ValueKey('tv-sheet-whatsNew'),
+        title: t("What's new"),
+        wide: true,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // Room for what grows under the focus.
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 8),
+              child: WhatsNew(),
+            ),
+            const SizedBox(height: 8),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TvButton(
+                key: const ValueKey('tv-whats-new-close'),
+                label: t('Close'),
+                onSelect: ui.closeSheet,
+              ),
+            ),
+          ],
+        ),
+      ),
+      BreezeSheetType.support => side(
+        t('Support Breeze'),
+        Column(
+          children: [
+            BreezeQrCode(
+              data: ui.supportPage,
+              label: t('Scan with your phone to support Breeze.'),
+              size: 240,
+            ),
+            const SizedBox(height: 12),
+            TvText.small(t('Scan with your phone to support Breeze.'), lines: 2),
+            const SizedBox(height: 12),
+            TvButton(
+              key: const ValueKey('tv-support-close'),
+              label: t('Close'),
+              onSelect: ui.closeSheet,
+            ),
+          ],
+        ),
       ),
       // Nothing on a TV opens the others.
       _ => side(

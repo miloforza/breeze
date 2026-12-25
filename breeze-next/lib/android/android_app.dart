@@ -41,7 +41,9 @@ Future<void> runBreezeAndroid() async {
     systemLanguage: locale.languageCode == 'pt' ? 'pt-BR' : 'en',
   );
   if (!brought) await OldAppImport.startedWithout(app.db, app.ui.settingsJson);
-  app.ui.playOpening();
+  app.ui
+    ..playOpening()
+    ..offerNews();
   await LiquidGlass.load();
   runApp(BreezeApp(controller: app.ui));
 }

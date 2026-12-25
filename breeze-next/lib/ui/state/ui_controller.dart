@@ -26,6 +26,8 @@ import '../theme/ambient_tint.dart';
 import '../theme/opening_style.dart';
 import '../theme/tokens.dart';
 import '../../src/blocks.dart';
+import '../../src/region.dart';
+import '../../src/support_page.dart';
 import 'cloud_actions.dart';
 import 'extras.dart';
 import 'phone_actions.dart';
@@ -102,6 +104,8 @@ enum BreezeSheetType {
   interests,
   clearHistory,
   downloadOptions,
+  whatsNew,
+  support,
 }
 
 /// The order songs are shown in on a list of the Library.
@@ -2220,7 +2224,12 @@ class BreezeUiController extends ChangeNotifier
     _homeError = null;
     notifyListeners();
     try {
-      await onRefreshHome!();
+      String region;
+      do {
+        region = _musicRegion;
+        await onRefreshHome!();
+        // Another country was picked meanwhile.
+      } while (region != _musicRegion);
     } catch (e) {
       _homeError = '$e';
     } finally {
@@ -2342,6 +2351,18 @@ class BreezeUiController extends ChangeNotifier
     if (translateLyrics) refreshLyricExtras();
   }
 
+  /// Whose music Home shows: two letters, or [autoRegion].
+  String get musicRegion => _musicRegion;
+  String _musicRegion = autoRegion;
+
+  void setMusicRegion(String code) {
+    final next = musicRegionOf(code);
+    if (next == _musicRegion) return;
+    _musicRegion = next;
+    _settingsChanged();
+    unawaited(refreshHome());
+  }
+
   void setCrossfade(int seconds) {
     _crossfadeSeconds = const [0, 2, 4, 6].contains(seconds) ? seconds : 0;
     player.crossfade = Duration(seconds: _crossfadeSeconds);
@@ -2409,6 +2430,54 @@ class BreezeUiController extends ChangeNotifier
     if (_opening == null) return;
     _opening = null;
     notifyListeners();
+    if (_newsWaiting) _announceNews();
+  }
+
+  /// Goes up when "What's new" has something else to tell.
+  static const news = 1;
+  int _newsSeen = 0;
+  bool _newsWaiting = false;
+  Timer? _newsTimer;
+
+  /// Where "Support Breeze" leads.
+  String supportPage = breezeSupportPage;
+
+  /// Points to "What's new" once, after the opening, and never again.
+  void offerNews() {
+    if (_newsSeen >= news) return;
+    _newsWaiting = true;
+    if (_opening == null) _announceNews();
+  }
+
+  void _announceNews() {
+    _newsTimer?.cancel();
+    _newsTimer = Timer(const Duration(seconds: 2), () {
+      // Not over something else that is said or open.
+      if (_toast != null || _activeSheet != null || _bigPlayerOpen) {
+        return _announceNews();
+      }
+      _newsWaiting = false;
+      _newsSeen = news;
+      showToast(
+        // A remote cannot reach the button.
+        i18n.t(
+          isTv
+              ? "New Breeze, who dis? See what's new in Settings → About"
+              : 'New Breeze, who dis?',
+        ),
+        stays: const Duration(seconds: 8),
+        action: isTv ? null : (label: i18n.t("What's new"), run: openNews),
+      );
+      _settingsChanged();
+    });
+  }
+
+  void openNews() {
+    _newsTimer?.cancel();
+    _newsWaiting = false;
+    _newsSeen = news;
+    openSheet(BreezeSheetType.whatsNew);
+    _settingsChanged();
   }
 
   void setModeEnabled(String mode, bool enabled) {
@@ -2685,6 +2754,7 @@ class BreezeUiController extends ChangeNotifier
     'autoplay': localTimeline.autoplay,
     'repeat': _repeatMode.name,
     'language': _language,
+    'musicRegion': _musicRegion,
     'modesChosen': _modesChosen,
     'modes': _enabledModes.toList(),
     'likeToDownload': _likeToDownload,
@@ -2695,6 +2765,7 @@ class BreezeUiController extends ChangeNotifier
     'quranReciter': _quranReciter,
     'openingAnimation': _openingAnimation,
     'lastOpening': _lastOpening,
+    'news': _newsSeen,
     'recentSearches': _recentSearches,
     'songSort': _songSort.name,
     'device': _activeDeviceName,
@@ -2801,6 +2872,7 @@ class BreezeUiController extends ChangeNotifier
     _repeatMode = pick(BreezeRepeatMode.values, s['repeat'], _repeatMode);
     _syncRepeat();
     _language = s['language'] is String ? s['language'] as String : 'system';
+    _musicRegion = musicRegionOf(s['musicRegion']);
     _systemLanguage = systemLanguage;
     i18n.setLanguage(_language, _systemLanguage);
     // Betas kept Categories unlocked for good instead.
@@ -2830,6 +2902,7 @@ class BreezeUiController extends ChangeNotifier
       fallback: defaultOpening,
     );
     _lastOpening = '${s['lastOpening'] ?? ''}';
+    if (s['news'] case final int seen) _newsSeen = seen;
     _songSort =
         SongSort.values.asNameMap()[s['songSort']] ?? SongSort.custom;
     final recent = s['recentSearches'];
@@ -3035,6 +3108,7 @@ class BreezeUiController extends ChangeNotifier
     _sleepCheck?.cancel();
     _outputTimer?.cancel();
     _toastTimer?.cancel();
+    _newsTimer?.cancel();
     for (final s in _subs) {
       s.close();
     }

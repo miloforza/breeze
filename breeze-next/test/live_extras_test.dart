@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'package:breeze_next/breeze_next.dart';
+import 'package:breeze_next/desktop/desktop_app.dart' show webRemixVersion;
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -22,6 +23,18 @@ void main() {
     final timed = lines.where((l) => l.words.isNotEmpty).length;
     say('Better Lyrics: ${lines.length} lines, $timed with timed words');
     expect(timed, greaterThan(5));
+  }, skip: skip);
+
+  test('charts keep to the country asked for', () async {
+    final catalog = Catalog(http, webRemixVersion);
+    final br = await catalog.charts('BR'), jp = await catalog.charts('JP');
+    for (final (name, c) in [('BR', br), ('JP', jp)]) {
+      say('Charts $name: ${c.songs.length} songs, ${c.artists.length} artists');
+      expect(c.songs.length, greaterThan(9));
+      expect(c.artists.length, greaterThan(9));
+    }
+    final first = {for (final t in br.songs) t.id};
+    expect(jp.songs.where((t) => first.contains(t.id)).length, lessThan(5));
   }, skip: skip);
 
   test('SponsorBlock', () async {

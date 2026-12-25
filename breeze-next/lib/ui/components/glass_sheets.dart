@@ -23,6 +23,7 @@ import 'sign_in_sheet.dart';
 import '../screens/offline_screen.dart' show BreezeStorageOptions;
 import 'scrobble_sheet.dart';
 import 'taste_sheets.dart';
+import 'whats_new.dart';
 import 'station_widgets.dart';
 import '../../src/wire.dart' show roomEmojis;
 import 'chapter_widgets.dart';
@@ -188,7 +189,9 @@ class _BreezeGlassSheetOverlayState extends State<BreezeGlassSheetOverlay> {
                                 maxWidth: popup
                                     ? 400
                                     : widget.wide
-                                    ? 460
+                                    ? sheet == BreezeSheetType.whatsNew
+                                          ? 720
+                                          : 460
                                     : double.infinity,
                                 maxHeight: math.min(
                                   media.size.height *
@@ -334,6 +337,8 @@ class _SheetBody extends StatelessWidget {
       BreezeSheetType.interests => t('Your interests'),
       BreezeSheetType.clearHistory => t('Clear history & preferences'),
       BreezeSheetType.downloadOptions => t('Downloads & storage'),
+      BreezeSheetType.whatsNew => t("What's new"),
+      BreezeSheetType.support => t('Support Breeze'),
       // The wordmark is its heading.
       BreezeSheetType.signIn => '',
     };
@@ -423,6 +428,9 @@ class _SheetBody extends StatelessWidget {
           BreezeSheetType.downloadOptions => BreezeStorageOptions(
             palette: palette,
           ),
+          BreezeSheetType.whatsNew => const WhatsNew(),
+          // Only a television shows a code for it.
+          BreezeSheetType.support => const SizedBox.shrink(),
           BreezeSheetType.signIn => const BreezeSignInSheet(),
         },
       ],
