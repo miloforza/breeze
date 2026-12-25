@@ -6,6 +6,7 @@ import 'package:youtube_explode_dart/youtube_explode_dart.dart' as yte;
 import 'catalog.dart';
 import 'json.dart';
 import 'models.dart';
+import 'playback.dart' show NotPlayable;
 
 /// Desktop YouTube audio extraction.
 ///
@@ -391,6 +392,12 @@ class InnerTubeExtractor {
         _visitors.remove(profile);
         continue;
       }
+      if (const {'UNPLAYABLE', 'ERROR', 'LOGIN_REQUIRED'}.contains(status)) {
+        throw NotPlayable(
+          '$profile: $status',
+          forNow: status == 'LOGIN_REQUIRED',
+        );
+      }
       throw StateError('$profile: $status');
     }
     throw StateError('$profile: failed after visitor refresh');
@@ -404,6 +411,8 @@ class InnerTubeExtractor {
         ? const ['ANDROID_VR', 'VISIONOS']
         : const ['VISIONOS', 'ANDROID_VR'];
     final errors = <String>[];
+    var refused = 0;
+    var forNow = false;
     List<Json>? silent;
     for (final profile in order) {
       if (token.isCancelled) throw token.cancelError!;
@@ -412,11 +421,18 @@ class InnerTubeExtractor {
       } catch (e) {
         if (token.isCancelled) rethrow;
         if (e is _Silent) silent = e.formats;
+        if (e is NotPlayable) {
+          refused++;
+          forNow |= e.forNow;
+        }
         errors.add('$e');
       }
     }
     // Nobody said no. The player waits longer, and looks the song up again.
     if (silent != null) return silent;
+    if (refused == order.length) {
+      throw NotPlayable(errors.join('; '), forNow: forNow);
+    }
     throw StateError('InnerTube failed (${errors.join('; ')})');
   }
 
@@ -563,6 +579,7 @@ class FallbackExtractor {
 
   Future<List<Json>> call(String id, CancelToken token) async {
     final errors = <String>[];
+    NotPlayable? refused;
     for (final step in chain) {
       if (token.isCancelled) throw token.cancelError!;
       try {
@@ -572,8 +589,12 @@ class FallbackExtractor {
       } catch (e) {
         if (token.isCancelled) rethrow;
         onFailure?.call(step.name, e);
+        if (e is NotPlayable) refused = e;
         errors.add('${step.name}: $e');
       }
+    }
+    if (refused != null) {
+      throw NotPlayable(errors.join('; '), forNow: refused.forNow);
     }
     throw StateError('No YouTube audio extractor succeeded (${errors.join('; ')})');
   }

@@ -784,6 +784,7 @@ class BreezeUiController extends ChangeNotifier
     Phase.preparing ||
     Phase.buffering => i18n.t('Buffering'),
     Phase.recovering => i18n.t('Reconnecting'),
+    Phase.failed when playback.error is NotPlayable => i18n.t('Not available'),
     Phase.failed => i18n.t('Error'),
     Phase.ended => i18n.t('Ended'),
     Phase.idle => currentTrack == null ? i18n.t('Idle') : i18n.t('Ready'),
@@ -1405,6 +1406,7 @@ class BreezeUiController extends ChangeNotifier
     if (learning && !track.live) _setLibrary(_library.recordPlay(track));
     await player.load(
       track,
+      picked: true,
       at: startPositionFor?.call(track) ?? Duration.zero,
       play: true,
     );
@@ -1644,7 +1646,7 @@ class BreezeUiController extends ChangeNotifier
 
   Future<void> selectQueueEntry(String queueId) async {
     if (await _relay('selectQueue', {'queueId': queueId})) return;
-    await container.read(queueProvider.notifier).select(queueId);
+    await container.read(queueProvider.notifier).select(queueId, picked: true);
   }
 
   /// Appends a track to the end of the manual queue (before AutoPlay picks).
@@ -2705,7 +2707,6 @@ class BreezeUiController extends ChangeNotifier
   }
 
   bool _glassHinted = false;
-  Timer? _glassTimer;
 
   /// Something is in front of the player and the menus the hint is about.
   bool get _covered =>
@@ -2715,34 +2716,30 @@ class BreezeUiController extends ChangeNotifier
       _bigPlayerOpen ||
       _toast != null;
 
-  /// Music is playing: tells once, a little later and with nothing else open,
-  /// where the glass is made less clear. Asked again until it could.
+  /// Music is playing: tells once, as soon as nothing else is open, where the
+  /// glass is made less clear. Asked again until it could.
   void offerGlassHint() {
     if (_glassHinted || isTv || _covered) return;
-    if (_glassTimer?.isActive ?? false) return;
-    _glassTimer = Timer(const Duration(seconds: 5), () {
-      if (_covered) return;
-      _glassHinted = true;
-      _settingsChanged();
-      // Whoever changed it knows already.
-      if (_glassAppearance != GlassAppearance.clearGlass ||
-          _glassTransparency != defaultGlassTransparency) {
-        return;
-      }
-      showToast(
-        i18n.t(
-          'The player and menus are see-through glass. Hard to read? Make them less clear.',
-        ),
-        stays: const Duration(seconds: 10),
-        action: (
-          label: i18n.t('Adjust'),
-          run: () {
-            openSettings.add('appearance');
-            setRoute(BreezeRoute.settings);
-          },
-        ),
-      );
-    });
+    _glassHinted = true;
+    _settingsChanged();
+    // Whoever changed it knows already.
+    if (_glassAppearance != GlassAppearance.clearGlass ||
+        _glassTransparency != defaultGlassTransparency) {
+      return;
+    }
+    showToast(
+      i18n.t(
+        'The player and menus are see-through glass. Hard to read? Make them less clear.',
+      ),
+      stays: const Duration(seconds: 6),
+      action: (
+        label: i18n.t('Adjust'),
+        run: () {
+          openSettings.add('appearance');
+          setRoute(BreezeRoute.settings);
+        },
+      ),
+    );
   }
 
   void _announceNews() {
@@ -2819,17 +2816,18 @@ class BreezeUiController extends ChangeNotifier
     _toast = message;
     _toastAction = action;
     _toastTimer?.cancel();
-    _toastTimer = Timer(stays, _hideToast);
+    _toastTimer = Timer(stays, hideToast);
     notifyListeners();
   }
 
   void runToastAction() {
     final action = _toastAction;
-    _hideToast();
+    hideToast();
     action?.run();
   }
 
-  void _hideToast() {
+  /// Its time is up, or it was swiped away.
+  void hideToast() {
     _toastTimer?.cancel();
     if (_toast == null) return;
     _toast = null;
@@ -3425,7 +3423,7 @@ class BreezeUiController extends ChangeNotifier
 
   bool _warnOrLeave(bool again) {
     if (again) {
-      _hideToast();
+      hideToast();
       return false;
     }
     _sinceBack.start();
@@ -3480,7 +3478,6 @@ class BreezeUiController extends ChangeNotifier
     _sleepCheck?.cancel();
     _outputTimer?.cancel();
     _toastTimer?.cancel();
-    _glassTimer?.cancel();
     _newsTimer?.cancel();
     for (final s in _subs) {
       s.close();

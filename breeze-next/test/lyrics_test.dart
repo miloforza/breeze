@@ -90,6 +90,56 @@ void main() {
       }
     });
 
+    // Twelve made-up words or more, so there is enough to compare.
+    const mine = 'amber boat calls down every field green hills in june keep low';
+    const other = 'ninety old pines quiet river stones turn under violet winds yonder zinc';
+    Dio mixedUp({required String withoutAlbum}) => stub((r) {
+      if (r.uri.host.contains('boidu')) {
+        final text = r.uri.queryParameters.containsKey('al') ? other : withoutAlbum;
+        return (200, {'lyrics': '[00:02.00]v1: <00:02.00>$text<00:03.00>'});
+      }
+      final entry = {
+        ...lrclib,
+        'syncedLyrics': '[00:01.00]$mine',
+        'plainLyrics': mine,
+      };
+      return (200, r.uri.path.contains('search') ? [entry] : entry);
+    });
+    final onAlbum = Track.fromJson({
+      ...song(1).toJson(),
+      'catalog': {
+        ...object(song(1).toJson()['catalog']),
+        'album': {'id': 'a', 'title': 'Album'},
+      },
+    });
+
+    test("another song's words are asked for again without the album", () async {
+      final found = await LyricsClient(
+        mixedUp(withoutAlbum: mine),
+      ).lookup(onAlbum);
+      expect(found.wordTimed, isTrue);
+      expect(found.lines.single.text, mine);
+    });
+
+    test("another song's words are never shown", () async {
+      final found = await LyricsClient(
+        mixedUp(withoutAlbum: other),
+      ).lookup(onAlbum);
+      expect(found.wordTimed, isFalse);
+      expect(found.lines.single.text, mine);
+    });
+
+    test('the same lyrics are recognised, written a little differently', () {
+      expect(sameLyrics(mine, '$mine (oh, oh)\n${mine.toUpperCase()}'), isTrue);
+      expect(sameLyrics(mine, other), isFalse);
+      expect(sameLyrics('short', other), isTrue, reason: 'too little to tell');
+      expect(
+        sameLyrics('さくらさくらやよいのそらはみわたすかぎり', other),
+        isTrue,
+        reason: 'one of them in Latin letters',
+      );
+    });
+
     test('switched off, the word service is not asked', () async {
       final asked = <String>[];
       final client = LyricsClient(
@@ -122,6 +172,29 @@ void main() {
     );
     final lyrics = await LyricsClient(http, wordByWord: false).lookup(song(1));
     expect(lyrics.lines.single.ms, lessThan(2000));
+  });
+
+  test('without a length, the usual edition wins over the shortest', () async {
+    Map<String, Object> entry(int id, num length, String start) => {
+      'id': id,
+      'trackName': song(1).title,
+      'artistName': song(1).artist,
+      'duration': length,
+      'syncedLyrics': '[$start]Line $id',
+    };
+    final found = [
+      entry(1, 303, '00:31.00'), // The video.
+      entry(2, 356, '00:45.90'),
+      entry(3, 353, '00:46.30'),
+    ];
+    final http = stub(
+      (r) => (200, r.uri.path.contains('search') ? found : found[1]),
+    );
+    final lyrics = await LyricsClient(
+      http,
+      wordByWord: false,
+    ).lookup(Track.fromJson({...song(1).toJson(), 'duration': 0}));
+    expect(lyrics.lines.single.ms, greaterThan(45000));
   });
 
   test('romanization works offline for Hangul, kana and Cyrillic', () {

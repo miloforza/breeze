@@ -89,9 +89,9 @@ class QueueController extends Notifier<Timeline> {
   }
 
   void replace(Timeline value) => state = value.update(loading: false);
-  Future<void> select(String id) async {
+  Future<void> select(String id, {bool picked = false}) async {
     state = state.select(id).update(loading: false);
-    await ref.read(playerProvider).load(state.current!.track);
+    await ref.read(playerProvider).load(state.current!.track, picked: picked);
   }
 
   Future<void> next() async {
@@ -103,7 +103,8 @@ class QueueController extends Notifier<Timeline> {
   Future<void> previous() async {
     if (state.index <= 0) return;
     state = state.update(loading: false, index: state.index - 1);
-    await ref.read(playerProvider).load(state.current!.track);
+    // Going back to a skipped song must not skip it again.
+    await ref.read(playerProvider).load(state.current!.track, picked: true);
   }
 
   /// Fills the end of the queue with suggestions. Returns false when the queue

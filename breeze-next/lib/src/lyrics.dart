@@ -435,6 +435,32 @@ String lyricArtist(String artist) => artist
     .replaceFirst(RegExp(r'\s*-\s*Topic$|VEVO$', caseSensitive: false), '')
     .trim();
 
+final _lyricWord = RegExp(
+  // Written without spaces, so each character counts by itself.
+  r'[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}]'
+  r'|[^\P{L}\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}]+',
+  unicode: true,
+);
+
+/// Whether two texts may be the lyrics of one song. Sources write the same
+/// song a little differently, but another song shares only its common words.
+/// True as well when there is too little to tell.
+bool sameLyrics(String a, String b) {
+  Set<String> words(String text) => {
+    for (final m in _lyricWord.allMatches(
+      foldAccents(text.toLowerCase()).replaceAll(RegExp("['’]"), ''),
+    ))
+      m[0]!,
+  };
+  bool latin(Set<String> of) =>
+      of.where((w) => RegExp('^[a-z]').hasMatch(w)).length * 2 > of.length;
+  final x = words(a), y = words(b);
+  final fewest = min(x.length, y.length);
+  // One in its own script, the other in Latin letters: nothing to compare.
+  if (fewest < 12 || latin(x) != latin(y)) return true;
+  return x.intersection(y).length * 2 >= fewest;
+}
+
 /// How well an entry's names fit, up to 70; 0 when it is another song.
 int _alike(Json entry, String title, String artist) {
   String key(Object? v) => foldAccents('${v ?? ''}'.toLowerCase())
@@ -473,14 +499,15 @@ class LyricsClient {
     final title = lyricTitle(t.title, t.artist), artist = lyricArtist(t.artist);
     final album = object(t.catalog?['album'])['title'];
     // Asked at the same time, so it costs no extra wait when it answers fast.
+    Future<List<LyricLine>> ask(String album) => WordLyrics(http).lookup(
+      title,
+      artist,
+      album: album,
+      duration: t.duration,
+      token: token,
+    );
     final timed = wordByWord && versionId == 0
-        ? WordLyrics(http).lookup(
-            title,
-            artist,
-            album: '${album ?? ''}',
-            duration: t.duration,
-            token: token,
-          )
+        ? ask('${album ?? ''}')
         : Future.value(const <LyricLine>[]);
     Lyrics lines;
     try {
@@ -490,7 +517,17 @@ class LyricsClient {
       if (words.isEmpty) rethrow;
       return Lyrics('', lines: words, delay: delay);
     }
-    final words = await timed;
+    var words = await timed;
+    // It never says which song it found, and may send another one of the same
+    // album and length. Without the album it usually finds the right one.
+    final known = lines.plain.isEmpty ? lines.text.join('\n') : lines.plain;
+    bool wrong() =>
+        words.isNotEmpty &&
+        !sameLyrics([for (final l in words) l.text].join('\n'), known);
+    if (wrong()) {
+      words = album == null ? const [] : await ask('');
+      if (wrong()) words = const [];
+    }
     // Checked against the recording's length, so better than a listener's
     // timing even where only whole lines are timed.
     if (words.isEmpty) return lines;
@@ -534,7 +571,10 @@ class LyricsClient {
       }),
     );
     String synced(Json j) => (j['syncedLyrics'] ?? '').toString();
-    num diff(Json j) => ((j['duration'] as num? ?? 0) - t.duration).abs();
+    // Without a length no edition is nearer than another: the usual start picks.
+    num diff(Json j) => t.duration <= 0
+        ? 0
+        : ((j['duration'] as num? ?? 0) - t.duration).abs();
     // Editions of a song differ at the end, a video at the start as well.
     final near = t.catalog?['recordingType'] == 'video' ? 3 : 8;
     bool fits(Json j) {

@@ -319,6 +319,19 @@ const extrasPortuguese = <String, String>{
   '{name} is signed in.': '{name} entrou na sua conta.',
   'Sign in here first, then you can approve the other device.':
       'Entre aqui primeiro, depois você pode autorizar o outro dispositivo.',
+  'Not available': 'Indisponível',
+  'Skipped {title}. It could not be played right now.':
+      '{title} foi pulada. Não deu para tocar agora.',
+  'This could not be played right now. Try again later.':
+      'Não deu para tocar agora. Tente de novo mais tarde.',
+  'No connection. Playing your next download.':
+      'Sem conexão. Tocando seu próximo download.',
+  'No connection. Try again when you are back online.':
+      'Sem conexão. Tente de novo quando voltar a internet.',
+  'Skipped {title}. YouTube doesn’t let Breeze play it.':
+      '{title} foi pulada. O YouTube não deixa o Breeze tocá-la.',
+  'YouTube doesn’t let Breeze play this one. Try another version.':
+      'O YouTube não deixa o Breeze tocar esta. Tente outra versão.',
   'App icon': 'Ícone do app',
   'Glass': 'Vidro',
   'Classic': 'Clássico',

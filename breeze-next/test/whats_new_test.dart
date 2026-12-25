@@ -144,22 +144,17 @@ void main() {
     ui.closeSheet();
     await tester.pump(const Duration(seconds: 20));
     expect(ui.toast, isNull, reason: 'No music yet');
-    // The big player opened right after the song started.
+    // Not over the big player, but as soon as it is closed.
     ui
-      ..offerGlassHint()
-      ..openBigPlayer();
-    await tester.pump(const Duration(seconds: 6));
+      ..openBigPlayer()
+      ..offerGlassHint();
     expect(ui.toast, isNull);
-    ui.closeBigPlayer();
-    // Playback reports many times a second; that does not put it off.
-    for (var i = 0; i < 9; i++) {
-      ui.offerGlassHint();
-      expect(ui.toast, isNull);
-      await tester.pump(const Duration(milliseconds: 500));
-    }
+    ui
+      ..closeBigPlayer()
+      ..offerGlassHint();
     await tester.pump(const Duration(seconds: 1));
+    expect(ui.toast, contains('less clear'), reason: 'Right away');
     await settle(tester);
-    expect(ui.toast, contains('less clear'));
     await tester.tap(find.byKey(const ValueKey('toast-action')));
     await settle(tester);
     expect(ui.route, BreezeRoute.settings);
@@ -182,6 +177,32 @@ void main() {
     expect(again.glassTransparency, 0.45);
     await close(tester);
   });
+
+  for (final (way, by) in const [
+    ('up', Offset(0, -60)),
+    ('left', Offset(-200, 0)),
+    ('right', Offset(200, 0)),
+  ]) {
+    testWidgets('the glass hint can be pushed away: $way', (tester) async {
+      final ui = _controller();
+      await show(tester, ui);
+      ui.offerGlassHint();
+      await settle(tester);
+      final hint = find.byKey(const ValueKey('breeze-toast'));
+      expect(hint, findsOneWidget);
+      await tester.drag(hint, by);
+      await settle(tester);
+      expect(hint, findsNothing);
+      expect(ui.toast, isNull);
+      // Gone for good, and the next message still shows.
+      ui.offerGlassHint();
+      expect(ui.toast, isNull);
+      ui.showToast('Something else');
+      await settle(tester);
+      expect(hint, findsOneWidget);
+      await close(tester);
+    });
+  }
 
   testWidgets('support says it is coming, or opens the page', (tester) async {
     final opened = <String>[];

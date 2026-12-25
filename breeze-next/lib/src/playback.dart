@@ -122,6 +122,19 @@ abstract interface class EngineStats {
   Future<AudioStats> stats();
 }
 
+/// YouTube has the song but does not hand it out to Breeze. Asking again
+/// changes nothing.
+class NotPlayable implements Exception {
+  final String reason;
+
+  /// Only for now: YouTube has had too many requests from this connection.
+  /// Every further one makes it last longer.
+  final bool forNow;
+  const NotPlayable(this.reason, {this.forNow = false});
+  @override
+  String toString() => 'Not playable: $reason';
+}
+
 /// The track that waits behind the current one.
 class _Next {
   final Track track;
@@ -197,6 +210,11 @@ class Player {
   _Next? _next;
   CancelToken _token = CancelToken();
   Timer? _stall, _sleep;
+  bool _picked = false;
+
+  /// Whether the listener asked for this very song, instead of the queue
+  /// having come to it.
+  bool get picked => _picked;
   bool _intent = false, _disposed = false, _ready = false, _sleepAtEnd = false;
   Track? _track;
   Duration _position = Duration.zero;
@@ -262,7 +280,9 @@ class Player {
     Track track, {
     Duration at = Duration.zero,
     bool play = true,
+    bool picked = false,
   }) {
+    _picked = picked;
     final next = _next;
     _next = null;
     _attempts = 0;
@@ -376,7 +396,12 @@ class Player {
       if (token.isCancelled) return;
       // YouTube often refuses a link once and gives a good one when asked
       // again, so ask again before saying anything went wrong.
-      if (_source == null && e is! UnsupportedError && _attempts++ < 2) {
+      if (_source == null &&
+          e is! UnsupportedError &&
+          // Asked for again once when picked: the answer may be an old one, or
+          // YouTube may only have been in a mood.
+          (e is! NotPlayable || !e.forNow && _picked && _attempts == 0) &&
+          _attempts++ < 2) {
         await _resolve(true);
         return;
       }
@@ -418,6 +443,7 @@ class Player {
       return load(
         _track!,
         at: state.phase == Phase.ended ? Duration.zero : _position,
+        picked: true,
       );
     _intent = play;
     if (!play) _stall?.cancel();

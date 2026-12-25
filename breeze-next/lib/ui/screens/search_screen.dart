@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import '../../src/catalog.dart' show CatalogEntity, EntityKind, animeGenre;
 import '../../src/models.dart';
 import '../../src/search.dart';
@@ -18,6 +19,7 @@ import '../i18n/i18n.dart';
 import '../state/breeze_scope.dart';
 import '../state/ui_controller.dart';
 import '../theme/breeze_brand.dart';
+import '../theme/glass_surface.dart';
 import '../theme/tokens.dart';
 
 /// The Search page. The bar stays at the top; below it are
@@ -61,6 +63,9 @@ class _BreezeSearchScreenState extends State<BreezeSearchScreen> {
   /// its end. [_pull] is how far that has been so far.
   bool _reveal = false;
   double _pull = 0;
+
+  /// How tall the bar over the list is; right for one line until measured.
+  double _barHeight = 60;
 
   void _pulled(double by) {
     if (_reveal || BreezeScope.of(context).hiddenCards.isEmpty) return;
@@ -427,99 +432,102 @@ class _BreezeSearchScreenState extends State<BreezeSearchScreen> {
     final error = page == null ? ui.searchError : page.error;
     final edge = OutlineInputBorder(
       borderRadius: BorderRadius.circular(14),
-      borderSide: BorderSide(color: palette.hairline),
+      borderSide: BorderSide.none,
     );
 
-    // Stays in place; only what is found scrolls.
+    // Readable over bright covers too, which grey is not.
+    final overGlass = palette.ink.withValues(alpha: 0.8);
+
+    // Stays in place; what is found scrolls on behind it.
     final top = <Widget>[
       Row(
         children: [
           Expanded(
-            child: _QuietField(
-              quiet: widget.quiet,
-              builder: (quiet) => TextField(
-                key: const ValueKey('search-input'),
-                showCursor: !quiet,
-                selectAllOnFocus: widget.quiet == null,
-                textInputAction: TextInputAction.search,
-                onTap: () {
-                  widget.quiet?.value = false;
-                  ui.openSearchBar();
-                },
-                onTapOutside: (_) {
-                  widget.quiet?.value = true;
-                  // Later, so what is being pressed is still there.
-                  final asked = _textController.text;
-                  Timer(const Duration(milliseconds: 300), () {
-                    if (mounted && _textController.text == asked) {
-                      ui.clearSuggestions();
+            child: _BarGlass(
+              radius: 14,
+              child: _QuietField(
+                quiet: widget.quiet,
+                builder: (quiet) => TextField(
+                  key: const ValueKey('search-input'),
+                  showCursor: !quiet,
+                  selectAllOnFocus: widget.quiet == null,
+                  textInputAction: TextInputAction.search,
+                  onTap: () {
+                    widget.quiet?.value = false;
+                    ui.openSearchBar();
+                  },
+                  onTapOutside: (_) {
+                    widget.quiet?.value = true;
+                    // Later, so what is being pressed is still there.
+                    final asked = _textController.text;
+                    Timer(const Duration(milliseconds: 300), () {
+                      if (mounted && _textController.text == asked) {
+                        ui.clearSuggestions();
+                      }
+                    });
+                  },
+                  controller: _textController,
+                  focusNode: widget.searchFocusNode ?? _focus,
+                  style: TextStyle(color: palette.ink, fontSize: 14),
+                  onChanged: (value) {
+                    widget.quiet?.value = false;
+                    ui
+                      ..openSearchBar()
+                      ..updateSearch(query: value)
+                      ..suggestFor(value);
+                  },
+                  onSubmitted: (value) {
+                    ui.clearSuggestions();
+                    final trimmed = value.trim();
+                    if (ui.onImportLink != null &&
+                        RegExp(
+                          r'(?:https?://)?(?:www\.|m\.|music\.)?(?:youtube\.com|youtu\.be)/',
+                          caseSensitive: false,
+                        ).hasMatch(trimmed)) {
+                      final link = parseYouTubeUrl(trimmed);
+                      if (link.video != null || link.playlist != null) {
+                        unawaited(ui.importLink(trimmed));
+                        return;
+                      }
                     }
-                  });
-                },
-                controller: _textController,
-                focusNode: widget.searchFocusNode ?? _focus,
-                style: TextStyle(color: palette.ink, fontSize: 14),
-                onChanged: (value) {
-                  widget.quiet?.value = false;
-                  ui
-                    ..openSearchBar()
-                    ..updateSearch(query: value)
-                    ..suggestFor(value);
-                },
-                onSubmitted: (value) {
-                  ui.clearSuggestions();
-                  final trimmed = value.trim();
-                  if (ui.onImportLink != null &&
-                      RegExp(
-                        r'(?:https?://)?(?:www\.|m\.|music\.)?(?:youtube\.com|youtu\.be)/',
-                        caseSensitive: false,
-                      ).hasMatch(trimmed)) {
-                    final link = parseYouTubeUrl(trimmed);
-                    if (link.video != null || link.playlist != null) {
-                      unawaited(ui.importLink(trimmed));
-                      return;
-                    }
-                  }
-                  ui.updateSearch(query: value);
-                  ui.recordRecentSearch(value);
-                },
-                decoration: InputDecoration(
-                  hintText: own
-                      ? t('Your Library')
-                      : t('Artists, Songs, Links & More'),
-                  hintStyle: TextStyle(color: palette.inkMuted),
-                  prefixIcon: Icon(
-                    Icons.search_rounded,
-                    color: palette.inkMuted,
-                  ),
-                  suffixIcon: hasQuery
-                      ? Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            if (own) _InLibrary(palette: palette),
-                            IconButton(
-                              key: const ValueKey('search-clear-input'),
-                              onPressed: () {
-                                _clear();
-                                (widget.searchFocusNode ?? _focus)
-                                    .requestFocus();
-                              },
-                              icon: Icon(
-                                Icons.cancel_rounded,
-                                size: 19,
-                                color: palette.inkMuted,
+                    ui.updateSearch(query: value);
+                    ui.recordRecentSearch(value);
+                  },
+                  decoration: InputDecoration(
+                    hintText: own
+                        ? t('Your Library')
+                        : t('Artists, Songs, Links & More'),
+                    hintStyle: TextStyle(color: overGlass),
+                    prefixIcon: Icon(Icons.search_rounded, color: overGlass),
+                    suffixIcon: hasQuery
+                        ? Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (own) _InLibrary(palette: palette),
+                              IconButton(
+                                key: const ValueKey('search-clear-input'),
+                                onPressed: () {
+                                  _clear();
+                                  (widget.searchFocusNode ?? _focus)
+                                      .requestFocus();
+                                },
+                                icon: Icon(
+                                  Icons.cancel_rounded,
+                                  size: 19,
+                                  color: overGlass,
+                                ),
+                                tooltip: t('Clear search'),
                               ),
-                              tooltip: t('Clear search'),
-                            ),
-                          ],
-                        )
-                      : null,
-                  filled: true,
-                  fillColor: palette.surfaceElevated,
-                  border: edge,
-                  enabledBorder: edge,
-                  focusedBorder: quiet ? edge : null,
-                  isDense: true,
+                            ],
+                          )
+                        : null,
+                    // The glass behind it is the field's fill and edge.
+                    filled: false,
+                    border: edge,
+                    enabledBorder: edge,
+                    focusedBorder: quiet ? edge : null,
+                    isDense: true,
+                  ),
                 ),
               ),
             ),
@@ -535,21 +543,24 @@ class _BreezeSearchScreenState extends State<BreezeSearchScreen> {
             child: open || hasQuery
                 ? Padding(
                     padding: const EdgeInsets.only(left: 10),
-                    child: IconButton(
-                      key: const ValueKey('search-close'),
-                      onPressed: _close,
-                      style: IconButton.styleFrom(
-                        fixedSize: const Size.square(42),
-                        padding: EdgeInsets.zero,
-                        backgroundColor: palette.surfaceElevated,
-                        side: BorderSide(color: palette.hairline),
+                    child: _BarGlass(
+                      radius: 21,
+                      child: IconButton(
+                        key: const ValueKey('search-close'),
+                        onPressed: _close,
+                        style: IconButton.styleFrom(
+                          fixedSize: const Size.square(42),
+                          minimumSize: const Size.square(42),
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          padding: EdgeInsets.zero,
+                        ),
+                        icon: Icon(
+                          Icons.close_rounded,
+                          size: 20,
+                          color: palette.ink,
+                        ),
+                        tooltip: t('Close search'),
                       ),
-                      icon: Icon(
-                        Icons.close_rounded,
-                        size: 20,
-                        color: palette.ink,
-                      ),
-                      tooltip: t('Close search'),
                     ),
                   )
                 : const SizedBox(height: 42),
@@ -560,10 +571,6 @@ class _BreezeSearchScreenState extends State<BreezeSearchScreen> {
         const SizedBox(height: 10),
         BreezeGlassTabs(
           height: 40,
-          background: ShapeDecoration(
-            color: palette.surfaceElevated,
-            shape: StadiumBorder(side: BorderSide(color: palette.hairline)),
-          ),
           tabs: [
             (Scope.catalog, t('Catalog'), 'search-scope-catalog'),
             (Scope.library, t('Library'), 'search-scope-library'),
@@ -752,7 +759,13 @@ class _BreezeSearchScreenState extends State<BreezeSearchScreen> {
               : const AlwaysScrollableScrollPhysics(),
           controller: _scrollController,
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-          padding: EdgeInsets.fromLTRB(side, 16, side, widget.bottomInset + 24),
+          // Starts below the bar and scrolls on behind it.
+          padding: EdgeInsets.fromLTRB(
+            side,
+            _barHeight + 16,
+            side,
+            widget.bottomInset + 24,
+          ),
           itemCount: head.length + rows.length + 1,
           itemBuilder: (context, i) {
             if (i < head.length) return head[i];
@@ -826,42 +839,111 @@ class _BreezeSearchScreenState extends State<BreezeSearchScreen> {
       ),
     );
     final keyboard = View.of(context).viewInsets.bottom > 0;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Padding(
-          padding: EdgeInsets.fromLTRB(side, widget.wide ? 20 : 12, side, 0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: top,
-          ),
-        ),
-        Expanded(
-          child: LayoutBuilder(
-            builder: (context, box) => Stack(
-              fit: StackFit.expand,
-              children: [
-                list,
-                Positioned(
-                  left: side,
-                  right: side,
-                  top: 8,
-                  child: SearchSuggestions(
-                    loadNetworkImage: widget.loadNetworkImage,
-                    onChosen: () => widget.quiet?.value = true,
-                    // Clear of the keyboard, or of the player.
-                    maxHeight: math.max(
-                      96,
-                      box.maxHeight - 16 - (keyboard ? 0 : widget.bottomInset),
-                    ),
-                  ),
+    return LayoutBuilder(
+      builder: (context, box) => Stack(
+        fit: StackFit.expand,
+        children: [
+          list,
+          Positioned(
+            left: 0,
+            right: 0,
+            top: 0,
+            child: _Measured(
+              onHeight: (height) {
+                if (mounted && height != _barHeight) {
+                  setState(() => _barHeight = height);
+                }
+              },
+              child: Padding(
+                key: const ValueKey('search-bar'),
+                padding: EdgeInsets.fromLTRB(
+                  side,
+                  widget.wide ? 20 : 12,
+                  side,
+                  0,
                 ),
-              ],
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  mainAxisSize: MainAxisSize.min,
+                  children: top,
+                ),
+              ),
             ),
           ),
-        ),
-      ],
+          Positioned(
+            left: side,
+            right: side,
+            top: _barHeight + 8,
+            child: SearchSuggestions(
+              loadNetworkImage: widget.loadNetworkImage,
+              onChosen: () => widget.quiet?.value = true,
+              // Clear of the keyboard, or of the player.
+              maxHeight: math.max(
+                96,
+                box.maxHeight -
+                    _barHeight -
+                    16 -
+                    (keyboard ? 0 : widget.bottomInset),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
+  }
+}
+
+/// The glass of the search bar: what scrolls behind it stays visible.
+class _BarGlass extends StatelessWidget {
+  const _BarGlass({required this.radius, required this.child});
+
+  final double radius;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final ui = BreezeScope.of(context);
+    return BreezeGlassSurface(
+      borderRadius: BorderRadius.circular(radius),
+      appearance: ui.glassAppearance,
+      themeMode: ui.themeMode,
+      liquid: true,
+      // Blurred enough to read the words over covers and text.
+      soften: true,
+      child: child,
+    );
+  }
+}
+
+/// Tells how tall [child] is, after the first layout and whenever it changes.
+class _Measured extends SingleChildRenderObjectWidget {
+  const _Measured({required this.onHeight, super.child});
+
+  final ValueChanged<double> onHeight;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderMeasured(onHeight);
+
+  @override
+  void updateRenderObject(BuildContext context, _RenderMeasured renderObject) =>
+      renderObject.onHeight = onHeight;
+}
+
+class _RenderMeasured extends RenderProxyBox {
+  _RenderMeasured(this.onHeight);
+
+  ValueChanged<double> onHeight;
+  double _told = -1;
+
+  @override
+  void performLayout() {
+    super.performLayout();
+    if (size.height == _told) return;
+    final height = _told = size.height;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (attached) onHeight(height);
+    });
   }
 }
 
