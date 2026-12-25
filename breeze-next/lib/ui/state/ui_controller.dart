@@ -1905,15 +1905,6 @@ class BreezeUiController extends ChangeNotifier
     }
   }
 
-  /// Goes back into a song that is already over, without losing the queue.
-  Future<void> replayFrom(Track track, Duration at) async {
-    final entry = localTimeline.history
-        .where((e) => e.track.id == track.id)
-        .lastOrNull;
-    if (entry != null) await selectQueueEntry(entry.queueId);
-    await player.seek(at);
-  }
-
   /// Plays another version of the current song in its place in the queue.
   Future<void> playVersion(Track track) async {
     playNext(track);

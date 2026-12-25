@@ -146,7 +146,7 @@ void main() {
     },
   ];
 
-  test('a part without music is skipped, and can be brought back', () async {
+  test('a part without music is skipped silently, and plays when gone back to', () async {
     segments = skip(50, 70);
     await boot();
     await play([video(1), video(2)]);
@@ -157,13 +157,10 @@ void main() {
     expect(engine.log.where((l) => l.startsWith('seek')), isEmpty);
     engine.at(51);
     await until(() => engine.log.last == 'seek 70', 'skipped');
-    expect(app.ui.toast, isNotNull);
-    expect(app.ui.toastAction, isNotNull);
-    app.ui.runToastAction();
-    await until(() => engine.log.last == 'seek 51', 'back');
+    expect(app.ui.toast, isNull);
     engine.at(52);
     await pumpEventQueue();
-    expect(engine.log.last, 'seek 51', reason: 'not skipped again');
+    expect(engine.log.where((l) => l.startsWith('seek')), hasLength(1), reason: 'not skipped again');
   });
 
   test('switched off, nothing is asked or skipped', () async {

@@ -7,8 +7,7 @@ import 'models.dart';
 /// Part of a video that can be skipped.
 class SkipSegment {
   final Duration start, end;
-  final String category;
-  const SkipSegment(this.start, this.end, this.category);
+  const SkipSegment(this.start, this.end);
   bool contains(Duration at) => at >= start && at < end;
 }
 
@@ -101,7 +100,7 @@ class SponsorBlock {
         Duration at(num v) => Duration(milliseconds: (v * 1000).round());
         final from = at(span[0] as num), to = at(span[1] as num);
         if (to - from < const Duration(seconds: 1)) continue;
-        out.add(SkipSegment(from, to, '${s['category']}'));
+        out.add(SkipSegment(from, to));
       }
     }
     out.sort((a, b) => a.start.compareTo(b.start));
@@ -112,7 +111,6 @@ class SponsorBlock {
         joined.last = SkipSegment(
           last.start,
           s.end > last.end ? s.end : last.end,
-          last.category,
         );
       } else {
         joined.add(s);

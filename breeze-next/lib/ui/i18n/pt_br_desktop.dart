@@ -340,8 +340,6 @@ const Map<String, String> desktopPortuguese = {
 
   // Lyrics, Replay, blocking, folders, song details, Discord
   'Your download folder is not available right now.': 'Sua pasta de downloads não está disponível agora.',
-  'Skipped a sponsor': 'Patrocínio pulado',
-  'Skipped non-music segment': 'Trecho sem música pulado',
   'Choose where downloads are saved': 'Escolha onde salvar os downloads',
   'Could not open a folder window on this computer.': 'Não foi possível abrir uma janela de pastas neste computador.',
   'Breeze cannot save files in that folder.': 'O Breeze não consegue salvar arquivos nessa pasta.',

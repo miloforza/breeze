@@ -303,9 +303,6 @@ class ExtrasHost {
   List<SkipSegment> _segments = const [];
   CancelToken _segmentToken = CancelToken();
 
-  /// Skips that were undone: those parts play from now on.
-  final _kept = <(String, Duration)>{};
-
   void onPlayback(PlaybackState state, Timeline queue) {
     if (_desktop) discord.update(state);
     final track = state.track;
@@ -340,10 +337,7 @@ class ExtrasHost {
     unawaited(
       sponsor.lookup(track, more: ui.skipMore, token: token).then((found) {
         if (token.isCancelled) return;
-        _segments = [
-          for (final s in found)
-            if (!_kept.contains((track.id, s.start))) s,
-        ];
+        _segments = [...found];
       }),
     );
   }
@@ -352,33 +346,13 @@ class ExtrasHost {
     final at = state.position;
     final segment = _segments.where((s) => s.contains(at)).firstOrNull;
     if (segment == null || app.together?.hosting == false) return;
+    // Only once: whoever goes back to it wants to hear it.
     _segments.remove(segment);
-    final track = state.track!;
     final end = state.duration;
     // The rest of the video is not music: end it, as if the song were over.
     final over =
         end > Duration.zero && segment.end >= end - const Duration(seconds: 1);
     unawaited(_player.seek(over ? end : segment.end));
-    ui.showToast(
-      t(
-        segment.category == 'sponsor' || segment.category == 'selfpromo'
-            ? 'Skipped a sponsor'
-            : 'Skipped non-music segment',
-      ),
-      stays: const Duration(seconds: 5),
-      action: (
-        label: t('Undo'),
-        run: () {
-          _kept.add((track.id, segment.start));
-          final now = _player.state;
-          if (now.track?.id == track.id && now.phase != Phase.ended) {
-            unawaited(_player.seek(at));
-          } else {
-            unawaited(ui.replayFrom(track, at));
-          }
-        },
-      ),
-    );
   }
 
   /// Readies the next song shortly before this one ends, so no silence comes
