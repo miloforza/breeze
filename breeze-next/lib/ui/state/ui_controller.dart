@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:math';
+import 'dart:typed_data';
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:dio/dio.dart' show CancelToken;
 import 'package:flutter/material.dart';
@@ -345,7 +346,10 @@ class BreezeUiController extends ChangeNotifier
   /// Ends that. With `take`, playback moves here and pauses there; without,
   /// the other device just plays on.
   void Function({bool take})? onStopRemote;
-  Future<String?> Function()? onPickAvatar;
+  Future<Uint8List?> Function()? onPickAvatar;
+
+  /// Keeps the placed picture on this device and tells where.
+  Future<String> Function(Uint8List png)? onKeepAvatar;
 
   /// Breeze Cloud account / sync / pairing / profile backend (Settings).
   BreezeCloudActions? cloud;
@@ -2411,20 +2415,9 @@ class BreezeUiController extends ChangeNotifier
     _settingsChanged();
   }
 
-  Future<void> pickProfileAvatar() async {
-    final picker = onPickAvatar;
-    if (picker == null) return;
-    try {
-      final picked = await picker();
-      if (picked != null && picked.trim().isNotEmpty) {
-        setProfileAvatarPath(picked);
-        _shareAvatar();
-      }
-    } on FormatException catch (e) {
-      showToast(i18n.t(e.message));
-    } catch (_) {
-      showToast(i18n.t('Could not load that picture.'));
-    }
+  Future<void> setProfilePicture(Uint8List png) async {
+    setProfileAvatarPath(await onKeepAvatar!(png));
+    _shareAvatar();
   }
 
   void removeProfileAvatar() {

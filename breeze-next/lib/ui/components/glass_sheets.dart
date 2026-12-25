@@ -13,6 +13,7 @@ import '../theme/glass_surface.dart';
 import '../theme/tokens.dart';
 import 'account_sheet.dart';
 import 'artwork_box.dart';
+import 'avatar_crop.dart';
 import 'extra_sheets.dart';
 import 'glass_menu.dart';
 import 'glass_tabs.dart';
@@ -1851,7 +1852,7 @@ class _ProfileSheetContentState extends State<_ProfileSheetContent> {
                     key: const ValueKey('profile-choose-photo'),
                     onPressed: ui.onPickAvatar == null
                         ? null
-                        : () => ui.pickProfileAvatar(),
+                        : () => unawaited(chooseAvatar(context, ui)),
                     icon: const Icon(Icons.photo_library_rounded, size: 16),
                     label: Text(
                       hasCustomPhoto ? t('Change photo') : t('Choose photo'),

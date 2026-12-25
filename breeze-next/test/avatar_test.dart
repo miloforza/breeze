@@ -4,6 +4,8 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 import 'package:breeze_next/breeze_next.dart';
 import 'package:breeze_next/desktop/avatar.dart';
+import 'package:breeze_next/ui/components/avatar_crop.dart';
+import 'package:riverpod/riverpod.dart';
 import 'package:breeze_next/desktop/desktop_app.dart';
 import 'package:dio/dio.dart';
 import 'package:drift/native.dart';
@@ -85,15 +87,14 @@ void main() {
       await app.cloud.login('a@example.com', 'password');
       app.ui.setCloudUser(await app.cloud.user());
     }
-    final chosen = File('${phone.dataDir.path}/me.png')..writeAsBytesSync(await _picture(500, 700));
+    final chosen = await _picture(300, 300);
 
     // Without a connection it waits for the next try.
     server.offline = true;
-    phone.ui.onPickAvatar = () async => chosen.path;
-    await phone.ui.pickProfileAvatar();
+    await phone.ui.setProfilePicture(chosen);
     await phone.syncAvatar();
     expect(phone.ui.avatarPending, isTrue);
-    expect(phone.ui.profileAvatarPath, chosen.path);
+    expect(File(phone.ui.profileAvatarPath!).readAsBytesSync(), chosen);
     server.offline = false;
     await phone.syncAvatar();
     expect(phone.ui.avatarPending, isFalse);
@@ -109,6 +110,84 @@ void main() {
     expect(server.url, isEmpty);
     await phone.syncAvatar();
     expect(phone.ui.profileAvatarPath, isNull);
+  });
+
+  testWidgets('a picture is moved and zoomed before it is kept', (tester) async {
+    // Red, green and blue from left to right.
+    final bytes = await tester.runAsync(() async {
+      final recorder = ui.PictureRecorder(), canvas = Canvas(recorder);
+      for (final (i, c) in const [Color(0xFFFF0000), Color(0xFF00FF00), Color(0xFF0000FF)].indexed) {
+        canvas.drawRect(Rect.fromLTWH(i * 600, 0, 600, 600), Paint()..color = c);
+      }
+      final image = await recorder.endRecording().toImage(1800, 600);
+      return (await image.toByteData(format: ui.ImageByteFormat.png))!.buffer.asUint8List();
+    });
+    final container = ProviderContainer();
+    final app = BreezeUiController(container);
+    addTearDown(app.dispose);
+    final kept = <Uint8List>[];
+    app
+      ..onPickAvatar = (() async => bytes)
+      ..onKeepAvatar = ((png) async {
+        kept.add(png);
+        return '/kept.png';
+      });
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: Builder(builder: (context) => TextButton(
+          onPressed: () => chooseAvatar(context, app),
+          child: const Text('pick'),
+        )),
+      ),
+    ));
+    Finder key(String k) => find.byKey(ValueKey(k));
+    Future<void> settle() async {
+      for (var i = 0; i < 6; i++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 40)));
+        await tester.pump(const Duration(milliseconds: 120));
+      }
+    }
+
+    Future<(int, Color)> save() async {
+      await tester.tap(key('avatar-save'));
+      await settle();
+      return (await tester.runAsync(() async {
+        final image = (await (await ui.instantiateImageCodec(kept.last)).getNextFrame()).image;
+        final raw = (await image.toByteData())!;
+        final at = (image.height ~/ 2 * image.width + image.width ~/ 2) * 4;
+        expect(image.width, image.height);
+        return (image.width, Color.fromARGB(raw.getUint8(at + 3), raw.getUint8(at), raw.getUint8(at + 1), raw.getUint8(at + 2)));
+      }))!;
+    }
+
+    // Left alone it is the middle.
+    await tester.tap(find.text('pick'));
+    await settle();
+    expect(await save(), (384, const Color(0xFF00FF00)));
+    expect(app.profileAvatarPath, '/kept.png');
+
+    // Pulled to the right, the left part shows, and never past its edge.
+    await tester.tap(find.text('pick'));
+    await settle();
+    await tester.drag(key('avatar-place'), const Offset(900, 0));
+    await tester.pump(const Duration(milliseconds: 50));
+    expect((await save()).$2, const Color(0xFFFF0000));
+
+    // Zoomed all the way in it is still the middle.
+    await tester.tap(find.text('pick'));
+    await settle();
+    await tester.drag(key('avatar-zoom'), const Offset(400, 0));
+    await tester.pump();
+    expect(await save(), (120, const Color(0xFF00FF00)));
+
+    // Called off, nothing changes.
+    await tester.tap(find.text('pick'));
+    await settle();
+    await tester.tap(key('avatar-cancel'));
+    await settle();
+    expect(kept, hasLength(3));
+    await tester.pump(const Duration(seconds: 1));
+    expect(tester.takeException(), isNull);
   });
 
   test('signing out takes the account picture along, and leaves an own one', () async {

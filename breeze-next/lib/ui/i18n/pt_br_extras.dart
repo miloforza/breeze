@@ -293,6 +293,7 @@ const extrasPortuguese = <String, String>{
       'Seus interesses e o que o Breeze aprende',
   'Your picture shows on all your devices.':
       'Sua foto aparece em todos os seus dispositivos.',
+  'Place your picture': 'Posicione sua foto',
   'Pick a picture under 5 MB.': 'Escolha uma foto com menos de 5 MB.',
   '{name} is signed out.': '{name} foi desconectado.',
   'Glass too clear? Change it in Settings → Appearance.':

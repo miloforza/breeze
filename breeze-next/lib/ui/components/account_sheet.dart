@@ -7,6 +7,7 @@ import '../i18n/i18n.dart';
 import '../state/breeze_scope.dart';
 import '../state/ui_controller.dart';
 import '../theme/tokens.dart';
+import 'avatar_crop.dart';
 import 'backup_codes.dart';
 import 'profile_avatar.dart';
 
@@ -721,7 +722,7 @@ class ProfilePhoto extends StatelessWidget {
         key: const ValueKey('profile-photo'),
         onTap: ui.onPickAvatar == null
             ? null
-            : () => unawaited(ui.pickProfileAvatar()),
+            : () => unawaited(chooseAvatar(context, ui)),
         child: Stack(
           clipBehavior: Clip.none,
           children: [

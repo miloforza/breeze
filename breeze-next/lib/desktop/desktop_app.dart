@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:ffi';
 import 'dart:io';
 import 'dart:math';
+import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
 import 'package:dio/dio.dart';
 import 'package:drift/drift.dart' show QueryExecutor;
@@ -524,6 +525,7 @@ class DesktopBreeze {
           _playOn?.control(id, command, payload))
       ..onBringHere = ((id) => _playOn?.bringHere(id))
       ..onPickAvatar = _pickAvatar
+      ..onKeepAvatar = _keepAvatar
       ..onAvatarChanged = (() => unawaited(syncAvatar()))
       ..startPositionFor = _startPosition
       ..cloud = _DesktopCloud(this);
@@ -934,7 +936,7 @@ class DesktopBreeze {
     return host?.displayName ?? 'Breeze Desktop';
   }
 
-  Future<String?> _pickAvatar() async {
+  Future<Uint8List?> _pickAvatar() async {
     String? chosen;
     if (host != null) {
       chosen = await host!.pickImage();
@@ -993,20 +995,15 @@ class DesktopBreeze {
     if (await src.length() > 5 << 20) {
       throw const FormatException('Pick a picture under 5 MB.');
     }
-    final dot = chosen.lastIndexOf('.');
-    final ext = dot > chosen.lastIndexOf(Platform.pathSeparator) ? chosen.substring(dot + 1).toLowerCase() : 'png';
-    final safeExt = const {'png', 'jpg', 'jpeg', 'webp', 'gif'}.contains(ext)
-        ? ext
-        : 'png';
-    return _keepAvatar(await src.readAsBytes(), safeExt);
+    return src.readAsBytes();
   }
 
   /// Keeps a picture in Breeze's own folder, in place of the one before.
-  Future<String> _keepAvatar(List<int> bytes, String ext) async {
+  Future<String> _keepAvatar(List<int> png) async {
     final dest = File(
-      '${dataDir.path}${Platform.pathSeparator}avatar-$ext-${DateTime.now().microsecondsSinceEpoch}.$ext',
+      '${dataDir.path}${Platform.pathSeparator}avatar-${DateTime.now().microsecondsSinceEpoch}.png',
     );
-    await dest.writeAsBytes(bytes, flush: true);
+    await dest.writeAsBytes(png, flush: true);
     try {
       await for (final f in dataDir.list()) {
         if (f is File &&
@@ -1058,7 +1055,7 @@ class DesktopBreeze {
       if (url == ui.syncedAvatar) return;
       final bytes = await cloud.avatar(url);
       if (ui.cloudUser?['id'] != id || ui.avatarPending) return;
-      ui.setSyncedAvatar(await _keepAvatar(bytes, 'png'), url);
+      ui.setSyncedAvatar(await _keepAvatar(bytes), url);
     } else if (ui.syncedAvatar.isNotEmpty) {
       ui.setSyncedAvatar(null, '');
     }
