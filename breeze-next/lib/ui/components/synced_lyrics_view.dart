@@ -207,48 +207,6 @@ class _SyncedLyricsViewState extends State<SyncedLyricsView> {
           spacing: 8,
           runSpacing: 2,
           children: [
-            Text(
-              synced ? t('Synced Lyrics') : t('Lyrics'),
-              style: TextStyle(
-                color: palette.inkMuted,
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                tool(
-                  'search',
-                  Icons.search_rounded,
-                  'Search in lyrics',
-                  _toggleSearch,
-                  on: _searching,
-                ),
-                if (needsRomanization(lyrics.text) ||
-                    lyrics.lines.any((l) => l.romanization.isNotEmpty))
-                  tool(
-                    'romanize',
-                    Icons.abc_rounded,
-                    'Show romanization',
-                    () => ui.setRomanizeLyrics(!ui.romanizeLyrics),
-                    on: ui.romanizeLyrics,
-                  ),
-                tool(
-                  'translate',
-                  Icons.translate_rounded,
-                  'Show translation',
-                  () => ui.setTranslateLyrics(!ui.translateLyrics),
-                  on: ui.translateLyrics,
-                ),
-                tool(
-                  'share',
-                  Icons.ios_share_rounded,
-                  'Share lyrics',
-                  () => ui.openSheet(BreezeSheetType.lyricCard),
-                ),
-              ],
-            ),
             if (synced)
               Row(
                 mainAxisSize: MainAxisSize.min,
@@ -277,7 +235,37 @@ class _SyncedLyricsViewState extends State<SyncedLyricsView> {
                     onTap: () => ui.adjustLyricsDelay(0.5),
                   ),
                 ],
-              ),
+              )
+            else
+              const SizedBox.shrink(),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                tool(
+                  'search',
+                  Icons.search_rounded,
+                  'Search in lyrics',
+                  _toggleSearch,
+                  on: _searching,
+                ),
+                if (needsRomanization(lyrics.text) ||
+                    lyrics.lines.any((l) => l.romanization.isNotEmpty))
+                  tool(
+                    'romanize',
+                    Icons.abc_rounded,
+                    'Show romanization',
+                    () => ui.setRomanizeLyrics(!ui.romanizeLyrics),
+                    on: ui.romanizeLyrics,
+                  ),
+                tool(
+                  'translate',
+                  Icons.translate_rounded,
+                  'Show translation',
+                  () => ui.setTranslateLyrics(!ui.translateLyrics),
+                  on: ui.translateLyrics,
+                ),
+              ],
+            ),
           ],
         ),
       ),
@@ -402,6 +390,13 @@ class _SyncedLyricsViewState extends State<SyncedLyricsView> {
         if (isResult) _toggleSearch();
         unawaited(ui.seekTo(lyrics.seekTo(i)));
       },
+      // Holding or right-clicking a line makes a card of the words to share.
+      onLongPress: _tv
+          ? null
+          : () => ui.openSheet(BreezeSheetType.lyricCard),
+      onSecondaryTap: _tv
+          ? null
+          : () => ui.openSheet(BreezeSheetType.lyricCard),
       borderRadius: BorderRadius.circular(10),
       child: Padding(
         key: _lineKeys.putIfAbsent(i, GlobalKey.new),

@@ -184,14 +184,6 @@ class _BreezeContextMenuOverlayState extends State<BreezeContextMenuOverlay>
           'Go to Artist',
           () => ui.openTrackArtist(track),
         ),
-      // On a PC, Share above already copies it.
-      if (ui.phone != null)
-        row(
-          'copy-link',
-          Icons.link_rounded,
-          'Copy link',
-          () => run(() => ui.copyTrackLink(track)),
-        ),
       row(
         'stats',
         Icons.query_stats_rounded,
@@ -478,7 +470,7 @@ class _BreezeContextMenuOverlayState extends State<BreezeContextMenuOverlay>
                     quick(
                       'share',
                       Icons.ios_share_rounded,
-                      ui.phone == null ? 'Copy link' : 'Share',
+                      'Share',
                       () => _share(ui, track),
                     ),
                   ],

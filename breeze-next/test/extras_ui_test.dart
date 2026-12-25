@@ -444,7 +444,8 @@ void main() {
       await _settle(tester);
       expect(_key('chapter-line'), findsNothing);
       expect(_key('chapter-marks'), findsNothing);
-      await _tap(tester, 'big-player-share');
+      a.ui.shareTrack();
+      await _settle(tester);
       expect(copied, [shareUrlFor(song(1))]);
 
       a.ui.setChapters(const [

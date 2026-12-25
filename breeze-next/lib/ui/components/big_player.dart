@@ -68,7 +68,7 @@ class BreezeBigPlayer extends StatelessWidget {
       key: const ValueKey('big-player-pinned-controls'),
       mainAxisSize: MainAxisSize.min,
       children: [
-        // Track title + artist + Sleep timer / Like / Dislike
+        // Track title + artist + Like / Dislike
         Row(
           children: [
             Expanded(
@@ -98,19 +98,6 @@ class BreezeBigPlayer extends StatelessWidget {
                   const ChapterLine(),
                 ],
               )),
-            ),
-            IconButton(
-              key: const ValueKey('big-player-tool-timer'),
-              onPressed: () => ui.openSheet(BreezeSheetType.timer),
-              icon: Icon(
-                Icons.timer_outlined,
-                color: ui.sleepTimerLabel != 'Off'
-                    ? palette.accent
-                    : palette.ink,
-              ),
-              tooltip: t('Sleep timer ({state})', {
-                'state': t(ui.sleepTimerLabel),
-              }),
             ),
             IconButton(
               key: const ValueKey('big-player-like'),
@@ -534,19 +521,20 @@ class BreezeBigPlayer extends StatelessWidget {
                             ),
                           ),
                   ),
-                  if (track != null)
-                    IconButton(
-                      key: const ValueKey('big-player-share'),
-                      onPressed: ui.shareTrack,
-                      icon: Icon(
-                        ui.phone == null
-                            ? Icons.link_rounded
-                            : Icons.ios_share_rounded,
-                        size: 20,
-                        color: palette.inkMuted,
-                      ),
-                      tooltip: ui.phone == null ? t('Copy link') : t('Share'),
+                  IconButton(
+                    key: const ValueKey('big-player-tool-timer'),
+                    onPressed: () => ui.openSheet(BreezeSheetType.timer),
+                    icon: Icon(
+                      Icons.timer_outlined,
+                      size: 21,
+                      color: ui.sleepTimerLabel != 'Off'
+                          ? palette.accent
+                          : palette.inkMuted,
                     ),
+                    tooltip: t('Sleep timer ({state})', {
+                      'state': t(ui.sleepTimerLabel),
+                    }),
+                  ),
                   BreezeWordmark(palette: palette, fontSize: 19),
                 ],
               ),

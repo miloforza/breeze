@@ -95,7 +95,7 @@ const breezePlayerMoves = <(IconData, String)>[
     'Shuffle and repeat moved in together. Keep tapping to switch.',
   ),
   (Icons.graphic_eq_rounded, 'The equalizer now lives right beside Next.'),
-  (Icons.timer_outlined, 'The sleep timer is up beside Like.'),
+  (Icons.timer_outlined, 'The sleep timer is at the top now.'),
   (
     Icons.speaker_group_rounded,
     'The button in the middle picks where your music plays.',

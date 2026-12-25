@@ -255,8 +255,8 @@ void main() {
       expect(at('big-player-tool-queue').right, lessThan(tester.getRect(output).left));
       expect(at('big-player-tool-together').left, greaterThan(tester.getRect(output).right));
       expect(find.byKey(const ValueKey('big-player-playon')), findsNothing);
-      // The timer is by the heart, away from the scrubber.
-      expect(at('big-player-tool-timer').right, lessThanOrEqualTo(at('big-player-like').left));
+      // The timer is at the top, away from the scrubber.
+      expect(at('big-player-tool-timer').bottom, lessThan(at('big-player-like').top));
       expect(at('big-player-tool-timer').bottom, lessThan(at('big-player-scrubber').top));
       await tester.pumpWidget(const SizedBox());
       h.dispose();

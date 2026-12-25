@@ -42,8 +42,8 @@ const aboutPortuguese = <String, String>{
       'Aleatório e repetir foram morar juntos. Continue tocando para trocar.',
   'The equalizer now lives right beside Next.':
       'O equalizador agora mora ao lado de Próxima.',
-  'The sleep timer is up beside Like.':
-      'O Timer está lá em cima, ao lado de Curtir.',
+  'The sleep timer is at the top now.':
+      'O timer de desligar agora fica lá em cima.',
   'The button in the middle picks where your music plays.':
       'O botão do meio escolhe onde a música toca.',
   'Download and Add to playlist? Hold the cover, or right-click it on a PC.':
