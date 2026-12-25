@@ -86,12 +86,23 @@ void main() {
     return ui;
   }
 
+  Future<void> hold(
+    WidgetTester tester, [
+    Duration long = const Duration(milliseconds: 5100),
+  ]) async {
+    final finger = await tester.startGesture(
+      tester.getCenter(find.byKey(const ValueKey('search-anime'))),
+    );
+    await tester.pump(long);
+    await finger.up();
+  }
+
   Future<void> ask(WidgetTester tester, BreezeUiController ui) async {
     for (var i = 0; i < 11; i++) {
       ui.registerWordmarkTap();
     }
     await step(tester);
-    await tester.longPress(find.byKey(const ValueKey('search-anime')));
+    await hold(tester);
     await step(tester);
     expect(ui.lookAsking, isTrue);
   }
@@ -112,19 +123,44 @@ void main() {
     tester,
   ) async {
     final ui = await open(tester);
-    final card = find.byKey(const ValueKey('search-anime'));
+    final felt = <Object?>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'HapticFeedback.vibrate') felt.add(call.arguments);
+        return null;
+      },
+    );
     for (var i = 0; i < 10; i++) {
       ui.registerWordmarkTap();
     }
     expect(ui.lookReady, isFalse);
     ui.registerWordmarkTap();
     expect(ui.lookReady, isTrue);
+    expect(felt, ['HapticFeedbackType.mediumImpact']);
     await tester.pump(const Duration(seconds: 61));
     expect(ui.lookReady, isFalse);
     await tester.pump();
-    await tester.longPress(card);
+    await hold(tester);
     await step(tester);
     expect(ui.lookAsking, isFalse);
+    await close(tester);
+  });
+
+  testWidgets('a short hold is not enough', (tester) async {
+    final ui = await open(tester);
+    for (var i = 0; i < 11; i++) {
+      ui.registerWordmarkTap();
+    }
+    await step(tester);
+    final finger = await tester.startGesture(
+      tester.getCenter(find.byKey(const ValueKey('search-anime'))),
+    );
+    await tester.pump(const Duration(milliseconds: 4800));
+    expect(ui.lookAsking, isFalse);
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(ui.lookAsking, isTrue);
+    await finger.up();
     await close(tester);
   });
 

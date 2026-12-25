@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart' show rootBundle;
+import 'package:flutter/services.dart' show HapticFeedback, rootBundle;
 import 'package:flutter/widgets.dart' show FocusScopeNode, GlobalKey;
 import '../../src/json.dart';
 import '../../src/parcel.dart';
@@ -52,6 +52,7 @@ mixin BreezeLook on ChangeNotifier {
   FocusScopeNode? lookScope;
 
   void readyLook() {
+    unawaited(HapticFeedback.mediumImpact());
     _ready?.cancel();
     _ready = Timer(lookWindow, () {
       _ready = null;

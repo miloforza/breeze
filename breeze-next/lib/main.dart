@@ -24,7 +24,8 @@ Future<void> main() async {
   final support = await getApplicationSupportDirectory();
   final exports =
       await getDownloadsDirectory() ??
-      await getApplicationDocumentsDirectory();
+      // A bare Linux may not know its folders.
+      await getApplicationDocumentsDirectory().catchError((_) => support);
   final locale = PlatformDispatcher.instance.locale;
   final app = await DesktopBreeze.boot(
     dataDir: support,

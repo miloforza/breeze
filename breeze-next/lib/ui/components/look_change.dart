@@ -196,6 +196,8 @@ class _LookChangeState extends State<LookChange> with TickerProviderStateMixin {
     _watched = true;
     SchedulerBinding.instance.addTimingsCallback(_timed);
     _time.value = LookTimes.start;
+    // Read now, or it would hold up what comes after the dark.
+    unawaited(_fetch(_cards()));
     setState(() => _stage = _Stage.playing);
     unawaited(_ticker.start());
   }
@@ -264,14 +266,22 @@ class _LookChangeState extends State<LookChange> with TickerProviderStateMixin {
     if (_worn) return;
     _worn = true;
     _ui.wearLook(_key, _art);
-    await Future.wait([
-      for (final c in cards)
-        if (c.context.mounted)
-          if (GenreCard.picture(c.context, c.card.art, c.place.height)
-              case final image?)
-            precacheImage(image, c.context, onError: (_, _) {}),
-    ]).timeout(const Duration(seconds: 3), onTimeout: () => const []);
+    await _fetch(cards);
   }
+
+  /// Reads the new pictures of [cards].
+  Future<void> _fetch(List<_Card> cards) => Future.wait([
+    for (final c in cards)
+      if (c.context.mounted)
+        if (GenreCard.picture(
+              c.context,
+              c.card.art,
+              c.place.height,
+              look: _art,
+            )
+            case final image?)
+          precacheImage(image, c.context, onError: (_, _) {}),
+  ]).timeout(const Duration(seconds: 3), onTimeout: () => const []);
 
   /// For whoever asked their device for less motion.
   Future<void> _calmly() async {

@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+import 'package:flutter/gestures.dart' show LongPressGestureRecognizer;
 import 'package:flutter/material.dart';
 import '../state/breeze_scope.dart';
 import '../../src/lyrics.dart' show foldAccents;
@@ -116,10 +118,16 @@ class GenreCard extends StatelessWidget {
   /// The picture for a card this high, or null when [art] has none. Decoded in
   /// a few steps of size, so a window being resized does not read it again for
   /// every pixel.
-  static ImageProvider? picture(BuildContext context, String? art, double high) {
+  /// [look] stands in for the pictures worn now.
+  static ImageProvider? picture(
+    BuildContext context,
+    String? art,
+    double high, {
+    Map<String, Uint8List>? look,
+  }) {
     final usual = _usual(art);
     if (!genreColors.containsKey(usual)) return null;
-    final look = BreezeScope.maybeOf(context)?.lookArt;
+    look ??= BreezeScope.maybeOf(context)?.lookArt;
     final other = look?[art] ?? look?[usual];
     final pixels = high * MediaQuery.devicePixelRatioOf(context);
     return ResizeImage(
@@ -193,7 +201,10 @@ class GenreTile extends StatelessWidget {
   final String? art;
   final Color color;
   final VoidCallback onTap;
+
+  /// After [hold], much longer than a usual long press.
   final VoidCallback? onHold;
+  static const hold = Duration(seconds: 5);
   const GenreTile({
     super.key,
     required this.id,
@@ -211,11 +222,22 @@ class GenreTile extends StatelessWidget {
       GenreCard(title: title, art: art, color: color),
       Material(
         type: MaterialType.transparency,
-        child: InkWell(
-          key: ValueKey(id),
-          onTap: onTap,
-          onLongPress: onHold,
-          borderRadius: BorderRadius.circular(14),
+        child: RawGestureDetector(
+          gestures: {
+            if (onHold != null)
+              LongPressGestureRecognizer:
+                  GestureRecognizerFactoryWithHandlers<
+                    LongPressGestureRecognizer
+                  >(
+                    () => LongPressGestureRecognizer(duration: hold),
+                    (it) => it.onLongPress = onHold,
+                  ),
+          },
+          child: InkWell(
+            key: ValueKey(id),
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(14),
+          ),
         ),
       ),
     ],

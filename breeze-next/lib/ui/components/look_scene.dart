@@ -37,6 +37,9 @@ const _early = [11.23, 11.51, 11.71];
 typedef _Spot = (double, double, double, double, double, double);
 typedef _Crack = (List<Offset>, double, double, double);
 
+/// Its lines by thickness, and how bright it is.
+typedef _Bolt = (Map<int, Path>, double);
+
 double _hash(int n) {
   n = (n ^ 0x3D4D51CB) & 0x7fffffff;
   n = (n * 48271 + 11) & 0x7fffffff;
@@ -356,10 +359,7 @@ class LookScene {
           c.drawLine(
             mid - dir * far,
             mid + dir * far,
-            Paint()
-              ..strokeWidth = 14 * hot
-              ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6)
-              ..color = red.withValues(alpha: .8 * hot),
+            _soft(mid, dir, 14 * hot, 6, red.withValues(alpha: .8 * hot)),
           );
           c.drawLine(
             mid - dir * far,
@@ -494,13 +494,17 @@ class LookScene {
         path.lineTo(q.dx, q.dy);
       }
     }
-    for (final (path, wide) in [(thin, 1.5), (thick, 2.5)]) {
-      Paint line(Color k, double w) => Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeJoin = StrokeJoin.bevel
-        ..strokeWidth = w
-        ..color = k;
-      c.drawPath(path, line(Colors.black.withValues(alpha: .92), wide + 1.6));
+    Paint line(Color k, double w) => Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeJoin = StrokeJoin.bevel
+      ..strokeWidth = w
+      ..color = k;
+    const widths = [1.5, 2.5];
+    for (final (i, path) in [thin, thick].indexed) {
+      c.drawPath(
+        path,
+        line(Colors.black.withValues(alpha: .92), widths[i] + 1.6),
+      );
       // Glass: one side of the crack catches the light.
       c.drawPath(
         path.shift(const Offset(1.1, 1.1)),
@@ -513,25 +517,59 @@ class LookScene {
           .9,
         ),
       );
-      if (heat > .02) {
-        c.drawPath(
-          path,
-          line(
-              const Color(
-                0xFFFF6A24,
-              ).withValues(alpha: (lite ? .34 : .62) * heat),
-              wide * 4,
-            )
-            ..maskFilter = lite
-                ? null
-                : const MaskFilter.blur(BlurStyle.normal, 5),
-        );
-        c.drawPath(
-          path,
-          line(const Color(0xFFFFE3B0).withValues(alpha: heat), wide * .9),
-        );
-      }
     }
+    if (heat <= .02) return;
+    final glow = const Color(
+      0xFFFF6A24,
+    ).withValues(alpha: (lite ? .34 : .62) * heat);
+    if (!lite) c.saveLayer(Offset.zero & s, _blurred(5));
+    for (final (i, path) in [thin, thick].indexed) {
+      c.drawPath(path, line(glow, widths[i] * 4));
+    }
+    if (!lite) c.restore();
+    for (final (i, path) in [thin, thick].indexed) {
+      c.drawPath(
+        path,
+        line(
+          const Color(0xFFFFE3B0).withValues(alpha: heat),
+          widths[i] * .9,
+        ),
+      );
+    }
+  }
+
+  /// Paints a straight line through [at] along [dir] as a blur would leave it,
+  /// without the work of one.
+  static Paint _soft(
+    Offset at,
+    Offset dir,
+    double wide,
+    double blur,
+    Color color,
+  ) {
+    final far = wide / 2 + blur * 2.6, side = Offset(-dir.dy, dir.dx) * far;
+    // How much of the line is left at [d] from its middle.
+    double left(double d) {
+      double sum(double x) => 1 / (1 + exp(-1.702 * x / blur));
+      return sum(d + wide / 2) - sum(d - wide / 2);
+    }
+
+    const n = 12;
+    return Paint()
+      ..strokeWidth = far * 2
+      ..shader = ui.Gradient.linear(
+        at - side,
+        at + side,
+        [
+          for (var i = 0; i <= n; i++)
+            color.withValues(
+              alpha: i == 0 || i == n
+                  ? 0
+                  : color.a * left(far * (2 * i / n - 1)),
+            ),
+        ],
+        [for (var i = 0; i <= n; i++) i / n],
+      );
   }
 
   /// The old cut, that nobody saw, comes alight from top to bottom.
@@ -594,7 +632,7 @@ class LookScene {
     } else if (bend < .004) {
       _picture(c, s, base, null);
     } else {
-      final mesh = _mesh(s, t, bend), split = bend * 7;
+      final split = bend * 7;
       final shader = ui.ImageShader(
         base,
         TileMode.clamp,
@@ -602,60 +640,33 @@ class LookScene {
         Matrix4.identity().storage,
         filterQuality: FilterQuality.medium,
       );
-      final all = (Offset.zero & s).inflate(60);
-      if (lite) {
-        c.drawRect(all, Paint()..color = Colors.black);
+      final meshes = _meshes(s, t, bend, [
+        // Red, green and blue each a little apart.
+        if (lite)
+          Color.from(alpha: 1, red: g[0], green: g[1], blue: g[2])
+        else ...[
+          Color.from(alpha: 1, red: g[0], green: 0, blue: 0),
+          Color.from(alpha: 1, red: 0, green: g[1], blue: 0),
+          Color.from(alpha: 1, red: 0, green: 0, blue: g[2]),
+        ],
+      ]);
+      c.drawRect(
+        (Offset.zero & s).inflate(60),
+        Paint()..color = Colors.black,
+      );
+      for (final (i, mesh) in meshes.indexed) {
+        c.save();
+        if (!lite) c.translate((i - 1) * split, (i - 1) * split * -.25);
         c.drawVertices(
           mesh,
-          BlendMode.srcOver,
+          BlendMode.modulate,
           Paint()
             ..shader = shader
-            ..colorFilter = ColorFilter.matrix([
-              g[0],
-              0,
-              0,
-              0,
-              0,
-              0,
-              g[1],
-              0,
-              0,
-              0,
-              0,
-              0,
-              g[2],
-              0,
-              0,
-              0,
-              0,
-              0,
-              1,
-              0,
-            ]),
+            ..blendMode = lite ? BlendMode.srcOver : BlendMode.plus,
         );
-      } else {
-        // Red, green and blue each a little apart.
-        c.saveLayer(all, Paint());
-        c.drawRect(all, Paint()..color = Colors.black);
-        for (var i = 0; i < 3; i++) {
-          final m = List<double>.filled(20, 0)
-            ..[i * 5 + i] = g[i]
-            ..[18] = 1;
-          c.save();
-          c.translate((i - 1) * split, (i - 1) * split * -.25);
-          c.drawVertices(
-            mesh,
-            BlendMode.srcOver,
-            Paint()
-              ..shader = shader
-              ..colorFilter = ColorFilter.matrix(m)
-              ..blendMode = BlendMode.plus,
-          );
-          c.restore();
-        }
         c.restore();
+        mesh.dispose();
       }
-      mesh.dispose();
       shader.dispose();
     }
     c.restore();
@@ -709,11 +720,8 @@ class LookScene {
       c.drawLine(
         mid - dir * s.longestSide,
         mid + dir * s.longestSide,
-        Paint()
-          ..blendMode = BlendMode.plus
-          ..strokeWidth = 95
-          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 38)
-          ..color = Colors.white.withValues(alpha: .85 * blade),
+        _soft(mid, dir, 95, 38, Colors.white.withValues(alpha: .85 * blade))
+          ..blendMode = BlendMode.plus,
       );
     }
     for (final (at, x, y, _, _, _) in _spots) {
@@ -733,7 +741,8 @@ class LookScene {
     p ?? (Paint()..filterQuality = FilterQuality.medium),
   );
 
-  ui.Vertices _mesh(Size s, double t, double a) {
+  /// The bent screen, once in each of [tints].
+  List<ui.Vertices> _meshes(Size s, double t, double a, List<Color> tints) {
     final cols = (s.width / 30).ceil(),
         rows = (s.height / (lite ? 14 : 8)).ceil(),
         beat = (t * 15).floor(),
@@ -808,12 +817,17 @@ class LookScene {
         }
       }
     }
-    return ui.Vertices.raw(
-      ui.VertexMode.triangles,
-      at,
-      textureCoordinates: tex,
-      indices: idx,
-    );
+    return [
+      for (final tint in tints)
+        ui.Vertices.raw(
+          ui.VertexMode.triangles,
+          at,
+          textureCoordinates: tex,
+          colors: Int32List(at.length ~/ 2)
+            ..fillRange(0, at.length ~/ 2, tint.toARGB32()),
+          indices: idx,
+        ),
+    ];
   }
 
   void _sign(Canvas c, Size s, double t) {
@@ -927,6 +941,7 @@ class LookScene {
   }
 
   void _bolts(Canvas c, Size s, double t) {
+    final sky = <_Bolt>[];
     final mid = s.center(Offset.zero),
         dir = _along(s),
         w = s.width,
@@ -980,7 +995,7 @@ class LookScene {
           ? .75 * (1 - _in(age, .19, .46))
           : (1 - .55 * _in(age, .08, .15));
       _bolt(
-        c,
+        sky,
         again ? shape : seed,
         a,
         b,
@@ -1025,7 +1040,7 @@ class LookScene {
             ),
             turn = _hash(beat * 11 + k) * 2 * pi;
         _bolt(
-          c,
+          sky,
           beat * 7 + k,
           a,
           a +
@@ -1038,10 +1053,12 @@ class LookScene {
         );
       }
     }
+    _flash(c, s, sky);
   }
 
+  /// Adds one to [sky], to be drawn by [_flash].
   void _bolt(
-    Canvas c,
+    List<_Bolt> sky,
     int seed,
     Offset a,
     Offset b,
@@ -1096,44 +1113,73 @@ class LookScene {
     }
 
     run(a, b, width, 2, grow);
-    void pass(double wide, Color color, double blur) {
-      final p = Paint()
-        ..strokeCap = StrokeCap.round
-        ..color = color;
-      if (blur > 0) p.maskFilter = MaskFilter.blur(BlurStyle.normal, blur);
-      // Joined by thickness, so the glow is a few drawings and not hundreds.
-      final by = <int, Path>{};
-      for (final (a, b, w) in lines) {
-        (by[(w * 2).ceil()] ??= Path())
-          ..moveTo(a.dx, a.dy)
-          ..lineTo(b.dx, b.dy);
+    // Joined by thickness, so it is a few drawings and not hundreds.
+    final by = <int, Path>{};
+    for (final (a, b, w) in lines) {
+      (by[(w * 2).ceil()] ??= Path())
+        ..moveTo(a.dx, a.dy)
+        ..lineTo(b.dx, b.dy);
+    }
+    sky.add((by, force));
+  }
+
+  static Paint _blurred(double blur) => Paint()
+    ..imageFilter = ui.ImageFilter.blur(
+      sigmaX: blur,
+      sigmaY: blur,
+      tileMode: TileMode.decal,
+    );
+
+  /// All that strikes now. A blur is the dearest thing here, so there are two
+  /// for all of it, only as large as they must be.
+  void _flash(Canvas c, Size s, List<_Bolt> sky) {
+    if (sky.isEmpty) return;
+    void pass(double wide, double blur, Color Function(double force) color) {
+      if (blur > 0) {
+        Rect? all;
+        for (final (by, _) in sky) {
+          for (final path in by.values) {
+            all = all?.expandToInclude(path.getBounds()) ?? path.getBounds();
+          }
+        }
+        final seen = (all ?? Rect.zero)
+            .inflate(wide * 3 + blur * 3)
+            .intersect((Offset.zero & s).inflate(blur * 3));
+        if (seen.isEmpty) return;
+        c.saveLayer(seen, _blurred(blur));
       }
-      by.forEach(
-        (w, path) => c.drawPath(
-          path,
-          p
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = w / 2 * wide,
-        ),
-      );
+      for (final (by, force) in sky) {
+        final p = Paint()
+          ..strokeCap = StrokeCap.round
+          ..style = PaintingStyle.stroke
+          ..color = color(force);
+        by.forEach(
+          (w, path) => c.drawPath(path, p..strokeWidth = w / 2 * wide),
+        );
+      }
+      if (blur > 0) c.restore();
     }
 
     if (lite) {
-      pass(4.5, red.withValues(alpha: .22 * force), 0);
-      pass(2.6, const Color(0xFFFF1F38).withValues(alpha: .40 * force), 0);
+      pass(4.5, 0, (f) => red.withValues(alpha: .22 * f));
+      pass(2.6, 0, (f) => const Color(0xFFFF1F38).withValues(alpha: .40 * f));
     } else {
-      pass(7, red.withValues(alpha: .30 * force), 16);
-      pass(3.2, const Color(0xFFFF1F38).withValues(alpha: .75 * force), 4);
+      pass(7, 16, (f) => red.withValues(alpha: .30 * f));
+      pass(3.2, 4, (f) => const Color(0xFFFF1F38).withValues(alpha: .75 * f));
     }
-    pass(1.7, const Color(0xFFFF4458).withValues(alpha: min(1, .3 + force)), 0);
+    pass(
+      1.7,
+      0,
+      (f) => const Color(0xFFFF4458).withValues(alpha: min(1, .3 + f)),
+    );
     pass(
       .75,
-      Color.lerp(
+      0,
+      (f) => Color.lerp(
         red,
         Colors.white,
-        .5 + .5 * force,
-      )!.withValues(alpha: min(1, .2 + force)),
-      0,
+        .5 + .5 * f,
+      )!.withValues(alpha: min(1, .2 + f)),
     );
   }
 
@@ -1154,6 +1200,7 @@ class LookScene {
         mid = s.center(Offset.zero);
     final some = (cards.length / (lite ? 3 : 8)).ceil();
     for (var pass = 0; pass < 2; pass++) {
+      final sky = <_Bolt>[];
       for (final (i, r) in cards.indexed) {
         if (halved.contains(i)) continue;
         final gone = _first[i];
@@ -1279,7 +1326,7 @@ class LookScene {
         if (full > .45 && t < _hush && i % some == 0) {
           final turn = _hash(beat ~/ 3 * 7 + i) * 2 * pi;
           _bolt(
-            c,
+            sky,
             beat ~/ 3 * 13 + i,
             at,
             at + Offset(cos(turn) * r.width * .62, sin(turn) * r.height * .72),
@@ -1290,6 +1337,7 @@ class LookScene {
           );
         }
       }
+      _flash(c, s, sky);
     }
   }
 
