@@ -209,6 +209,21 @@ void main() {
       await app.dispose();
     });
 
+    test('lyrics of another edition are dropped once the length is known', () async {
+      final engine = Engine();
+      final app = await _boot(dir, engine);
+      final ui = app.ui;
+      ui.updateSearch(query: 'Nickelback', scope: Scope.catalog);
+      await _until(() => ui.filteredSearchResults().isNotEmpty, 'results');
+      await ui.playTrack(ui.filteredSearchResults().first);
+      await _until(() => ui.lyrics?.lines.isNotEmpty ?? false, 'timed lyrics');
+      // The recording turns out to be a long video: the album timing is off.
+      engine.signals.add(AudioEvent(engine.generation, Signal.duration, const Duration(seconds: 300)));
+      await _until(() => ui.lyrics != null && ui.lyrics!.lines.isEmpty, 'untimed');
+      expect(ui.lyrics!.plain, contains('Never made it'));
+      await app.dispose();
+    });
+
     test('library, settings, queue position and lyrics delay persist across restart', () async {
       final engine = Engine();
       var app = await _boot(dir, engine);

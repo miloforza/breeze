@@ -1171,7 +1171,12 @@ class DesktopBreeze {
     ui.setLyrics(null);
   }
 
-  void _findLyrics(Track track) {
+  /// The queue entry whose lyrics were asked for again by its played length.
+  String? _remeasured;
+
+  /// [length], in seconds, is what the player measured, where that differs
+  /// from what the catalogue said.
+  void _findLyrics(Track track, {num? length}) {
     _lyricsToken.cancel();
     final token = _lyricsToken = CancelToken();
     ui.setLyrics(null);
@@ -1180,7 +1185,9 @@ class DesktopBreeze {
       try {
         final timing = await db.timing(track.id);
         final found = await lyrics.lookup(
-          track,
+          length == null
+              ? track
+              : Track.fromJson({...track.toJson(), 'duration': length}),
           delay: timing?['delay'] as num? ?? 0,
           versionId: timing?['versionId'] as int? ?? 0,
           token: token,
@@ -1342,6 +1349,20 @@ class DesktopBreeze {
     final tl = container.read(queueProvider);
     extras.onPlayback(state, tl);
     if (track == null) return;
+    // Lyrics are matched by length, so a song listed without one, or with
+    // another edition's, is looked up again once the player has measured it.
+    final length = state.duration.inSeconds;
+    if (track.kind == 'music' &&
+        ui.remote == null &&
+        state.phase == Phase.playing &&
+        length > 0 &&
+        (length - track.duration).abs() > 3 &&
+        // Some players report double the length of certain streams.
+        (track.duration <= 0 || length < track.duration * 1.8) &&
+        _remeasured != tl.current?.queueId) {
+      _remeasured = tl.current?.queueId;
+      _findLyrics(track, length: length);
+    }
     // A queue saved from last time changes nothing when it starts playing.
     if (state.phase == Phase.playing) _maybeRefill(tl);
     // Warm up the next track's stream URL once the current track is flowing,
