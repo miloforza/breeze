@@ -4,6 +4,9 @@ import android.app.Activity
 import android.app.KeyguardManager
 import android.content.Intent
 import android.graphics.Color
+import androidx.core.graphics.drawable.RoundedBitmapDrawableFactory
+import android.graphics.drawable.GradientDrawable
+import android.graphics.Bitmap
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -177,14 +180,53 @@ class LockScreenPlayerActivity : Activity() {
         val key = "${s.id}|${s.artwork}"
         if (key != artKey) {
             artKey = key
-            v<View>(R.id.lock_artwork).visibility = View.GONE
+            v<View>(R.id.lock_artwork).visibility = View.INVISIBLE
             v<View>(R.id.lock_fallback_mark).visibility = View.VISIBLE
+            v<View>(R.id.lock_root).setBackgroundResource(R.drawable.bg_lock_fallback)
             Artwork.load(s.artwork, 1080) { bitmap ->
                 if (bitmap == null || key != artKey || isDestroyed) return@load
-                v<ImageView>(R.id.lock_artwork).run { setImageBitmap(bitmap); visibility = View.VISIBLE }
+                showCover(bitmap)
                 v<View>(R.id.lock_fallback_mark).visibility = View.GONE
             }
         }
+    }
+
+    /** A rounded square cover, on a background tinted with its colours. */
+    private fun showCover(bitmap: Bitmap) {
+        val side = minOf(bitmap.width, bitmap.height)
+        val square = Bitmap.createBitmap(bitmap, (bitmap.width - side) / 2, (bitmap.height - side) / 2, side, side)
+        v<ImageView>(R.id.lock_artwork).run {
+            setImageDrawable(RoundedBitmapDrawableFactory.create(resources, square).apply {
+                cornerRadius = side * 0.06f
+                setAntiAlias(true)
+            })
+            visibility = View.VISIBLE
+        }
+        v<View>(R.id.lock_root).background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, tints(square))
+    }
+
+    /** The cover's strongest colour, dark enough for white text on it. */
+    private fun tints(cover: Bitmap): IntArray {
+        val small = Bitmap.createScaledBitmap(cover, 24, 24, true)
+        var red = 0f
+        var green = 0f
+        var blue = 0f
+        var total = 0f
+        val hsv = FloatArray(3)
+        for (x in 0 until small.width) for (y in 0 until small.height) {
+            val c = small.getPixel(x, y)
+            Color.colorToHSV(c, hsv)
+            // Colourful pixels count for far more than greys and blacks.
+            val weight = 0.02f + hsv[1] * hsv[1] * hsv[2]
+            red += Color.red(c) * weight
+            green += Color.green(c) * weight
+            blue += Color.blue(c) * weight
+            total += weight
+        }
+        Color.RGBToHSV((red / total).toInt(), (green / total).toInt(), (blue / total).toInt(), hsv)
+        val saturation = minOf(0.75f, hsv[1] * 1.2f)
+        fun shade(value: Float) = Color.HSVToColor(floatArrayOf(hsv[0], saturation, value))
+        return intArrayOf(shade(0.46f), shade(0.24f), shade(0.08f))
     }
 
     private fun renderClock() {
