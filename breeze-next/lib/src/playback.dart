@@ -31,11 +31,16 @@ class AudioSource {
   final String mimeType, client;
   final int sampleRate, channels, itag;
 
+  /// How many dB louder than its normal level YouTube finds this song, or
+  /// null when nobody told.
+  final double? loudness;
+
   /// A stream without an end: it is not waited for to tell its length.
   final bool live;
   const AudioSource(
     this.uri, {
     this.live = false,
+    this.loudness,
     this.mimeType = '',
     this.client = '',
     this.sampleRate = 0,

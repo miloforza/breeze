@@ -1159,7 +1159,14 @@ class BreezeUiController extends ChangeNotifier
 
   Future<void> playTrack(Track track, {List<Track>? contextTracks}) async {
     if (!_liveAllowed(track)) return;
-    final list = contextTracks ?? [track];
+    final whole = contextTracks ?? [track];
+    // The rest of a list comes along without what is blocked. Where that is
+    // all of it, such as a blocked artist's own album, it was chosen.
+    final wanted = [
+      for (final t in whole)
+        if (t.id == track.id || !blocks.blocks(t)) t,
+    ];
+    final list = wanted.length < 2 && blocks.blocks(track) ? whole : wanted;
     final idx = list.indexWhere((t) => t.id == track.id);
     final entries = [for (final t in list) QueueEntry(t)];
     if (await _relay('play', {
@@ -1291,12 +1298,14 @@ class BreezeUiController extends ChangeNotifier
     _settingsChanged();
   }
 
-  /// The single mode button on the notification and lock screen:
+  /// The single mode button in the player, the notification and lock screen:
   /// off → repeat one → repeat all → shuffle → off.
   void cyclePlaybackMode() {
     if (shuffle) {
       toggleShuffle();
-      setRepeatMode(BreezeRepeatMode.off);
+      if (repeatMode != BreezeRepeatMode.off) {
+        setRepeatMode(BreezeRepeatMode.off);
+      }
       return;
     }
     switch (repeatMode) {

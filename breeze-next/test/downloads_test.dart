@@ -24,6 +24,7 @@ class _Links implements SourceResolver {
     return AudioSource(
       Uri.parse('https://audio.example/${track.id}'),
       cacheKey: '${track.id}:251',
+      loudness: 6.12,
     );
   }
 }
@@ -453,11 +454,15 @@ void main() {
     final offline = OfflineFirst(r.files, r.db, r.links);
     final source = await offline.resolve(_track(1), Quality.high, CancelToken());
     expect(source.uri.isScheme('file'), isTrue);
+    expect(source.loudness, 6.12, reason: 'kept with the download');
     expect(r.links.calls, before);
 
     await r.files.fileFor(_track(1).id).delete();
     final online = await offline.resolve(_track(1), Quality.high, CancelToken());
     expect(online.uri.isScheme('https'), isTrue);
+    r.ui.removeDownload(_track(1));
+    await r.settle();
+    expect(await r.db.loudness(_track(1).id), isNull);
   });
 
   testWidgets('Available offline removes one song or a selection', (tester) async {

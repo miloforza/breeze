@@ -7,6 +7,7 @@ import '../theme/glass_backdrop.dart';
 import '../theme/glass_surface.dart';
 import '../theme/tokens.dart';
 import 'artwork_box.dart';
+import 'mode_button.dart';
 import 'chapter_widgets.dart';
 import 'station_widgets.dart';
 
@@ -281,17 +282,11 @@ class _FloatingPlayerPillState extends State<FloatingPlayerPill> {
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           if (!compactDesktop)
-                            IconButton(
-                              onPressed: ui.toggleShuffle,
-                              icon: Icon(
-                                Icons.shuffle_rounded,
-                                size: 18,
-                                color: ui.shuffle
-                                    ? palette.accent
-                                    : palette.ink.withValues(alpha: 0.78),
-                              ),
-                              visualDensity: VisualDensity.compact,
-                              tooltip: t('Shuffle'),
+                            PlaybackModeButton(
+                              key: const ValueKey('desktop-pill-mode'),
+                              ui: ui,
+                              size: 18,
+                              compact: true,
                             ),
                           IconButton(
                             onPressed: () => unawaited(ui.previousTrack()),
@@ -331,21 +326,8 @@ class _FloatingPlayerPillState extends State<FloatingPlayerPill> {
                             ),
                             tooltip: t('Next'),
                           ),
-                          if (!compactDesktop)
-                            IconButton(
-                              onPressed: ui.cycleRepeat,
-                              icon: Icon(
-                                ui.repeatMode == BreezeRepeatMode.one
-                                    ? Icons.repeat_one_rounded
-                                    : Icons.repeat_rounded,
-                                size: 18,
-                                color: ui.repeatMode != BreezeRepeatMode.off
-                                    ? palette.accent
-                                    : palette.ink.withValues(alpha: 0.78),
-                              ),
-                              visualDensity: VisualDensity.compact,
-                              tooltip: t('Repeat'),
-                            ),
+                          // Keeps play in the middle, over the time.
+                          if (!compactDesktop) const SizedBox(width: 40),
                         ],
                       ),
                     ),

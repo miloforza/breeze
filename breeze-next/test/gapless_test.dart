@@ -183,24 +183,46 @@ void main() {
     queue.replace(
       Timeline([
         ...app.container.read(queueProvider).entries,
-        entry(5),
+        entry(5, origin: Origin.manual),
         entry(6, origin: Origin.autoplay),
         entry(7, origin: Origin.autoplay),
+        entry(8),
       ]),
     );
     List<String> next() =>
         app.ui.localTimeline.upcoming.map((e) => e.track.title).toList();
     app.ui.blockArtist(song(6));
     await pumpEventQueue();
-    expect(next(), ['Song 5', 'Song 7']);
+    expect(next(), ['Song 5', 'Song 7', 'Song 8']);
     expect(app.extras.allowed([song(6), song(7)]).single.title, 'Song 7');
     app.ui.blockSong(song(5));
     expect(next(), contains('Song 5'), reason: 'added on purpose');
+    app.ui.blockSong(song(8));
+    expect(next(), isNot(contains('Song 8')), reason: 'came with a list');
     app.ui.blockSong(song(1));
     await until(() => app.ui.localTrack?.id != song(1).id, 'moved on');
     app.ui.runToastAction();
     expect(app.ui.blocks.blocks(song(1)), isFalse);
     expect(app.ui.blocks.artists.single.name, 'Artist 6');
+  });
+
+  test('a list comes along without what is blocked', () async {
+    await boot();
+    app.ui
+      ..blockArtist(song(2))
+      ..blockSong(song(3));
+    List<String> all() =>
+        app.ui.localTimeline.entries.map((e) => e.track.title).toList();
+    final list = [song(1), song(2), song(3), song(4)];
+    await app.ui.playTrack(song(1), contextTracks: list);
+    expect(all().take(2), ['Song 1', 'Song 4']);
+    expect(all(), isNot(contains('Song 2')));
+    await app.ui.playTrack(song(2), contextTracks: list);
+    expect(app.ui.localTrack?.title, 'Song 2', reason: 'chosen');
+    expect(all(), isNot(contains('Song 3')));
+    // All of it blocked, as an artist's own page is.
+    await app.ui.playTrack(song(3), contextTracks: [song(2), song(3)]);
+    expect(all().take(2), ['Song 2', 'Song 3']);
   });
 
   test('listening fills Replay, also after a restart', () async {

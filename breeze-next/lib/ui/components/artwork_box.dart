@@ -41,6 +41,10 @@ class BreezeArtworkBox extends StatelessWidget {
   /// size fits, as for the many middle-sized covers on a TV.
   final int? decodeHeight;
 
+  /// For the player's large cover: on a sharp screen it is shown at about a
+  /// thousand pixels, so it asks for that many instead of the usual 544.
+  final bool sharp;
+
   /// Shows the album's moving cover over the picture where there is one.
   final bool moving;
 
@@ -54,6 +58,7 @@ class BreezeArtworkBox extends StatelessWidget {
     this.loadNetworkImage = true,
     this.decodeHeight,
     this.moving = false,
+    this.sharp = false,
   });
 
   @override
@@ -121,29 +126,48 @@ class BreezeArtworkBox extends StatelessWidget {
     final plain = largeArt(rawThumb, decode ?? 544);
     // A song played from a video has the video's still for a cover.
     final still = videoStill(rawThumb, small: (decode ?? 544) <= _small);
-    final thumb = still == null || _noSharp.contains(still) ? plain : still;
+    final large = sharp && MediaQuery.devicePixelRatioOf(context) > 1.5;
+    final full = large ? 1080 : 544;
+    final thumb = still == null || _noSharp.contains(still)
+        ? (large ? largeArt(rawThumb, full) : plain)
+        : still;
     final reduced = BreezeTokens.isReducedMotion(context);
     Widget visual = fallback;
     final saved = offline[track?.id];
     if (saved != null) {
       visual = Image.file(
         saved,
-        cacheHeight: decode,
+        cacheHeight: decode ?? full,
         key: ValueKey('art-offline-${track?.id}'),
         fit: BoxFit.cover,
         filterQuality: FilterQuality.medium,
         errorBuilder: (_, _, _) => fallback,
       );
     } else if (loadNetworkImage && thumb.startsWith('https://')) {
+      // The usual size is often there already, from the list or the bar.
+      final Widget under = large && thumb != plain
+          ? Stack(
+              fit: StackFit.expand,
+              children: [
+                fallback,
+                Image.network(
+                  plain,
+                  fit: BoxFit.cover,
+                  filterQuality: FilterQuality.medium,
+                  errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                ),
+              ],
+            )
+          : fallback;
       visual = Image.network(
         thumb,
         // A still is wide; whole, it would take four times a cover's memory.
-        cacheHeight: decode ?? (thumb == still ? 544 : null),
+        cacheHeight: decode ?? (thumb == still ? (large ? 720 : 544) : null),
         key: ValueKey('art-$thumb'),
         fit: BoxFit.cover,
         filterQuality: FilterQuality.medium,
         errorBuilder: (_, error, _) {
-          if (thumb != still) return fallback;
+          if (thumb != still) return under;
           // Only a real "not there" is remembered, not a lost connection.
           if (error is NetworkImageLoadException) _noSharp.add(thumb);
           return Image.network(
@@ -156,12 +180,12 @@ class BreezeArtworkBox extends StatelessWidget {
         },
         frameBuilder: (_, child, frame, wasSync) {
           if (wasSync || reduced) {
-            return frame != null || wasSync ? child : fallback;
+            return frame != null || wasSync ? child : under;
           }
           return Stack(
             fit: StackFit.expand,
             children: [
-              fallback,
+              under,
               AnimatedOpacity(
                 opacity: frame != null ? 1.0 : 0.0,
                 duration: const Duration(milliseconds: 260),

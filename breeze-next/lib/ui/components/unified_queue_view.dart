@@ -15,10 +15,14 @@ class UnifiedQueueView extends StatefulWidget {
   final bool compact;
   final bool loadNetworkImage;
 
+  /// What floats over the end of the list, which scrolls on behind it.
+  final double bottomInset;
+
   const UnifiedQueueView({
     super.key,
     this.compact = false,
     this.loadNetworkImage = true,
+    this.bottomInset = 0,
   });
 
   @override
@@ -347,7 +351,7 @@ class _UnifiedQueueViewState extends State<UnifiedQueueView> {
           ),
         ),
         SliverPadding(
-          padding: EdgeInsets.fromLTRB(side, 0, side, 8),
+          padding: EdgeInsets.fromLTRB(side, 0, side, 8 + widget.bottomInset),
           sliver: SliverReorderableList(
             itemCount: loading ? 0 : upcoming.length,
             onReorder: (from, to) => _reorder(ui, upcoming, from, to),

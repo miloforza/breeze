@@ -425,6 +425,10 @@ class StreamResolver implements SourceResolver {
       client: '${choice.format['client'] ?? ''}',
       sampleRate: int.tryParse('${choice.format['audioSampleRate']}') ?? 0,
       channels: integer(choice.format['audioChannels']),
+      loudness: switch (choice.format['loudnessDb']) {
+        final num v when v.isFinite => v.toDouble(),
+        _ => null,
+      },
       itag: int.tryParse(itag ?? '') ?? 0,
       cacheKey: itag == null
           ? ''

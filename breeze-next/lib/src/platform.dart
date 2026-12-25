@@ -67,6 +67,9 @@ class Download {
 abstract interface class DownloadIndex {
   Future<Download?> download(String id);
   Future<void> saveDownload(Download entry);
+
+  /// [AudioSource.loudness] of a downloaded song, or null when never told.
+  Future<double?> loudness(String id);
 }
 
 class OfflineFirst implements SourceResolver {
@@ -91,7 +94,12 @@ class OfflineFirst implements SourceResolver {
           ? await files.complete(track.id, entry.bytes)
           : null;
       if (uri != null) {
-        return AudioSource(uri, label: 'Offline', client: 'offline');
+        return AudioSource(
+          uri,
+          label: 'Offline',
+          client: 'offline',
+          loudness: await store.loudness(track.id),
+        );
       }
       if (!(away?.call() ?? false)) {
         await store.saveDownload(

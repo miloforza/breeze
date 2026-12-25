@@ -8,6 +8,7 @@ import 'breeze_next.dart';
 import 'desktop/app_menu.dart';
 import 'desktop/desktop_app.dart';
 import 'desktop/window_state.dart';
+import 'ios/ios_app.dart';
 
 /// Started by Android's WorkManager, without a screen, to finish downloads.
 @pragma('vm:entry-point')
@@ -16,6 +17,7 @@ Future<void> breezeDownloadWorker() => runDownloadWorker();
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   if (Platform.isAndroid) return runBreezeAndroid();
+  if (Platform.isIOS) return runBreezeIos();
   MediaKitAudioEngine.ensureInitialized();
   useSystemSqlite();
   // Room for about fifty large covers.

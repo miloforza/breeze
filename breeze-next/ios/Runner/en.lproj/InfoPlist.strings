@@ -1,0 +1,4 @@
+NSCameraUsageDescription = "Breeze uses the camera to scan Breeze Together and sign-in codes.";
+NSPhotoLibraryUsageDescription = "Breeze lets you choose a photo for your profile.";
+NSFaceIDUsageDescription = "Breeze uses Face ID before showing your backup codes.";
+NSPhotoLibraryAddUsageDescription = "Breeze saves the pictures you share to your photos.";

@@ -457,6 +457,7 @@ class InnerTubeExtractor {
         'client': ?client,
         'audioSampleRate': ?f['audioSampleRate'],
         'audioChannels': ?f['audioChannels'],
+        'loudnessDb': ?f['loudnessDb'],
       };
       if (!drc && !isAutoDub) {
         clean.add(row);

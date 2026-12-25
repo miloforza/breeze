@@ -71,10 +71,19 @@ class _BreezeGlassSheetOverlayState extends State<BreezeGlassSheetOverlay> {
   }
 
   void _letGo(BreezeUiController ui, double speed) {
-    final away = _drag.value > 90 || speed > 420;
+    // Where a throw would carry it counts, not only where the finger left it.
+    final away = _drag.value + speed * 0.2 > 90;
     _held = false;
     _drag.value = 0;
     if (away) ui.closeSheet();
+  }
+
+  /// The finger left a sheet that came along. True when that was so: iOS would
+  /// bounce the content first, and tell of the end only after it.
+  bool _thrown(BreezeUiController ui, double speed) {
+    if (!_held) return false;
+    _letGo(ui, speed);
+    return true;
   }
 
   /// A drag that starts with its content at the top takes the sheet along,
@@ -239,6 +248,7 @@ class _BreezeGlassSheetOverlayState extends State<BreezeGlassSheetOverlay> {
                                                               at.minScrollExtent)
                                                   ? _pull(by)
                                                   : by,
+                                              (speed) => _thrown(ui, speed),
                                             ),
                                             child: RepaintBoundary(
                                               child: _SheetBody(
@@ -268,11 +278,18 @@ class _BreezeGlassSheetOverlayState extends State<BreezeGlassSheetOverlay> {
 /// Lets the sheet take a finger's movement before its content scrolls.
 class _SheetPhysics extends ScrollPhysics {
   final double Function(ScrollMetrics at, double by) take;
-  const _SheetPhysics(this.take, {super.parent});
+  final bool Function(double speed) thrown;
+  const _SheetPhysics(this.take, this.thrown, {super.parent});
 
   @override
   _SheetPhysics applyTo(ScrollPhysics? ancestor) =>
-      _SheetPhysics(take, parent: buildParent(ancestor));
+      _SheetPhysics(take, thrown, parent: buildParent(ancestor));
+
+  @override
+  Simulation? createBallisticSimulation(ScrollMetrics position, double velocity) =>
+      thrown(-velocity)
+      ? null
+      : super.createBallisticSimulation(position, velocity);
 
   @override
   double applyPhysicsToUserOffset(ScrollMetrics position, double offset) {

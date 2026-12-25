@@ -4,6 +4,7 @@ import '../../src/models.dart';
 import '../../src/platform.dart' show Download, DownloadStatus;
 import '../../src/smart_downloads.dart' show smartCaps;
 import '../components/context_menu.dart';
+import '../components/download_tap.dart';
 import '../components/glass_menu.dart';
 import '../components/artwork_box.dart';
 import '../components/swipe_actions.dart';
@@ -53,29 +54,11 @@ class _BreezeOfflineScreenState extends State<BreezeOfflineScreen> {
       for (final d in ui.downloads)
         if (_selected!.contains(d.track.id)) d.track,
     ];
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(
-          t('Remove {count} downloads?', {'count': tracks.length}),
-        ),
-        content: Text(
-          t('They stay in your likes and playlists, and can be downloaded again.'),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(t('Cancel')),
-          ),
-          FilledButton(
-            key: const ValueKey('offline-confirm-remove'),
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(t('Remove')),
-          ),
-        ],
-      ),
+    final ok = await confirmRemoveDownloads(
+      context,
+      t('Remove {count} downloads?', {'count': tracks.length}),
     );
-    if (ok != true || !mounted) return;
+    if (!ok || !mounted) return;
     ui.removeDownloads(tracks);
     setState(() => _selected = null);
   }
@@ -443,6 +426,8 @@ class _BreezeStorageOptionsState extends State<BreezeStorageOptions> {
             ui.wifiOnlyDownloads,
             ui.setWifiOnlyDownloads,
           ),
+        ],
+        if (phone != null && ui.onCacheAudioChanged != null) ...[
           option(
             'settings-cache',
             t('Keep recently played audio'),

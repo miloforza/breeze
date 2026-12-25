@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../../src/catalog.dart' show animeGenre;
 import '../../src/models.dart';
@@ -207,7 +208,8 @@ class _BreezeSearchScreenState extends State<BreezeSearchScreen> {
     final own = state.scope == Scope.library;
     final playlists = ui.searchedPlaylists();
 
-    final head = <Widget>[
+    // Stays in place; only what is found scrolls.
+    final top = <Widget>[
           Text(t('Search'), style: Theme.of(context).textTheme.headlineMedium),
           const SizedBox(height: 12),
           // Search input
@@ -221,14 +223,13 @@ class _BreezeSearchScreenState extends State<BreezeSearchScreen> {
             },
             onTapOutside: (_) {
               widget.quiet?.value = true;
-              // Later, so what is being pressed does not move away.
-              if (_textController.text.isEmpty) {
-                Timer(const Duration(milliseconds: 300), () {
-                  if (mounted && _textController.text.isEmpty) {
-                    ui.clearSuggestions();
-                  }
-                });
-              }
+              // Later, so what is being pressed is still there.
+              final asked = _textController.text;
+              Timer(const Duration(milliseconds: 300), () {
+                if (mounted && _textController.text == asked) {
+                  ui.clearSuggestions();
+                }
+              });
             },
             controller: _textController,
             focusNode: widget.searchFocusNode ?? _focus,
@@ -292,10 +293,6 @@ class _BreezeSearchScreenState extends State<BreezeSearchScreen> {
               isDense: true,
             ),
           )),
-          SearchSuggestions(
-            loadNetworkImage: widget.loadNetworkImage,
-            onChosen: () => widget.quiet?.value = true,
-          ),
           const SizedBox(height: 10),
           BreezeGlassTabs(
             height: 40,
@@ -313,7 +310,8 @@ class _BreezeSearchScreenState extends State<BreezeSearchScreen> {
               ui.updateSearch(scope: scope);
             },
           ),
-          const SizedBox(height: 16),
+    ];
+    final head = <Widget>[
           if (isYouTubeUrl && ui.onImportLink != null) ...[
             InkWell(
               key: const ValueKey('search-import-link'),
@@ -491,10 +489,16 @@ class _BreezeSearchScreenState extends State<BreezeSearchScreen> {
         own || hasQuery && (!ui.searchLoading || results.isNotEmpty)
         ? results
         : const <Track>[];
+    final side = widget.wide ? 28.0 : 16.0;
     // Built as they come into view: there may be hundreds of results.
-    return NotificationListener<ScrollNotification>(
+    final list = NotificationListener<ScrollNotification>(
       onNotification: (notification) {
         if (notification.metrics.axis != Axis.vertical) return false;
+        // Scrolling the results means looking at them.
+        if (notification is ScrollStartNotification &&
+            notification.dragDetails != null) {
+          ui.clearSuggestions();
+        }
         if (notification is ScrollEndNotification ||
             notification is ScrollUpdateNotification) {
           ui.updateSearch(scroll: notification.metrics.pixels);
@@ -506,9 +510,9 @@ class _BreezeSearchScreenState extends State<BreezeSearchScreen> {
         key: const ValueKey('search-scroll'),
         controller: _scrollController,
         padding: EdgeInsets.fromLTRB(
-          widget.wide ? 28 : 16,
-          widget.wide ? 20 : 12,
-          widget.wide ? 28 : 16,
+          side,
+          16,
+          side,
           widget.bottomInset + 24,
         ),
         itemCount: head.length + rows.length + 1,
@@ -561,6 +565,43 @@ class _BreezeSearchScreenState extends State<BreezeSearchScreen> {
           );
         },
       ),
+    );
+    final keyboard = View.of(context).viewInsets.bottom > 0;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: EdgeInsets.fromLTRB(side, widget.wide ? 20 : 12, side, 0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: top,
+          ),
+        ),
+        Expanded(
+          child: LayoutBuilder(
+            builder: (context, box) => Stack(
+              fit: StackFit.expand,
+              children: [
+                list,
+                Positioned(
+                  left: side,
+                  right: side,
+                  top: 8,
+                  child: SearchSuggestions(
+                    loadNetworkImage: widget.loadNetworkImage,
+                    onChosen: () => widget.quiet?.value = true,
+                    // Clear of the keyboard, or of the player.
+                    maxHeight: math.max(
+                      96,
+                      box.maxHeight - 16 - (keyboard ? 0 : widget.bottomInset),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

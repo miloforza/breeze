@@ -94,6 +94,20 @@ abstract interface class PhoneActions {
   Future<Json> reportDetails();
 }
 
+/// An iPhone. iOS draws the lock-screen player and installs updates itself, so
+/// Settings leaves those out.
+abstract interface class ApplePhone implements PhoneActions {
+  /// What the music comes out of. `port` is phone, wired, car, airplay or
+  /// device, which is Bluetooth and everything else.
+  ({String name, String port}) get output;
+
+  /// Opens iOS's own list of headphones and speakers.
+  Future<void> pickOutput();
+
+  /// The first of these SF Symbols this iOS knows, as a white PNG.
+  Future<Uint8List?> symbol(List<String> names);
+}
+
 extension PhoneName on PhoneActions {
   String get appName => beta ? 'Breeze Beta' : 'Breeze';
 }

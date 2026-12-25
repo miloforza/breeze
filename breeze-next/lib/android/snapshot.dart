@@ -1,3 +1,4 @@
+import '../src/catalog.dart' show largeArt;
 import '../src/models.dart';
 import '../src/playback.dart';
 import '../ui/state/ui_controller.dart';
@@ -18,7 +19,8 @@ Map<String, Object?> hostSnapshot(BreezeUiController ui) {
     'title': track.title,
     'artist': ui.nowArtist,
     'album': album is Map ? '${album['title'] ?? ''}' : '',
-    'artwork': track.thumbnail,
+    // It fills the lock screen; widgets make it smaller themselves.
+    'artwork': largeArt(track.thumbnail, 1080),
     'podcast': podcast,
     'intent': state.playIntent,
     'playing': state.phase == Phase.playing,

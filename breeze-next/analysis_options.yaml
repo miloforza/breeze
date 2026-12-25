@@ -4,6 +4,7 @@ analyzer:
     - linux/**
     - windows/**
     - android/**
+    - ios/**
   language:
     strict-casts: true
 linter:

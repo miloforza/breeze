@@ -270,7 +270,7 @@ class BreezeSettingsScreen extends StatelessWidget {
               onChanged: (_) => ui.toggleLocalAutoplay(),
             ),
           ),
-          if (ui.phone != null)
+          if (ui.onNormalizeChanged != null)
             row(
               t('Volume normalization'),
               Switch(
@@ -470,7 +470,7 @@ class BreezeSettingsScreen extends StatelessWidget {
           ]),
         section(t('Breeze Cloud'), [_CloudPanel(palette: palette)]),
         section(t('Backup'), [_ProfilePanel(palette: palette)]),
-        if (ui.phone case final phone?) ...[
+        if (ui.phone case final phone? when phone is! ApplePhone) ...[
           section(t('Phone'), [PhoneOptions(phone: phone, palette: palette)]),
           section(t('Help & updates'), [
             PhoneSupport(phone: phone, palette: palette),

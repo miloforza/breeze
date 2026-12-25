@@ -55,7 +55,7 @@ class _BreezeHomeScreenState extends State<BreezeHomeScreen> {
   Widget build(BuildContext context) {
     final ui = BreezeScope.of(context);
     final palette = ui.palette;
-    final history = ui.library.history;
+    final history = ui.library.history.where((t) => !ui.blocks.blocks(t));
     final liked = ui.library.tracks
         .where((t) => ui.reactionFor(t.id) == Reaction.like)
         .toList();

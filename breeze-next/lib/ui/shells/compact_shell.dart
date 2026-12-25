@@ -102,9 +102,7 @@ class _BreezeCompactShellState extends State<BreezeCompactShell> {
                     bottomInset: bottomInset,
                     loadNetworkImage: widget.loadNetworkImage,
                   ),
-                  Padding(
-                    padding: EdgeInsets.only(bottom: bottomInset),
-                    child: Column(
+                  Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Padding(
@@ -117,12 +115,12 @@ class _BreezeCompactShellState extends State<BreezeCompactShell> {
                         Expanded(
                           child: UnifiedQueueView(
                             compact: true,
+                            bottomInset: bottomInset,
                             loadNetworkImage: widget.loadNetworkImage,
                           ),
                         ),
                       ],
                     ),
-                  ),
                   BreezeSearchScreen(
                     wide: false,
                     bottomInset: bottomInset,

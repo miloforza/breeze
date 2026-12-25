@@ -319,9 +319,15 @@ class DesktopBreeze {
     if (e is EngineControls) {
       await (e as EngineControls).setVolume(ui.localVolume);
     }
-    if (e is MediaKitAudioEngine) {
+    // A phone lists its outputs itself.
+    if (e is MediaKitAudioEngine && host == null) {
       _publishDevices(e);
       _streams.add(e.audioDeviceChanges.listen((_) => _publishDevices(e)));
+    }
+    // Android's own player levels by itself.
+    if (e is MediaKitAudioEngine) {
+      await e.setNormalize(ui.normalizeVolume);
+      ui.onNormalizeChanged = (on) => unawaited(e.setNormalize(on));
     }
     if (e is Equalizer) {
       final combined = ui.effectiveEqBands;

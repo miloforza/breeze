@@ -47,6 +47,10 @@ class MediaKitAudioEngine
   double _volume = 1;
   double _rate = 1;
   String _filter = '';
+
+  /// How far each player turns its song down, in dB.
+  final List<double> _levels = [0, 0];
+  double _nextLevel = 0;
   bool _disposed = false;
   Timer? _fade;
   int? _fadingOut;
@@ -122,6 +126,14 @@ class MediaKitAudioEngine
           final next = _queued;
           if (next == null || next.player != i || list.index != next.index) return;
           _queued = null;
+          if (_levels[i] != _nextLevel) {
+            _levels[i] = _nextLevel;
+            // libmpv builds the filters again for every track, from this text.
+            // A command to the running filter would be forgotten right then.
+            if (levels) {
+              unawaited(_filterPlayer(i).catchError((Object _) {}));
+            }
+          }
           if (!live()) return;
           _generations[i] = next.generation;
           _sinceNext
@@ -233,10 +245,50 @@ class MediaKitAudioEngine
       bassBoost: bassBoost,
       spatial: spatial,
     );
-    for (final p in _players) {
-      final native = p.platform;
-      if (native is mk.NativePlayer) await native.setProperty('af', _filter);
+    await refilter();
+  }
+
+  /// Whether songs are brought to one level before any effect. What is turned
+  /// down first leaves the effects room, so the limiter has nothing to squash.
+  bool get levels => _leveling;
+  bool _leveling = true;
+
+  /// "Volume normalization" in Settings.
+  Future<void> setNormalize(bool on) async {
+    if (_leveling == on) return;
+    _leveling = on;
+    await refilter();
+  }
+
+  /// How many dB to turn [source] down. Loud songs come down to YouTube's
+  /// normal level; quiet ones stay as they are, since lifting them could
+  /// overload the loudest moments.
+  static double levelOf(AudioSource source) {
+    if (source.loudness case final over?) return -over.clamp(0.0, 14.0);
+    // Podcasts are quiet as published. Stations and older downloads do not
+    // tell how loud they are; most music is about this much too loud.
+    final podcast = source.client.isEmpty && !source.live;
+    return podcast ? 0 : -6;
+  }
+
+  String _gain(int i) => '${_levels[i].toStringAsFixed(2)}dB';
+
+  /// What player [i] puts its sound through.
+  String chainOf(int i) => [
+    if (levels) '@level:lavfi=[volume=${_gain(i)}]',
+    if (_filter.isNotEmpty) _filter,
+  ].join(',');
+
+  Future<void> refilter() async {
+    for (var i = 0; i < _players.length; i++) {
+      await _filterPlayer(i);
     }
+  }
+
+  Future<void> _filterPlayer(int i) async {
+    final native = _players[i].platform;
+    if (_disposed || native is! mk.NativePlayer) return;
+    await native.setProperty('af', chainOf(i));
   }
 
   String get filter => _filter;
@@ -318,6 +370,11 @@ class MediaKitAudioEngine
     });
     try {
       await p.setVolume(overlap ? 0 : _volume * 100);
+      final level = levelOf(source);
+      if (_levels[i] != level) {
+        _levels[i] = level;
+        if (levels) await _filterPlayer(i);
+      }
       await p.open(
         mk.Media(
           source.uri.toString(),
@@ -381,6 +438,7 @@ class MediaKitAudioEngine
       index: p.state.playlist.medias.length,
       generation: generation,
     );
+    _nextLevel = levelOf(source);
     await p.add(
       mk.Media(
         source.uri.toString(),
