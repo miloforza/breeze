@@ -1,6 +1,6 @@
 name: breeze_next
 description: Shared headless Breeze playback and library engine.
-version: 0.1.17
+version: 0.1.18
 publish_to: none
 environment:
   sdk: '>=3.10.0 <4.0.0'

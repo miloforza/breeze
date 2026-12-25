@@ -524,7 +524,7 @@ class BreezeSettingsScreen extends StatelessWidget {
         Center(
           child: Text(
             ui.phone == null
-                ? 'Breeze 0.1.17'
+                ? 'Breeze 0.1.18'
                 : '${ui.phone!.appName} ${ui.phone!.version}',
             style: TextStyle(color: palette.inkMuted, fontSize: 12),
           ),
