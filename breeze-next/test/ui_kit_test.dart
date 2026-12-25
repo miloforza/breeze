@@ -13,8 +13,25 @@ import 'package:riverpod/riverpod.dart';
 import 'package:breeze_next/ui/components/artwork_box.dart';
 import 'package:breeze_next/ui/components/glass_tabs.dart';
 import 'package:breeze_next/ui/state/breeze_scope.dart';
+import 'package:breeze_next/ui/state/phone_actions.dart';
 import 'package:breeze_next/ui/state/window_actions.dart';
 import 'support.dart';
+
+class _IPhone implements ApplePhone {
+  @override
+  bool get beta => false;
+  @override
+  String get version => '0.7.0';
+  @override
+  Set<String> get missingPermissions => const {};
+  @override
+  ({String name, String port}) get output =>
+      (name: 'WH-1000XM4', port: 'device');
+  @override
+  Future<Uint8List?> symbol(List<String> names) async => null;
+  @override
+  dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
+}
 
 class _StubResolver implements SourceResolver {
   @override
@@ -213,6 +230,39 @@ void main() {
     expect(find.byKey(const ValueKey('desktop-floating-pill')), findsOneWidget);
   });
 
+  testWidgets('an iPhone also shows what the music comes out of', (tester) async {
+    for (final size in const [Size(320, 568), Size(375, 667), Size(402, 874)]) {
+      final h = _Harness.create();
+      h.controller.phone = _IPhone();
+      await _setSurface(tester, size);
+      await tester.pumpWidget(
+        BreezeApp(
+          key: ValueKey(size),
+          controller: h.controller,
+          loadNetworkImage: false,
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.tap(find.byKey(const ValueKey('mobile-mini-player')));
+      await _pumpAnim(tester);
+      final output = find.byKey(const ValueKey('big-player-output'));
+      expect(output, findsOneWidget);
+      expect(find.text('WH-1000XM4'), findsOneWidget);
+      expect(tester.getRect(output).bottom, lessThanOrEqualTo(size.height));
+      // In the middle, between Queue and Breeze Together.
+      Rect at(String k) => tester.getRect(find.byKey(ValueKey(k)));
+      expect(tester.getRect(output).center.dx, moreOrLessEquals(size.width / 2));
+      expect(at('big-player-tool-queue').right, lessThan(tester.getRect(output).left));
+      expect(at('big-player-tool-together').left, greaterThan(tester.getRect(output).right));
+      expect(find.byKey(const ValueKey('big-player-playon')), findsNothing);
+      // The timer is by the heart, away from the scrubber.
+      expect(at('big-player-tool-timer').right, lessThanOrEqualTo(at('big-player-like').left));
+      expect(at('big-player-tool-timer').bottom, lessThan(at('big-player-scrubber').top));
+      await tester.pumpWidget(const SizedBox());
+      h.dispose();
+    }
+  });
+
   testWidgets('Mobile 390x844 Big Player preserves every Breeze control and keeps transport pinned across Queue/Lyrics', (
     tester,
   ) async {
@@ -241,31 +291,57 @@ void main() {
       'big-player-quality',
       'big-player-eq',
       'big-player-scrubber',
-      'big-player-shuffle',
+      'big-player-mode',
       'big-player-prev',
       'big-player-play-pause',
       'big-player-next',
-      'big-player-repeat',
       'big-player-tool-queue',
-      'big-player-tool-playlist',
       'big-player-tool-timer',
       'big-player-tool-together',
-      'big-player-tool-download',
+      'big-player-playon',
     ];
     for (final k in requiredKeys) {
       expect(find.byKey(ValueKey(k)), findsOneWidget, reason: 'Missing $k');
     }
 
-    // Toggle Like, Download, Shuffle, Repeat
+    // One button goes through every mode.
     await tester.tap(find.byKey(const ValueKey('big-player-like')));
-    await tester.tap(find.byKey(const ValueKey('big-player-tool-download')));
-    await tester.tap(find.byKey(const ValueKey('big-player-shuffle')));
-    await tester.tap(find.byKey(const ValueKey('big-player-repeat')));
-    await tester.pump(const Duration(milliseconds: 50));
     expect(h.controller.reactionFor(h.tracks[0].id), Reaction.like);
-    expect(h.controller.isDownloaded(h.tracks[0].id), isTrue);
-    expect(h.controller.shuffle, isTrue);
-    expect(h.controller.repeatMode, BreezeRepeatMode.all);
+    final modes = <String>[];
+    for (var i = 0; i < 4; i++) {
+      await tester.tap(find.byKey(const ValueKey('big-player-mode')));
+      await tester.pump(const Duration(milliseconds: 50));
+      modes.add(
+        h.controller.shuffle ? 'shuffle' : h.controller.repeatMode.name,
+      );
+    }
+    expect(modes, ['one', 'all', 'shuffle', 'off']);
+
+    // Holding the title downloads. Later it asks, and only Remove throws the
+    // song away.
+    final id = h.tracks[0].id;
+    Future<void> hold() async {
+      await tester.longPress(
+        find.descendant(
+          of: find.byKey(const ValueKey('big-player-pinned-controls')),
+          matching: find.text(h.tracks[0].title),
+        ),
+      );
+      await _pumpAnim(tester);
+      await tester.tap(find.byKey(const ValueKey('ctx-download')));
+      await _pumpAnim(tester);
+    }
+
+    await hold();
+    expect(h.controller.isDownloaded(id), isTrue);
+    expect(find.byKey(const ValueKey('big-player-downloaded')), findsOneWidget);
+    for (final (answer, kept) in [('Cancel', true), ('Remove', false)]) {
+      await hold();
+      expect(h.controller.isDownloaded(id), isTrue);
+      await tester.tap(find.text(answer).last);
+      await _pumpAnim(tester);
+      expect(h.controller.isDownloaded(id), kept);
+    }
 
     // Switch upper region to Queue -> controls stay pinned!
     await tester.tap(find.byKey(const ValueKey('big-player-tool-queue')));
@@ -923,6 +999,43 @@ void main() {
     ));
     expect(await cover(art, 181, 1), (art, null));
     expect(await cover(art, 61, 3), (art, null));
+  });
+
+  testWidgets('the player asks for a cover as sharp as the screen', (tester) async {
+    Future<List<String>> asked(String url, double dpr) async {
+      tester.view.devicePixelRatio = dpr;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: MediaQuery(
+            data: MediaQueryData(devicePixelRatio: dpr),
+            child: Center(
+              child: SizedBox(
+                width: 320,
+                child: BreezeArtworkBox(
+                  key: ValueKey('$url$dpr'),
+                  sharp: true,
+                  track: Track.fromJson({'id': 'dQw4w9WgXcQ', 'title': 'x', 'artist': 'y', 'source': 'youtube', 'thumbnail': url}),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      return [
+        for (final image in tester.widgetList<Image>(find.byType(Image)))
+          switch (image.image) {
+            ResizeImage(:final imageProvider as NetworkImage) => imageProvider.url,
+            NetworkImage(:final url) => url,
+            _ => '',
+          },
+      ];
+    }
+
+    const art = 'https://lh3.googleusercontent.com/s=w544-h544-l90-rj';
+    const big = 'https://lh3.googleusercontent.com/s=w1080-h1080-l90-rj';
+    expect(await asked(art, 3), contains(big));
+    expect(await asked(art, 1), [art], reason: 'a plain PC screen needs no more');
   });
 
   testWidgets('no list inherits a gap from the window buttons or status bar', (tester) async {

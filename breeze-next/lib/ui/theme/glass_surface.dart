@@ -52,6 +52,7 @@ class BreezeGlassSurface extends StatelessWidget {
     BreezeThemeMode mode,
     double transparency, {
     bool soften = false,
+    bool panel = false,
     Color? wash,
   }) {
     final light = mode == BreezeThemeMode.light;
@@ -68,6 +69,19 @@ class BreezeGlassSurface extends StatelessWidget {
             transparency,
           )!;
     final alpha = light ? mix(0.92, 0.20) : mix(0.92, 0.10);
+    if (panel) {
+      // Text over a page of covers and text: enough body to read it, and an
+      // edge that stands out from whatever is behind.
+      final body = light ? base : Color.lerp(base, const Color(0xFF222228), 0.7)!;
+      return LiquidGlassStyle(
+        tint: (wash == null ? body : Color.lerp(body, wash, 0.4)!).withValues(
+          alpha: max(alpha, light ? 0.66 : 0.60),
+        ),
+        blur: max(6.0, 10 * pow(1 - transparency, 3).toDouble()),
+        bend: 0.8,
+        rim: light ? 0.22 : 0.36,
+      );
+    }
     return LiquidGlassStyle(
       // A colour needs a little body to show in glass this clear.
       tint: wash == null
@@ -184,16 +198,24 @@ class BreezeGlassSurface extends StatelessWidget {
                   boxShadow: [
                     BoxShadow(
                       color: Colors.black.withValues(
-                        alpha: isLight ? 0.08 : 0.22,
+                        alpha: elevatedSheet
+                            ? (isLight ? 0.18 : 0.55)
+                            : (isLight ? 0.08 : 0.22),
                       ),
-                      blurRadius: 20,
+                      blurRadius: elevatedSheet ? 30 : 20,
                       offset: const Offset(0, 6),
                     ),
                   ],
                 ),
                 child: _liquid(
                   context,
-                  liquidStyle(themeMode, clear, soften: soften, wash: wash),
+                  liquidStyle(
+                    themeMode,
+                    clear,
+                    soften: soften,
+                    panel: elevatedSheet,
+                    wash: wash,
+                  ),
                   content,
                 ),
               ),

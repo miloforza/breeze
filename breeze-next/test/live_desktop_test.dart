@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:breeze_next/breeze_next.dart';
 import 'package:breeze_next/desktop/desktop_app.dart';
 import 'package:dbus/dbus.dart';
+import 'package:flutter/widgets.dart' show WidgetsFlutterBinding;
 import 'package:flutter_test/flutter_test.dart';
 
 final _runLive = Platform.environment['BREEZE_RUN_LIVE'] == '1';
@@ -30,6 +31,8 @@ Future<DesktopBreeze> _boot(Directory dir) async {
 }
 
 void main() {
+  // Not the tests' own binding: that one blocks the network.
+  WidgetsFlutterBinding.ensureInitialized();
   test(
     'LIVE DESKTOP: persisted Drift profile, Search → Album/Artist, playback, '
     'lyrics, AutoPlay refill, rapid skips, crossfade and restart restore',

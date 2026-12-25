@@ -73,6 +73,7 @@ const extrasPortuguese = <String, String>{
   'Keep': 'Manter',
   'Keeps songs you liked lately or play often offline. Your own downloads are never removed.':
       'Guarda offline as músicas curtidas há pouco ou que você ouve muito. Os downloads que você fez nunca são removidos.',
+  'Remove “{name}” from downloads?': 'Remover “{name}” dos downloads?',
   'Room for Smart Downloads': 'Espaço para downloads inteligentes',
   'Smart Downloads use {size}': 'Downloads inteligentes ocupam {size}',
   'Kept offline until you remove it.':
@@ -205,4 +206,15 @@ const extrasPortuguese = <String, String>{
   'Bossa nova': 'Bossa nova',
   'Forró': 'Forró',
   'Drag to change the order': 'Arraste para mudar a ordem',
+  'Shuffle and repeat': 'Aleatório e repetição',
+  // iPhone
+  'AirPlay and Bluetooth': 'AirPlay e Bluetooth',
+  'Point the camera at the Breeze Together QR code':
+      'Aponte a câmera para o QR code do Brisar Juntos',
+  'Point the camera at the sign-in QR code':
+      'Aponte a câmera para o QR code de login',
+  'Allow the camera for Breeze in iPhone Settings.':
+      'Permita a câmera para o Breeze nos Ajustes do iPhone.',
+  'Could not open the camera.': 'Não foi possível abrir a câmera.',
+  'Set an iPhone passcode first.': 'Defina primeiro um código no iPhone.',
 };

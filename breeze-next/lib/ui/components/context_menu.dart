@@ -10,6 +10,7 @@ import '../state/ui_controller.dart';
 import '../theme/glass_surface.dart';
 import '../theme/tokens.dart';
 import 'artwork_box.dart';
+import 'download_tap.dart';
 
 /// Holding (or right-clicking) [child] opens the song menu for [track].
 class SongMenuArea extends StatelessWidget {
@@ -467,10 +468,10 @@ class _BreezeContextMenuOverlayState extends State<BreezeContextMenuOverlay>
                           ? 'Keep'
                           : 'Download',
                       () {
-                        saved
-                            ? ui.removeDownload(track)
-                            : ui.toggleDownload(track);
                         ui.closeContextMenu();
+                        saved
+                            ? unawaited(askRemoveDownload(context, ui, track))
+                            : ui.toggleDownload(track);
                       },
                       on: saved,
                     ),

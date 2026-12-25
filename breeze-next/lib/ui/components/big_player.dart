@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../src/models.dart';
 import '../i18n/i18n.dart';
 import '../state/breeze_scope.dart';
+import '../state/phone_actions.dart';
 import '../state/ui_controller.dart';
 import '../theme/breeze_brand.dart';
 import '../theme/glass_surface.dart';
@@ -10,6 +11,8 @@ import '../theme/tokens.dart';
 import 'context_menu.dart';
 import 'artwork_box.dart';
 import 'chapter_widgets.dart';
+import 'mode_button.dart';
+import 'output_button.dart';
 import 'remote_banner.dart';
 import 'station_widgets.dart';
 import 'synced_lyrics_view.dart';
@@ -65,11 +68,11 @@ class BreezeBigPlayer extends StatelessWidget {
       key: const ValueKey('big-player-pinned-controls'),
       mainAxisSize: MainAxisSize.min,
       children: [
-        // Track title + artist + Like / Dislike
+        // Track title + artist + Sleep timer / Like / Dislike
         Row(
           children: [
             Expanded(
-              child: Column(
+              child: SongMenuArea(track: track, child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
@@ -94,7 +97,20 @@ class BreezeBigPlayer extends StatelessWidget {
                     const LyricPeek(),
                   const ChapterLine(),
                 ],
+              )),
+            ),
+            IconButton(
+              key: const ValueKey('big-player-tool-timer'),
+              onPressed: () => ui.openSheet(BreezeSheetType.timer),
+              icon: Icon(
+                Icons.timer_outlined,
+                color: ui.sleepTimerLabel != 'Off'
+                    ? palette.accent
+                    : palette.ink,
               ),
+              tooltip: t('Sleep timer ({state})', {
+                'state': t(ui.sleepTimerLabel),
+              }),
             ),
             IconButton(
               key: const ValueKey('big-player-like'),
@@ -119,7 +135,7 @@ class BreezeBigPlayer extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 6),
-        // Status + Quality/Bitrate + EQ Pill
+        // Status + Quality/Bitrate + whether the song is on this device
         Row(
           children: [
             Text(
@@ -141,41 +157,24 @@ class BreezeBigPlayer extends StatelessWidget {
                 style: TextStyle(color: palette.inkMuted, fontSize: 12),
               ),
             ),
-            InkWell(
-              key: const ValueKey('big-player-eq'),
-              onTap: () => ui.openSheet(BreezeSheetType.eq),
-              borderRadius: BorderRadius.circular(999),
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 4,
-                ),
-                decoration: BoxDecoration(
-                  color: ui.audioEnhancementActive
-                      ? palette.accent.withValues(alpha: 0.22)
-                      : palette.ink.withValues(alpha: 0.10),
-                  borderRadius: BorderRadius.circular(999),
-                  border: Border.all(
-                    color: palette.ink.withValues(alpha: 0.18),
-                  ),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(Icons.tune_rounded, size: 14, color: palette.ink),
-                    const SizedBox(width: 4),
-                    Text(
-                      t('EQ'),
-                      style: TextStyle(
-                        color: palette.ink,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
-                ),
+            if (downloaded) ...[
+              const SizedBox(width: 10),
+              Icon(
+                ui.isAvailableOffline(track.id)
+                    ? Icons.download_done_rounded
+                    : Icons.downloading_rounded,
+                size: 14,
+                color: palette.inkMuted,
               ),
-            ),
+              const SizedBox(width: 4),
+              Text(
+                ui.isAvailableOffline(track.id)
+                    ? t('Downloaded')
+                    : t('Downloading'),
+                key: const ValueKey('big-player-downloaded'),
+                style: TextStyle(color: palette.inkMuted, fontSize: 12),
+              ),
+            ],
           ],
         ),
         const SizedBox(height: 6),
@@ -233,19 +232,11 @@ class BreezeBigPlayer extends StatelessWidget {
         ),
         ],
         const SizedBox(height: 10),
-        // Transport: Shuffle · Prev · Breeze Play/Pause Circle · Next · Repeat
+        // Transport: Shuffle/Repeat · Prev · Breeze Play/Pause Circle · Next · EQ
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceEvenly,
           children: [
-            IconButton(
-              key: const ValueKey('big-player-shuffle'),
-              onPressed: ui.toggleShuffle,
-              icon: Icon(
-                Icons.shuffle_rounded,
-                color: ui.shuffle ? palette.accent : palette.ink,
-              ),
-              tooltip: t('Shuffle'),
-            ),
+            PlaybackModeButton(key: const ValueKey('big-player-mode'), ui: ui),
             IconButton(
               key: const ValueKey('big-player-prev'),
               onPressed: () => unawaited(ui.previousTrack()),
@@ -296,83 +287,50 @@ class BreezeBigPlayer extends StatelessWidget {
               icon: Icon(Icons.skip_next_rounded, size: 30, color: palette.ink),
               tooltip: t('Next'),
             ),
-            IconButton(
-              key: const ValueKey('big-player-repeat'),
-              onPressed: ui.cycleRepeat,
-              icon: Icon(
-                ui.repeatMode == BreezeRepeatMode.one
-                    ? Icons.repeat_one_rounded
-                    : Icons.repeat_rounded,
-                color: ui.repeatMode != BreezeRepeatMode.off
-                    ? palette.accent
-                    : palette.ink,
-              ),
-              tooltip: t('Repeat'),
-            ),
+            _EqButton(key: const ValueKey('big-player-eq'), ui: ui),
           ],
         ),
         const SizedBox(height: 12),
-        // ALL 5 BREEZE BOTTOM TOOLS (Non-negotiable!)
-        FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _BottomToolButton(
-                key: const ValueKey('big-player-tool-queue'),
-                icon: Icons.queue_music_rounded,
-                label: t('Queue'),
-                active: region == BigPlayerRegion.queue,
-                palette: palette,
-                onTap: () => ui.setBigPlayerRegion(BigPlayerRegion.queue),
+        // What it plays on sits in the middle, with its name below. Adding to
+        // a playlist and downloading are in the song's own menu.
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: Center(
+                child: _BottomToolButton(
+                  key: const ValueKey('big-player-tool-queue'),
+                  icon: Icons.queue_music_rounded,
+                  tooltip: t('Queue'),
+                  active: region == BigPlayerRegion.queue,
+                  palette: palette,
+                  onTap: () => ui.setBigPlayerRegion(BigPlayerRegion.queue),
+                ),
               ),
-              const SizedBox(width: 8),
-              _BottomToolButton(
-                key: const ValueKey('big-player-tool-playlist'),
-                icon: Icons.add_rounded,
-                label: '',
-                tooltip: t('Add to playlist'),
-                active: ui.activeSheet == BreezeSheetType.playlist,
-                palette: palette,
-                onTap: () => ui.openSheet(BreezeSheetType.playlist),
+            ),
+            Expanded(
+              flex: 2,
+              child: Center(
+                child: switch (ui.phone) {
+                  final ApplePhone phone when !wide && ui.remote == null =>
+                    OutputButton(phone: phone, palette: palette),
+                  _ => PlayOnButton(ui: ui),
+                },
               ),
-              const SizedBox(width: 8),
-              _BottomToolButton(
-                key: const ValueKey('big-player-tool-timer'),
-                icon: Icons.timer_outlined,
-                label: '',
-                tooltip: t('Sleep timer ({state})', {
-                  'state': t(ui.sleepTimerLabel),
-                }),
-                active: ui.sleepTimerLabel != 'Off',
-                palette: palette,
-                onTap: () => ui.openSheet(BreezeSheetType.timer),
+            ),
+            Expanded(
+              child: Center(
+                child: _BottomToolButton(
+                  key: const ValueKey('big-player-tool-together'),
+                  icon: Icons.groups_2_outlined,
+                  tooltip: t('Breeze Together'),
+                  active: ui.togetherActive,
+                  palette: palette,
+                  onTap: () => ui.openSheet(BreezeSheetType.together),
+                ),
               ),
-              const SizedBox(width: 8),
-              _BottomToolButton(
-                key: const ValueKey('big-player-tool-together'),
-                icon: Icons.groups_2_outlined,
-                label: t('Breeze Together'),
-                active: ui.togetherActive,
-                palette: palette,
-                onTap: () => ui.openSheet(BreezeSheetType.together),
-              ),
-              const SizedBox(width: 8),
-              _BottomToolButton(
-                key: const ValueKey('big-player-tool-download'),
-                icon: !downloaded
-                    ? Icons.download_rounded
-                    : ui.isAvailableOffline(track.id)
-                    ? Icons.download_done_rounded
-                    : Icons.downloading_rounded,
-                label: '',
-                tooltip: downloaded ? t('Downloaded') : t('Download'),
-                active: downloaded,
-                palette: palette,
-                onTap: ui.toggleDownload,
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
         if (wide) ...[
           const SizedBox(height: 8),
@@ -455,6 +413,7 @@ class BreezeBigPlayer extends StatelessWidget {
           child: SongMenuArea(track: track, child: BreezeArtworkBox(
           track: track,
           moving: true,
+          sharp: true,
           borderRadius: 20,
           loadNetworkImage: loadNetworkImage,
           overlay: Align(
@@ -649,10 +608,54 @@ class BreezeBigPlayer extends StatelessWidget {
   }
 }
 
+class _EqButton extends StatelessWidget {
+  final BreezeUiController ui;
+  const _EqButton({super.key, required this.ui});
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = ui.palette;
+    final on = ui.audioEnhancementActive;
+    return InkWell(
+      onTap: () => ui.openSheet(BreezeSheetType.eq),
+      borderRadius: BorderRadius.circular(999),
+      child: Container(
+        height: 48,
+        alignment: Alignment.center,
+        padding: const EdgeInsets.symmetric(horizontal: 2),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+          decoration: BoxDecoration(
+            color: on
+                ? palette.accent.withValues(alpha: 0.22)
+                : palette.ink.withValues(alpha: 0.10),
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(color: palette.ink.withValues(alpha: 0.18)),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.tune_rounded, size: 14, color: palette.ink),
+              const SizedBox(width: 4),
+              Text(
+                t('EQ'),
+                style: TextStyle(
+                  color: palette.ink,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _BottomToolButton extends StatelessWidget {
   final IconData icon;
-  final String label;
-  final String? tooltip;
+  final String tooltip;
   final bool active;
   final BreezePalette palette;
   final VoidCallback onTap;
@@ -660,56 +663,33 @@ class _BottomToolButton extends StatelessWidget {
   const _BottomToolButton({
     super.key,
     required this.icon,
-    required this.label,
+    required this.tooltip,
     required this.active,
     required this.palette,
     required this.onTap,
-    this.tooltip,
   });
 
   @override
-  Widget build(BuildContext context) {
-    final btn = InkWell(
+  Widget build(BuildContext context) => Tooltip(
+    message: tooltip,
+    child: InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(14),
       child: Container(
-        constraints: const BoxConstraints(minWidth: 38, minHeight: 40),
-        padding: EdgeInsets.symmetric(
-          horizontal: label.isEmpty ? 6 : 8,
-          vertical: 6,
-        ),
+        width: 52,
+        height: 44,
         decoration: BoxDecoration(
           color: active
               ? palette.accent.withValues(alpha: 0.22)
               : Colors.transparent,
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(14),
         ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              icon,
-              size: 20,
-              color: active ? palette.accent : palette.ink.withValues(alpha: 0.85),
-            ),
-            if (label.isNotEmpty) ...[
-              const SizedBox(width: 6),
-              Text(
-                label,
-                style: TextStyle(
-                  color: active
-                      ? palette.accent
-                      : palette.ink.withValues(alpha: 0.90),
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ],
-          ],
+        child: Icon(
+          icon,
+          size: 24,
+          color: active ? palette.accent : palette.ink.withValues(alpha: 0.85),
         ),
       ),
-    );
-    if (tooltip == null) return btn;
-    return Tooltip(message: tooltip!, child: btn);
-  }
+    ),
+  );
 }

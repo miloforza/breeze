@@ -546,17 +546,25 @@ void main() {
         expect(big(find.text('Playing on Living room')), findsOneWidget);
         await tester.tap(key('big-player-play-pause'));
         await tester.tap(key('big-player-next'));
-        await tester.tap(key('big-player-shuffle'));
+        await tester.tap(key('big-player-mode'));
         await tester.pump();
-        expect(log, ['tv resume', 'tv next', 'tv shuffle']);
+        // It was shuffling and repeating; one tap ends both.
+        expect(log, ['tv resume', 'tv next', 'tv shuffle', 'tv repeat']);
         ui.setBigPlayerRegion(BigPlayerRegion.queue);
         await tester.pumpAndSettle();
         expect(big(find.text('Song 1')), findsOneWidget);
         expect(big(find.text('Song 3')), findsOneWidget);
         expect(big(find.text('Song 9')), findsNothing);
-        for (final tool in ['queue', 'playlist', 'timer', 'together', 'download']) {
+        for (final tool in ['queue', 'timer', 'together']) {
           expect(key('big-player-tool-$tool'), findsOneWidget, reason: tool);
         }
+        expect(
+          find.descendant(
+            of: key('big-player-playon'),
+            matching: find.text('Living room'),
+          ),
+          findsOneWidget,
+        );
 
         await tester.tap(inside('remote-banner-player', find.text('Play on this device')));
         await tester.pumpAndSettle();

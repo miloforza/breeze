@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:math';
+import 'package:breeze_next/ui/components/unified_queue_view.dart';
+import 'package:breeze_next/ui/components/glass_dock.dart';
 import 'package:breeze_next/android/app_updates.dart';
 import 'package:breeze_next/breeze_next.dart';
 import 'package:breeze_next/ui/components/genre_card.dart';
@@ -265,6 +267,33 @@ void main() {
       await tester.tap(key('together-share'));
       expect(phone.log.single, contains('ABC234'));
     });
+
+    testWidgets('a short flick down closes any sheet', (tester) async {
+      final (ui, _) = await phoneApp(tester);
+      for (final sheet in [
+        BreezeSheetType.eq,
+        BreezeSheetType.together,
+        BreezeSheetType.timer,
+        BreezeSheetType.playlist,
+      ]) {
+        final panel = key('glass-sheet-${sheet.name}');
+        Future<void> flick(double by, double speed) async {
+          final from = tester.getTopLeft(panel) + const Offset(60, 40);
+          await tester.flingFrom(from, Offset(0, by), speed);
+          await tester.pumpAndSettle();
+        }
+
+        ui.openSheet(sheet);
+        await tester.pumpAndSettle();
+        await flick(45, 90);
+        expect(ui.activeSheet, sheet, reason: 'a slow nudge springs back');
+        await flick(60, 900);
+        expect(ui.activeSheet, isNull, reason: '${sheet.name} was thrown');
+      }
+    }, variant: const TargetPlatformVariant({
+      TargetPlatform.iOS,
+      TargetPlatform.android,
+    }));
 
     testWidgets('Back closes, then goes Home, then leaves the app', (tester) async {
       final (ui, phone) = await phoneApp(tester);
@@ -924,6 +953,28 @@ void main() {
       expect(ui.route, BreezeRoute.settings);
       expect(tester.takeException(), isNull);
     });
+  });
+
+  testWidgets('the queue scrolls on behind the glass menu', (tester) async {
+    final (ui, _) = await phoneApp(tester);
+    for (var i = 0; i < 30; i++) {
+      ui.addToQueue(Track.fromJson({'id': 'behind${'$i'.padLeft(5, '0')}', 'title': 'Behind $i', 'artist': 'Someone', 'source': 'youtube'}));
+    }
+    ui.setRoute(BreezeRoute.queue);
+    await tester.pumpAndSettle();
+    final list = find.descendant(
+      of: find.byType(UnifiedQueueView),
+      matching: find.byType(CustomScrollView),
+    );
+    final screen = tester.view.physicalSize / tester.view.devicePixelRatio;
+    expect(tester.getRect(list).bottom, screen.height);
+    // Its last song still comes clear of the menu.
+    await tester.drag(list, const Offset(0, -6000));
+    await tester.pumpAndSettle();
+    expect(
+      tester.getRect(find.text('Behind 29')).bottom,
+      lessThan(tester.getRect(find.byType(BreezeGlassDock)).top),
+    );
   });
 
   group('Song menu', () {

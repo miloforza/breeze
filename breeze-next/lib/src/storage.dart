@@ -147,8 +147,21 @@ class BreezeDb extends GeneratedDatabase implements DownloadIndex {
     return [for (final row in rows) _download(row)];
   }
 
-  Future<void> deleteDownload(String id) =>
-      customStatement('DELETE FROM downloads WHERE id=?', [id]);
+  Future<void> deleteDownload(String id) async {
+    await customStatement('DELETE FROM downloads WHERE id=?', [id]);
+    await customStatement('DELETE FROM local_state WHERE name=?', [
+      'loudness/$id',
+    ]);
+  }
+
+  Future<void> saveLoudness(String id, double db) =>
+      _put('local_state', 'loudness/$id', {'db': db});
+  @override
+  Future<double?> loudness(String id) async =>
+      switch ((await _read('local_state', 'loudness/$id'))?['db']) {
+        final num v => v.toDouble(),
+        _ => null,
+      };
 
   Download _download(QueryRow row) => Download(
     Track.fromJson(decodeObject(row.read<String>('track'))),

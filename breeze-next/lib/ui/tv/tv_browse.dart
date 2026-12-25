@@ -196,7 +196,10 @@ class _TvHomeState extends State<TvHome> {
               if (!ui.blocks.blocks(t)) t,
           ]
         : ui.library.tracks.toList();
-    final recent = ui.library.history.take(16).toList();
+    final recent = ui.library.history
+        .where((t) => !ui.blocks.blocks(t))
+        .take(16)
+        .toList();
     final track = ui.currentTrack;
     var first = track == null;
     // The first row of covers gets the focus when nothing plays yet.

@@ -2,17 +2,21 @@ import 'package:flutter/material.dart';
 import '../../src/search.dart';
 import '../i18n/i18n.dart';
 import '../state/breeze_scope.dart';
+import '../theme/glass_surface.dart';
 import '../theme/tokens.dart';
 
-/// What a half-typed search may become, under the search field: words to
-/// search for, and artists, albums and songs with their pictures.
+/// What a half-typed search may become: words to search for, and artists,
+/// albums and songs with their pictures. Glass that floats over the page, at
+/// most [maxHeight] tall.
 class SearchSuggestions extends StatelessWidget {
   final bool loadNetworkImage;
   final VoidCallback? onChosen;
+  final double maxHeight;
   const SearchSuggestions({
     super.key,
     this.loadNetworkImage = true,
     this.onChosen,
+    this.maxHeight = double.infinity,
   });
 
   @override
@@ -29,17 +33,22 @@ class SearchSuggestions extends StatelessWidget {
           ? const SizedBox(width: double.infinity)
           // Counts as the field itself, so pressing here keeps it open.
           : TextFieldTapRegion(
-              child: Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Material(
+              child: ConstrainedBox(
+              constraints: BoxConstraints(maxHeight: maxHeight),
+              child: BreezeGlassSurface(
                 key: const ValueKey('search-suggestions'),
-                color: palette.surfaceElevated,
-                clipBehavior: Clip.antiAlias,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                  side: BorderSide(color: palette.hairline),
-                ),
+                borderRadius: BorderRadius.circular(18),
+                appearance: ui.glassAppearance,
+                themeMode: ui.themeMode,
+                liquid: true,
+                elevatedSheet: true,
+                child: Material(
+                type: MaterialType.transparency,
+                child: SingleChildScrollView(
+                primary: false,
+                padding: const EdgeInsets.symmetric(vertical: 4),
                 child: Column(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
                     for (final (i, s) in list.indexed)
                       InkWell(
@@ -129,6 +138,8 @@ class SearchSuggestions extends StatelessWidget {
                         ),
                       ),
                   ],
+                ),
+                ),
                 ),
               ),
               ),

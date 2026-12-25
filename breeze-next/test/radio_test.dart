@@ -381,7 +381,7 @@ void main() {
       await rest();
       expect(key('live-badge'), findsWidgets);
       expect(key('big-player-scrubber'), findsNothing);
-      for (final tool in ['queue', 'playlist', 'timer', 'together', 'download']) {
+      for (final tool in ['queue', 'timer', 'together',]) {
         expect(key('big-player-tool-$tool'), findsOneWidget);
       }
       ui.closeBigPlayer();

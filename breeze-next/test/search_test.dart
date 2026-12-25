@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:breeze_next/ui/theme/glass_surface.dart';
 import 'package:breeze_next/breeze_next.dart';
 import 'package:breeze_next/src/search.dart';
 import 'package:drift/native.dart';
@@ -266,6 +267,7 @@ void main() {
               SearchSuggestion('Band', kind: 'artist', id: 'UC1'),
             ];
           };
+        final tabs = tester.getRect(key('search-scope-catalog'));
         await tester.enterText(key('search-input'), 'ba');
         await tester.pump(const Duration(milliseconds: 60));
         await tester.enterText(key('search-input'), 'ban');
@@ -275,6 +277,16 @@ void main() {
         await tester.pumpAndSettle();
         expect(asked, ['ban'], reason: 'one question for quick typing');
         expect(find.text('band new'), findsOneWidget);
+        // They float below the tabs, which stay where they are.
+        expect(tester.getRect(key('search-scope-catalog')), tabs);
+        expect(tester.getRect(key('search-suggestions')).top, greaterThan(tabs.bottom));
+        expect(
+          find.ancestor(
+            of: key('search-suggestion-0'),
+            matching: find.byType(BreezeGlassSurface),
+          ),
+          findsOneWidget,
+        );
 
         await tester.tap(find.text('band new'));
         await tester.pumpAndSettle();
@@ -327,6 +339,9 @@ void main() {
       expect(ui.catalogTracks, hasLength(80));
       expect(key('search-more'), findsNothing);
       expect(ui.searchState.scroll, greaterThan(1000));
+      // The field and the tabs do not scroll away.
+      expect(key('search-input').hitTestable(), findsOneWidget);
+      expect(key('search-scope-library').hitTestable(), findsOneWidget);
 
       final at = ui.searchState.scroll;
       ui.openEntity(const CatalogEntity('UC1', 'Band', kind: EntityKind.artist));

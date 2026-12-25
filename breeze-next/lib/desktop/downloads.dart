@@ -445,6 +445,9 @@ class DownloadManager {
     if (source.uri.scheme != 'https') {
       throw const _Failure('This source is not secure.', retry: false);
     }
+    if (source.loudness case final loudness?) {
+      await db.saveLoudness(track.id, loudness);
+    }
     final format = source.cacheKey.isNotEmpty
         ? source.cacheKey
         : track.source == 'podcast'
@@ -589,7 +592,7 @@ class DownloadManager {
     // other one.
     for (final url in {
       ?videoStill(track.thumbnail, small: false),
-      largeArt(track.thumbnail),
+      largeArt(track.thumbnail, 1080),
     }) {
       if (!url.startsWith('https://')) continue;
       try {

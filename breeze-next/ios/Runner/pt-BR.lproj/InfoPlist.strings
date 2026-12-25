@@ -1,0 +1,4 @@
+NSCameraUsageDescription = "O Breeze usa a câmera para ler códigos do Brisar Juntos e de acesso à conta.";
+NSPhotoLibraryUsageDescription = "O Breeze permite escolher uma foto para o seu perfil.";
+NSFaceIDUsageDescription = "O Breeze usa o Face ID antes de mostrar seus códigos de backup.";
+NSPhotoLibraryAddUsageDescription = "O Breeze salva em Fotos as imagens que você compartilha.";

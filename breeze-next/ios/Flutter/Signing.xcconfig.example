@@ -1,0 +1,3 @@
+// Copy to Signing.xcconfig (ignored by Git) and fill in the team from Xcode.
+// Never choose a team in Xcode's own Signing tab: that writes it into project.pbxproj.
+DEVELOPMENT_TEAM =

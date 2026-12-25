@@ -10,6 +10,7 @@ import '../components/floating_player_pill.dart';
 import '../components/remote_banner.dart';
 import '../components/station_widgets.dart';
 import '../components/chapter_widgets.dart';
+import '../components/context_menu.dart';
 import '../components/profile_avatar.dart';
 import '../components/synced_lyrics_view.dart';
 import '../components/unified_queue_view.dart';
@@ -644,7 +645,8 @@ class _DesktopRightPanelState extends State<_DesktopRightPanel> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            GestureDetector(
+                            // Right-click or hold for the song's menu.
+                            SongMenuArea(track: track, child: GestureDetector(
                               onTap: () => ui.openBigPlayer(
                                 region: BigPlayerRegion.cover,
                               ),
@@ -695,12 +697,12 @@ class _DesktopRightPanelState extends State<_DesktopRightPanel> {
                                   ),
                                 ),
                               ),
-                            ),
+                            )),
                             const SizedBox(height: 14),
                             Row(
                               children: [
                                 Expanded(
-                                  child: Column(
+                                  child: SongMenuArea(track: track, child: Column(
                                     crossAxisAlignment:
                                         CrossAxisAlignment.start,
                                     children: [
@@ -727,7 +729,7 @@ class _DesktopRightPanelState extends State<_DesktopRightPanel> {
                                       ),
                                       const LyricPeek(),
                                     ],
-                                  ),
+                                  )),
                                 ),
                                 IconButton(
                                   onPressed: ui.toggleLike,
@@ -784,6 +786,17 @@ class _DesktopRightPanelState extends State<_DesktopRightPanel> {
                                     ),
                                   ),
                                 ),
+                                if (downloaded) ...[
+                                  Tooltip(
+                                    message: t('Downloaded'),
+                                    child: Icon(
+                                      Icons.download_done_rounded,
+                                      size: 15,
+                                      color: palette.inkMuted,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                ],
                                 InkWell(
                                   onTap: () => ui.openSheet(BreezeSheetType.eq),
                                   borderRadius: BorderRadius.circular(999),
@@ -904,22 +917,8 @@ class _DesktopRightPanelState extends State<_DesktopRightPanel> {
                 const SizedBox(height: 4),
                 // All Breeze quick tools pinned at bottom of right panel
                 Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    IconButton(
-                      onPressed: () => ui.openSheet(BreezeSheetType.playlist),
-                      icon: Icon(
-                        Icons.add_rounded,
-                        color: palette.ink,
-                        size: 19,
-                      ),
-                      tooltip: t('Add to playlist'),
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(
-                        minWidth: 32,
-                        minHeight: 32,
-                      ),
-                    ),
                     IconButton(
                       onPressed: () => ui.openSheet(BreezeSheetType.timer),
                       icon: Icon(
@@ -979,22 +978,6 @@ class _DesktopRightPanelState extends State<_DesktopRightPanel> {
                             ],
                           ),
                         ),
-                      ),
-                    ),
-                    IconButton(
-                      onPressed: ui.toggleDownload,
-                      icon: Icon(
-                        downloaded
-                            ? Icons.download_done_rounded
-                            : Icons.download_rounded,
-                        color: downloaded ? palette.playingGreen : palette.ink,
-                        size: 19,
-                      ),
-                      tooltip: t('Download'),
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(
-                        minWidth: 32,
-                        minHeight: 32,
                       ),
                     ),
                   ],

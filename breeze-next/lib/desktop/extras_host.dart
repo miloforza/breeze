@@ -415,12 +415,12 @@ class ExtrasHost {
 
   void _blocksChanged() {
     if (ui.blockAi) unawaited(ai.refresh().then((_) => _clean()));
-    _clean();
+    _clean(context: true);
   }
 
-  /// Takes blocked suggestions out of the queue. What the listener added
-  /// stays: that was a choice.
-  void _clean([Set<String> also = const {}]) {
+  /// Takes blocked suggestions out of the queue, and with [context] also what
+  /// came along with a list. What the listener added stays: that was a choice.
+  void _clean({Set<String> also = const {}, bool context = false}) {
     final queue = app.container.read(queueProvider);
     final gone = {
       for (final e in queue.suggestions)
@@ -428,6 +428,9 @@ class ExtrasHost {
             ui.blocks.blocks(e.track) ||
             ui.blockAi && ai.listed(e.track))
           e.queueId,
+      if (context)
+        for (final e in queue.upcoming)
+          if (e.origin == Origin.context && ui.blocks.blocks(e.track)) e.queueId,
     };
     if (gone.isEmpty) return;
     app.container
@@ -456,7 +459,7 @@ class ExtrasHost {
     unawaited(
       ai.among(next).then((found) {
         _sweeping = false;
-        if (found.isNotEmpty && ui.blockAi && !_closed) _clean(found);
+        if (found.isNotEmpty && ui.blockAi && !_closed) _clean(also: found);
       }),
     );
   }
