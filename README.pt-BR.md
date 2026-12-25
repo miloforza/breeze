@@ -34,7 +34,35 @@ Está tudo nas [Releases do GitHub](https://github.com/miloforza/breeze/releases
 
 **Steam Deck.** Baixe o mesmo AppImage no Modo Desktop, adicione à Steam como jogo não Steam e abra pelo Modo Jogo.
 
-**iPhone.** Baixe o **IPA** e instale por sideload com uma ferramenta como AltStore, SideStore ou Sideloadly. Com um Apple ID gratuito a assinatura dura 7 dias, então renove na mesma ferramenta antes de vencer. A Apple gosta de dar uma conferida. Pra receber atualizações dentro do SideStore ou AltStore, adicione esta fonte uma vez: `https://raw.githubusercontent.com/miloforza/breeze/main/altstore-source.json`
+**iPhone.** O AltStore e o SideStore instalam o Breeze e já trazem as atualizações. Já tem um deles? Toque no botão dele no seu iPhone.
+
+<p>
+  <a href="https://getbreeze.pages.dev/altstore?pt"><img src="readme-media/altstore-pt.png" width="200" alt="Adicionar ao AltStore"></a>&nbsp;
+  <a href="https://getbreeze.pages.dev/sidestore?pt"><img src="readme-media/sidestore-pt.png" width="200" alt="Adicionar ao SideStore"></a>
+</p>
+
+Os botões não apareceram? Abra o [link do AltStore](https://getbreeze.pages.dev/altstore?pt) ou o [link do SideStore](https://getbreeze.pages.dev/sidestore?pt), ou copie este e adicione na mão:
+
+```text
+https://raw.githubusercontent.com/miloforza/breeze/main/altstore-source.json
+```
+
+*Com o AltStore*
+
+1. Instale o **AltStore Classic** usando um computador com [Mac](https://faq.altstore.io/altstore-classic/how-to-install-altstore-macos) ou [Windows](https://faq.altstore.io/altstore-classic/how-to-install-altstore-windows) (guias em inglês). A outra versão, AltStore PAL, não consegue instalar o Breeze.
+2. Toque no botão do AltStore aqui em cima, no iPhone. Na mão: abra **Sources**, toque em **+** e cole o link.
+3. Abra o Breeze nessa fonte e instale.
+4. Pra renovar, deixe o iPhone no mesmo Wi-Fi do computador, com o AltServer aberto nele.
+
+*Com o SideStore*
+
+1. Instale o **SideStore** seguindo [o guia dele](https://docs.sidestore.io/docs/installation/prerequisites) (em inglês). O computador só é necessário dessa vez.
+2. Ligue o **LocalDevVPN**, o app auxiliar desse guia, e fique no Wi-Fi.
+3. Toque no botão do SideStore aqui em cima, no iPhone. Na mão: abra **Sources**, toque em **+** e cole o link.
+4. Abra o Breeze nessa fonte e instale.
+5. Pra renovar, ligue o LocalDevVPN e fique no Wi-Fi. O iPhone faz o resto.
+
+Com um Apple ID gratuito a assinatura dura 7 dias, então renove antes de vencer. A Apple gosta de dar uma conferida. Prefere outra ferramenta, como o Sideloadly? Baixe o **IPA** e instale por sideload.
 
 No Android, o Breeze pode procurar versões novas sozinho: **Configurações → Ajuda e atualizações → Buscar atualizações**.
 
