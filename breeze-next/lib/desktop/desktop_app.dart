@@ -28,6 +28,7 @@ import '../src/profile.dart';
 import '../src/providers.dart';
 import '../src/queue.dart';
 import '../src/region.dart';
+import '../src/server_address.dart';
 import '../src/search.dart';
 import '../src/storage.dart';
 import '../src/sync.dart';
@@ -62,7 +63,6 @@ void useSystemSqlite() {
   });
 }
 
-const breezeCloudEndpoint = 'https://breeze-cloud.gustavray42.workers.dev';
 const webRemixVersion = '1.20261201.01.00';
 
 /// Wires the headless core, Drift profile, media engine and Breeze UI kit into
@@ -256,20 +256,23 @@ class DesktopBreeze {
         }
       },
     );
+    const keyring = SystemKeyring();
+    final file = FileVault(
+      File('${dataDir.path}${Platform.pathSeparator}cloud-session.json'),
+    );
+    final sessions = vault ?? KeyringVault(keyring, file);
+    if (vault is SystemKeyring?) {
+      await moveOldSession(sessions, [keyring.all, file.all]);
+    }
     final cloud = Cloud(
       dio,
-      vault ??
-          KeyringVault(
-            const SystemKeyring(),
-            FileVault(
-              File('${dataDir.path}${Platform.pathSeparator}cloud-session.json'),
-            ),
-          ),
+      sessions,
       cloudEndpoint,
       deviceId: deviceId,
       deviceName: host?.deviceName ?? 'Breeze on ${Platform.localHostname}',
       platform: host?.platform ?? (Platform.isWindows ? 'windows' : 'linux'),
       version: host?.version ?? desktopVersion,
+      notices: cloudEndpoint == breezeCloudEndpoint ? breezeCloudNotices : const [],
     );
     final app = DesktopBreeze._(
       container: container,

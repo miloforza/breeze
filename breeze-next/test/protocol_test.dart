@@ -352,7 +352,7 @@ void main() {
       });
       expect(
         (await cloud.ticket()).toString(),
-        'wss://relay.example/path?ticket=abc%2Bdef',
+        'wss://cloud.example/path?ticket=abc%2Bdef',
       );
       expect(cloud.relayId, 'sign-in');
       expect(calls.last.headers['Authorization'], 'Bearer a');

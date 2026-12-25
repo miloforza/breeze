@@ -62,7 +62,6 @@ Future<bool> _bringOldApp(SecureStorage vault) async {
       db: db,
       vault: vault,
       files: files,
-      cloud: breezeCloudEndpoint,
     );
     if (!await import.needed) return true;
     final old = await channel.invokeMethod<Map<Object?, Object?>>(

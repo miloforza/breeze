@@ -20,6 +20,7 @@ export 'src/queue.dart';
 export 'src/radio.dart';
 export 'src/moving_covers.dart';
 export 'src/scrobble.dart';
+export 'src/server_address.dart';
 export 'src/share.dart';
 export 'src/smart_downloads.dart';
 export 'src/song_details.dart';

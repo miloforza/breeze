@@ -24,6 +24,8 @@ class FileVault implements SecureStorage {
     return _cache!;
   }
 
+  Future<Map<String, String>> all() async => {...await _load()};
+
   @override
   Future<String?> read(String key) async => (await _load())[key];
 

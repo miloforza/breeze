@@ -8,8 +8,7 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'support.dart';
 
-const _cloud = 'https://cloud.example';
-const _session = 'breeze.$_cloud.session';
+const _session = cloudSessionKey;
 
 Json _song(int i, [Json more = const {}]) => {...song(i).toJson(), ...more};
 
@@ -85,7 +84,7 @@ void main() {
   });
 
   OldAppImport import() =>
-      OldAppImport(db: db, vault: vault, files: files, cloud: _cloud);
+      OldAppImport(db: db, vault: vault, files: files);
   Future<File> put(String name, Object content) async {
     final file = File('${files.path}/$name');
     await file.parent.create(recursive: true);

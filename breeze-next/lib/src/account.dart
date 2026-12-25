@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:dio/dio.dart';
 import 'json.dart';
 import 'platform.dart';
+import 'server_address.dart';
 import 'wire.dart';
 
 class CloudError implements Exception {
@@ -12,11 +13,22 @@ class CloudError implements Exception {
   String toString() => 'Breeze Cloud ($status) $message';
 }
 
+/// Where the sign-in is kept, whatever address the server has.
+const cloudSessionKey = 'breeze.session';
+
+/// An answer that is not from our server, such as a host's "no such site".
+class _NotBreeze extends CloudError {
+  const _NotBreeze(super.status, super.message);
+}
+
 class Cloud {
   final Dio http;
   final SecureStorage vault;
-  final Uri base;
-  final String deviceId, deviceName, platform, version;
+
+  /// Changes only when a signed notice says that the server moved.
+  Uri base;
+  final List<String> notices;
+  final String noticeKey, deviceId, deviceName, platform, version;
   Cloud(
     this.http,
     this.vault,
@@ -25,8 +37,10 @@ class Cloud {
     required this.deviceName,
     required this.platform,
     this.version = '',
+    this.notices = const [],
+    this.noticeKey = breezeNoticeKey,
   }) : base = cloudBase(endpoint);
-  String get _key => 'breeze.$base.session';
+  static const _key = cloudSessionKey;
   Json get _device => {'deviceName': deviceName, 'platform': platform};
   Future<Json> _session() async => decodeObject(await vault.read(_key) ?? '{}');
   Future<Json?> user() async => (await _session())['user'] as Json?;
@@ -43,12 +57,121 @@ class Cloud {
     );
   }
 
+  static const _serverKey = 'breeze.server';
+  late final Future<int> _known = _lastNotice();
+
+  /// The last move this app heard of, from an earlier start.
+  Future<int> _lastNotice() async {
+    if (notices.isEmpty) return 0;
+    try {
+      final kept = decodeObject(await vault.read(_serverKey) ?? '{}');
+      final number = kept['number'] as int? ?? 0;
+      if (number > breezeCloudNotice) {
+        base = cloudBase(kept['server'] as String);
+        return number;
+      }
+    } catch (_) {
+      // The address it came with still counts.
+    }
+    return breezeCloudNotice;
+  }
+
+  int? _number;
+  DateTime? _asked;
+  Future<bool>? _moving;
+
+  /// Looks for a signed notice that the server moved, and follows it.
+  Future<bool> _moved() => _moving ??= _lookForMove()
+      .catchError((Object _) => false)
+      .whenComplete(() => _moving = null);
+
+  Future<bool> _lookForMove() async {
+    final now = DateTime.now(), asked = _asked;
+    if (notices.isEmpty ||
+        asked != null && now.difference(asked).abs() < const Duration(minutes: 5)) {
+      return false;
+    }
+    _asked = now;
+    final options = Options(followRedirects: false);
+    Future<ServerNotice?> ask(String url) async {
+      try {
+        final res = await http
+            .get<Object?>(url, options: options)
+            .timeout(const Duration(seconds: 6));
+        return await readNotice(res.data, key: noticeKey);
+      } catch (_) {
+        return null;
+      }
+    }
+
+    final heard = (await Future.wait(notices.map(ask))).nonNulls.toList()
+      ..sort((a, b) => b.number.compareTo(a.number));
+    final next = heard.firstOrNull;
+    if (next == null || next.number <= (_number ?? await _known)) return false;
+    final health = await http
+        .getUri<Object?>(next.server.resolve('/v1/health'), options: options)
+        .timeout(const Duration(seconds: 6));
+    if (object(health.data)['service'] != 'breeze-cloud') return false;
+    base = next.server;
+    _number = next.number;
+    await vault.write(
+      _serverKey,
+      jsonEncode({'server': '${next.server}', 'number': next.number}),
+    );
+    return true;
+  }
+
   Future<Json> _request(
     String method,
     String path, {
     Json? body,
     String? bearer,
     Set<int> accept = const {},
+  }) async {
+    await _known;
+    Future<Json> send() =>
+        _send(method, path, body: body, bearer: bearer, accept: accept);
+    final from = base;
+    try {
+      return await send();
+    } on DioException catch (e) {
+      final gone = const {
+        DioExceptionType.connectionError,
+        DioExceptionType.connectionTimeout,
+        DioExceptionType.badCertificate,
+      }.contains(e.type);
+      if (!gone || !await _moved() && base == from) rethrow;
+    } on _NotBreeze catch (e) {
+      if (!await _moved() && base == from) throw CloudError(e.status, e.message);
+    }
+    try {
+      return await send();
+    } on _NotBreeze catch (e) {
+      throw CloudError(e.status, e.message);
+    }
+  }
+
+  static final _picture = RegExp(r'^/v1/avatars/[a-f0-9]{32}$');
+
+  /// A picture kept by the server, at the address the server has now.
+  Json _here(Json data) {
+    final user = data['user'];
+    final url = user is Json ? Uri.tryParse('${user['avatarUrl'] ?? ''}') : null;
+    if (url == null || url.scheme != 'https' || !_picture.hasMatch(url.path)) {
+      return data;
+    }
+    return {
+      ...data,
+      'user': {...user as Json, 'avatarUrl': '${base.resolve(url.path)}'},
+    };
+  }
+
+  Future<Json> _send(
+    String method,
+    String path, {
+    Json? body,
+    String? bearer,
+    required Set<int> accept,
   }) async {
     final res = await http.requestUri<Object?>(
       base.resolve('/v1/$path'),
@@ -70,9 +193,11 @@ class Cloud {
       throw const CloudError(429, 'Rate limited');
     if (status == 409 && path == 'sync/library' && data['conflict'] != true)
       throw const CloudError(409, 'Invalid conflict response');
-    if ((status < 200 || status >= 300) && !accept.contains(status))
-      throw CloudError(status, (data['error'] ?? 'Request failed').toString());
-    return data;
+    if ((status < 200 || status >= 300) && !accept.contains(status)) {
+      if (data['error'] == null) throw _NotBreeze(status, 'Request failed');
+      throw CloudError(status, data['error'].toString());
+    }
+    return _here(data);
   }
 
   Future<Json> _authenticate(String action, Json body) async {
@@ -308,7 +433,12 @@ class Cloud {
     if (!['ws', 'wss'].contains(url.scheme) || url.host.isEmpty)
       throw const FormatException('Invalid relay ticket');
     relayId = '${res['deviceId'] ?? ''}';
-    return url;
+    // The server may still call itself by an earlier address.
+    return base.replace(
+      scheme: base.scheme == 'https' ? 'wss' : 'ws',
+      path: url.path,
+      query: url.query,
+    );
   }
 
   Future<SocketSession> playOn() async => SocketSession.connect(await ticket());

@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'package:dbus/dbus.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import '../src/account.dart' show cloudSessionKey;
 import '../src/platform.dart';
 
 /// The OS keyring: Secret Service (KWallet / GNOME Keyring) on Linux,
@@ -32,6 +33,11 @@ class SystemKeyring implements SecureStorage {
     if (!await _reachable) throw StateError('No password store');
   }
 
+  Future<Map<String, String>> all() async {
+    await _check();
+    return _storage.readAll();
+  }
+
   @override
   Future<String?> read(String key) async {
     await _check();
@@ -44,6 +50,33 @@ class SystemKeyring implements SecureStorage {
     await (value == null
         ? _storage.delete(key: key)
         : _storage.write(key: key, value: value));
+  }
+}
+
+/// The test builds before 0.8.0 filed the sign-in under the server's address.
+/// Moves it to where it now stays.
+Future<void> moveOldSession(
+  SecureStorage vault,
+  List<Future<Map<String, String>> Function()> stores,
+) async {
+  try {
+    if (await vault.read(cloudSessionKey) != null) return;
+    final old = RegExp(r'^breeze\.https://\S+\.session$');
+    for (final all in stores) {
+      final Map<String, String> found;
+      try {
+        found = await all();
+      } catch (_) {
+        continue;
+      }
+      for (final MapEntry(:key, :value) in found.entries) {
+        if (!old.hasMatch(key)) continue;
+        await vault.write(cloudSessionKey, value);
+        return await vault.write(key, null);
+      }
+    }
+  } catch (_) {
+    // They can sign in again; the music must not wait for that.
   }
 }
 

@@ -2,12 +2,12 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:crypto/crypto.dart';
 import 'equalizer.dart' as eq;
+import 'account.dart';
 import 'json.dart';
 import 'models.dart';
 import 'platform.dart';
 import 'queue.dart';
 import 'storage.dart';
-import 'wire.dart';
 
 /// What Breeze 0.6 kept outside its files, read by Android on the first start
 /// after the update.
@@ -46,12 +46,10 @@ class OldAppImport {
   final BreezeDb db;
   final SecureStorage vault;
   final Directory files;
-  final String cloud;
   OldAppImport({
     required this.db,
     required this.vault,
     required this.files,
-    required this.cloud,
   });
 
   int _lost = 0;
@@ -344,7 +342,7 @@ class OldAppImport {
   Future<void> _account(OldAppData old, Json user, String id) async {
     final access = old.account['access'] ?? '';
     final refresh = old.account['refresh'] ?? '';
-    final key = 'breeze.${cloudBase(cloud)}.session';
+    const key = cloudSessionKey;
     try {
       if (refresh.isNotEmpty && await vault.read(key) == null) {
         await vault.write(

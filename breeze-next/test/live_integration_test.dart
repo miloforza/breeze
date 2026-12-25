@@ -8,7 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'support.dart';
 
 final _runLive = Platform.environment['BREEZE_RUN_LIVE'] == '1';
-const _cloudOrigin = 'https://breeze-cloud.gustavray42.workers.dev';
+const _cloudOrigin = breezeCloudEndpoint;
 
 /// Generates a minimal valid 16-bit PCM WAV file in [dir] for deterministic
 /// native libmpv/media_kit playback testing.
