@@ -1,0 +1,26 @@
+{
+  "name": "Breeze",
+  "subtitle": "One more song. Then maybe the whole discography.",
+  "iconURL": "https://raw.githubusercontent.com/miloforza/breeze/main/public/breeze-icon.png",
+  "website": "https://github.com/miloforza/breeze",
+  "apps": [
+    {
+      "name": "Breeze",
+      "bundleIdentifier": "app.melo.music.ios",
+      "developerName": "miloforza",
+      "subtitle": "Music, podcasts and radio",
+      "localizedDescription": "A music, podcast and radio player for anyone who goes looking for one song and comes back with the entire discography.",
+      "iconURL": "https://raw.githubusercontent.com/miloforza/breeze/main/public/breeze-icon.png",
+      "versions": [],
+      "appPermissions": {
+        "entitlements": [],
+        "privacy": {
+          "NSCameraUsageDescription": "Breeze uses the camera to scan Breeze Together and sign-in codes.",
+          "NSFaceIDUsageDescription": "Breeze uses Face ID before showing your backup codes.",
+          "NSPhotoLibraryAddUsageDescription": "Breeze saves the pictures you share to your photos.",
+          "NSPhotoLibraryUsageDescription": "Breeze lets you choose a photo for your profile."
+        }
+      }
+    }
+  ]
+}

@@ -34,7 +34,7 @@ Está tudo nas [Releases do GitHub](https://github.com/miloforza/breeze/releases
 
 **Steam Deck.** Baixe o mesmo AppImage no Modo Desktop, adicione à Steam como jogo não Steam e abra pelo Modo Jogo.
 
-**iPhone.** Baixe o **IPA** e instale por sideload com uma ferramenta como AltStore, SideStore ou Sideloadly. Com um Apple ID gratuito a assinatura dura 7 dias, então renove na mesma ferramenta antes de vencer. A Apple gosta de dar uma conferida.
+**iPhone.** Baixe o **IPA** e instale por sideload com uma ferramenta como AltStore, SideStore ou Sideloadly. Com um Apple ID gratuito a assinatura dura 7 dias, então renove na mesma ferramenta antes de vencer. A Apple gosta de dar uma conferida. Pra receber atualizações dentro do SideStore ou AltStore, adicione esta fonte uma vez: `https://raw.githubusercontent.com/miloforza/breeze/main/altstore-source.json`
 
 No Android, o Breeze pode procurar versões novas sozinho: **Configurações → Ajuda e atualizações → Buscar atualizações**.
 
