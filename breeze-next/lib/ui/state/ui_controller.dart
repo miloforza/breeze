@@ -570,7 +570,7 @@ class BreezeUiController extends ChangeNotifier
   /// How see-through Clear Glass is, from 0 (smoky) to 1 (almost bare).
   double get glassTransparency => _glassTransparency;
   double _glassTransparency = defaultGlassTransparency;
-  static const defaultGlassTransparency = 0.45;
+  static const defaultGlassTransparency = 1.0;
   void setGlassTransparency(double value) {
     _glassTransparency = value.clamp(0.0, 1.0);
     _settingsChanged();
@@ -1315,7 +1315,7 @@ class BreezeUiController extends ChangeNotifier
   }
 
   /// The open parts of Settings, kept while Breeze runs.
-  final Set<String> openSettings = {};
+  final Set<String> openSettings = {'about'};
 
   void toggleSettings(String part) {
     if (!openSettings.remove(part)) openSettings.add(part);
@@ -2418,10 +2418,51 @@ class BreezeUiController extends ChangeNotifier
       final picked = await picker();
       if (picked != null && picked.trim().isNotEmpty) {
         setProfileAvatarPath(picked);
+        _shareAvatar();
       }
+    } on FormatException catch (e) {
+      showToast(i18n.t(e.message));
     } catch (_) {
       showToast(i18n.t('Could not load that picture.'));
     }
+  }
+
+  void removeProfileAvatar() {
+    setProfileAvatarPath(null);
+    _shareAvatar();
+  }
+
+  /// The address of the account's picture that this device shows, or empty for
+  /// one that is only here.
+  String get syncedAvatar => _syncedAvatar;
+  String _syncedAvatar = '';
+
+  /// Whether the account still has to hear of the picture chosen here.
+  bool get avatarPending => _avatarPending;
+  bool _avatarPending = false;
+  void Function()? onAvatarChanged;
+
+  /// Only one chosen while signed in goes to the account: those from before
+  /// were promised to stay on their device.
+  void _shareAvatar() {
+    if (_cloudUser == null) return;
+    _avatarPending = true;
+    _settingsChanged();
+    onAvatarChanged?.call();
+  }
+
+  /// This device and the account now have the same picture.
+  void setSyncedAvatar(String? path, String address) {
+    _profileAvatarPath = path;
+    _syncedAvatar = address;
+    _avatarPending = false;
+    _settingsChanged();
+  }
+
+  /// Signed out: the account's picture leaves with it.
+  void forgetSyncedAvatar() {
+    if (_syncedAvatar.isEmpty && !_avatarPending) return;
+    setSyncedAvatar(_syncedAvatar.isEmpty ? _profileAvatarPath : null, '');
   }
 
   // ---- Discovery: Home, Search, Album / Artist / Playlist / Genre ----
@@ -2660,6 +2701,7 @@ class BreezeUiController extends ChangeNotifier
     _opening = null;
     notifyListeners();
     if (_newsWaiting) _announceNews();
+    if (_glassWaiting) _offerGlassHint();
   }
 
   /// Goes up when "What's new" has something else to tell.
@@ -2673,9 +2715,48 @@ class BreezeUiController extends ChangeNotifier
 
   /// Opens "What's new" by itself once, after the opening, and never again.
   void offerNews() {
+    _offerGlassHint();
     if (_newsSeen >= news) return;
     _newsWaiting = true;
     if (_opening == null) _announceNews();
+  }
+
+  bool _glassHinted = false, _glassWaiting = false;
+  Timer? _glassTimer;
+
+  /// Tells once, when nothing else is open, where the glass is made less clear.
+  void _offerGlassHint() {
+    if (_glassHinted || isTv) return;
+    _glassWaiting = true;
+    _glassTimer?.cancel();
+    _glassTimer = Timer(const Duration(milliseconds: 1200), () {
+      if (_newsWaiting ||
+          _opening != null ||
+          _activeSheet != null ||
+          _bigPlayerOpen ||
+          _toast != null) {
+        return; // Closing a sheet tries again, and so does the next start.
+      }
+      _glassHinted = true;
+      _glassWaiting = false;
+      _settingsChanged();
+      // Whoever changed it knows already.
+      if (_glassAppearance != GlassAppearance.clearGlass ||
+          _glassTransparency != defaultGlassTransparency) {
+        return;
+      }
+      showToast(
+        i18n.t('Glass too clear? Change it in Settings → Appearance.'),
+        stays: const Duration(seconds: 8),
+        action: (
+          label: i18n.t('Settings'),
+          run: () {
+            openSettings.add('appearance');
+            setRoute(BreezeRoute.settings);
+          },
+        ),
+      );
+    });
   }
 
   void _announceNews() {
@@ -2957,6 +3038,7 @@ class BreezeUiController extends ChangeNotifier
     'glassTint': _glassTint,
     'glass': _glassAppearance.name,
     'glassTransparency': _glassTransparency,
+    'glassHint': _glassHinted,
     'oledGlow': _oledAmbientGlow,
     'volume': _volume,
     'eqEnabled': _eqEnabled,
@@ -3014,6 +3096,8 @@ class BreezeUiController extends ChangeNotifier
     'device': _activeDeviceName,
     'profileName': _profileName,
     'profileAvatarPath': _profileAvatarPath,
+    'syncedAvatar': _syncedAvatar,
+    'avatarPending': _avatarPending,
     'radioMode': true,
     ...extrasJson,
     ...radioJson,
@@ -3039,8 +3123,12 @@ class BreezeUiController extends ChangeNotifier
     _glassAppearance = pick(GlassAppearance.values, s['glass'], _glassAppearance);
     final clear = s['glassTransparency'];
     if (clear is num && clear.isFinite) {
-      _glassTransparency = clear.toDouble().clamp(0.0, 1.0);
+      // 0.45 was the default before: nobody chose it.
+      _glassTransparency = clear == 0.45 && s['glassHint'] == null
+          ? defaultGlassTransparency
+          : clear.toDouble().clamp(0.0, 1.0);
     }
+    _glassHinted = s['glassHint'] == true;
     _oledAmbientGlow = s['oledGlow'] != false;
     _tvQwerty = s['tvQwerty'] == true;
     if (s['volume'] is num) {
@@ -3190,6 +3278,8 @@ class BreezeUiController extends ChangeNotifier
         (s['profileAvatarPath'] as String).trim().isNotEmpty) {
       _profileAvatarPath = (s['profileAvatarPath'] as String).trim();
     }
+    if (s['syncedAvatar'] case final String address) _syncedAvatar = address;
+    _avatarPending = s['avatarPending'] == true;
     notifyListeners();
   }
 
@@ -3250,6 +3340,7 @@ class BreezeUiController extends ChangeNotifier
   void closeSheet() {
     if (_activeSheet == null) return;
     _activeSheet = null;
+    if (_glassWaiting) _offerGlassHint();
     notifyListeners();
   }
 
@@ -3385,6 +3476,7 @@ class BreezeUiController extends ChangeNotifier
     _sleepCheck?.cancel();
     _outputTimer?.cancel();
     _toastTimer?.cancel();
+    _glassTimer?.cancel();
     _newsTimer?.cancel();
     for (final s in _subs) {
       s.close();

@@ -74,6 +74,45 @@ void main() {
       expect(signedOut, 1);
     },
   );
+  test('a sign-out without a connection is told to the server later', () async {
+    var status = 503, logins = 0;
+    final told = <Object?>[];
+    final vault = Vault();
+    Cloud make() => Cloud(
+      stub((o) {
+        if (o.path.endsWith('/login')) {
+          return (
+            200,
+            {
+              'user': {'id': 'me'},
+              'accessToken': 'a',
+              'refreshToken': 'r${logins++}',
+            },
+          );
+        }
+        if (status == 200) told.add((o.data as Map)['refreshToken']);
+        return (status, {'ok': true});
+      }),
+      vault,
+      'https://cloud.example',
+      deviceId: 'd',
+      deviceName: 'Desk',
+      platform: 'desktop',
+    );
+    final cloud = make();
+    await cloud.login('a', 'b');
+    await cloud.logout();
+    expect(await cloud.user(), isNull);
+    expect(told, isEmpty);
+    // Signed in again before it got through: only the old sign-in ends.
+    await cloud.login('a', 'b');
+    status = 200;
+    final restarted = make();
+    await restarted.finishLogout();
+    await restarted.finishLogout();
+    expect(told, ['r0']);
+    expect(await restarted.user(), isNotNull);
+  });
   test(
     'Together v2 matches JS queue splice, anchor checks and projected position',
     () {

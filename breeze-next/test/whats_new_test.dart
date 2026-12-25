@@ -108,7 +108,6 @@ void main() {
     expect(tester.takeException(), isNull);
     ui
       ..closeSheet()
-      ..openSettings.add('about')
       ..setRoute(BreezeRoute.settings);
     await settle(tester);
     final button = find.byKey(const ValueKey('settings-whats-new'));
@@ -128,6 +127,41 @@ void main() {
     await tester.tap(button);
     await settle(tester);
     expect(ui.activeSheet, BreezeSheetType.whatsNew);
+    await close(tester);
+  });
+
+  testWidgets('one hint about the glass, once nothing else is open', (
+    tester,
+  ) async {
+    final ui = _controller();
+    expect(ui.glassTransparency, 1.0);
+    await show(tester, ui);
+    ui.offerNews();
+    await tester.pump(const Duration(seconds: 3));
+    expect(ui.activeSheet, BreezeSheetType.whatsNew);
+    expect(ui.toast, isNull);
+    ui.closeSheet();
+    await tester.pump(const Duration(milliseconds: 1300));
+    await settle(tester);
+    expect(ui.toast, contains('Settings → Appearance'));
+    await tester.tap(find.byKey(const ValueKey('toast-action')));
+    await settle(tester);
+    expect(ui.route, BreezeRoute.settings);
+    expect(
+      find.byKey(const ValueKey('settings-glass-transparency')),
+      findsOneWidget,
+    );
+
+    final again = _controller()..applySettings(ui.settingsJson);
+    await show(tester, again);
+    again.offerNews();
+    await tester.pump(const Duration(seconds: 5));
+    expect(again.toast, isNull);
+    // The old default moves along, a chosen value stays.
+    again.applySettings({'glassTransparency': 0.45});
+    expect(again.glassTransparency, 1.0);
+    again.applySettings({'glassTransparency': 0.45, 'glassHint': true});
+    expect(again.glassTransparency, 0.45);
     await close(tester);
   });
 

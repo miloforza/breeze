@@ -20,6 +20,9 @@ const aboutPortuguese = <String, String>{
       'Algumas capas ganham vida no player grande.',
   'Some covers come alive. Switch on Animated covers in Settings.':
       'Algumas capas ganham vida. Ative as Capas animadas em Configurações.',
+  'Heart of glass': 'Coração de vidro',
+  'The glass is fully see-through now. Too clear for you? There is a slider in Settings → Appearance.':
+      'O vidro agora é totalmente transparente. Claro demais para você? Tem um controle em Configurações → Aparência.',
   'Mind the gap? What gap?': 'Pausa? Que pausa?',
   'One song runs right into the next, the way the album meant it.':
       'Uma música emenda na outra, do jeito que o álbum foi pensado.',

@@ -267,7 +267,13 @@ const extrasPortuguese = <String, String>{
   'Sign out {name}? It needs your password or a code to come back.':
       'Desconectar {name}? Para voltar, ele vai precisar da sua senha ou de um código.',
   'Signed in': 'Conectado',
-  'Signs out your other devices.': 'Desconecta seus outros dispositivos.',
+  'You choose if your other devices stay signed in.':
+      'Você escolhe se seus outros dispositivos continuam conectados.',
+  'Sign out my other devices': 'Desconectar meus outros dispositivos',
+  'Leave this on if someone else may know your password.':
+      'Deixe ligado se outra pessoa puder saber sua senha.',
+  'Password changed. Your other devices stay signed in.':
+      'Senha alterada. Seus outros dispositivos continuam conectados.',
   'Theme, colors and glass': 'Tema, cores e vidro',
   'They let you back in if you forget your password.':
       'Com eles você volta a entrar se esquecer a senha.',
@@ -285,6 +291,22 @@ const extrasPortuguese = <String, String>{
   'Your devices': 'Seus dispositivos',
   'Your interests and what Breeze learns':
       'Seus interesses e o que o Breeze aprende',
-  'Your picture stays on this device.': 'Sua foto fica neste dispositivo.',
+  'Your picture shows on all your devices.':
+      'Sua foto aparece em todos os seus dispositivos.',
+  'Pick a picture under 5 MB.': 'Escolha uma foto com menos de 5 MB.',
   '{name} is signed out.': '{name} foi desconectado.',
+  'Glass too clear? Change it in Settings → Appearance.':
+      'Vidro transparente demais? Mude em Configurações → Aparência.',
+  'Your current codes aren’t saved on this device. Make new ones to see them here.':
+      'Seus códigos atuais não estão salvos neste aparelho. Crie novos para vê-los aqui.',
+  'Unlock to make new backup codes':
+      'Desbloqueie para criar novos códigos de backup',
+  'Your Breeze password': 'Sua senha do Breeze',
+  'Type your Breeze password to see your codes or make new ones. New codes replace the old ones.':
+      'Digite sua senha do Breeze para ver seus códigos ou criar novos. Os novos substituem os antigos.',
+  'Keep a copy somewhere else too, like your password manager. If you forget your password, Breeze can’t open them for you.':
+      'Guarde uma cópia em outro lugar também, como seu gerenciador de senhas. Se esquecer a senha, o Breeze não consegue abri-los para você.',
+  'Save as file': 'Salvar como arquivo',
+  'This device could not keep a copy, so these are shown only once. Save them now.':
+      'Este aparelho não conseguiu guardar uma cópia, então eles só aparecem uma vez. Salve agora.',
 };

@@ -61,10 +61,8 @@ abstract interface class PhoneActions {
   Future<String?> saveFile(String name, String mime, List<int> bytes);
   Future<List<int>> backupCodesPdf(List<String> lines);
 
-  /// Asks for the phone's own screen lock before showing saved codes.
+  /// Asks for the phone's own screen lock. Throws `no_lock` without one.
   Future<bool> authenticate(String reason);
-  Future<List<String>> savedBackupCodes();
-  Future<void> saveBackupCodes(List<String> codes);
 
   bool get lockScreenPlayer;
   Future<void> setLockScreenPlayer(bool enabled);

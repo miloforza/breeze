@@ -227,10 +227,10 @@ const Map<String, String> desktopPortuguese = {
   'Could not load that picture.': 'Não foi possível carregar essa imagem.',
   'Shown in the sidebar and when joining Breeze Together.':
       'Exibido na barra lateral e ao entrar no Brisar Juntos.',
-  'Library & playlists sync across devices. Photos stay local.':
-      'Biblioteca e playlists sincronizam entre dispositivos. Fotos ficam locais.',
-  'Sign in to sync your library & playlists. Photos stay on this device.':
-      'Entre para sincronizar biblioteca e playlists. Fotos ficam neste dispositivo.',
+  'Your library, playlists and picture sync across devices.':
+      'Sua biblioteca, playlists e foto sincronizam entre dispositivos.',
+  'Sign in to sync your library, playlists and picture.':
+      'Entre para sincronizar sua biblioteca, playlists e foto.',
   'Manage': 'Gerenciar',
   'Sign in': 'Entrar',
   'Select': 'Selecionar',

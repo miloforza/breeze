@@ -1,7 +1,5 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:io';
-import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart' show AppLifecycleListener;
@@ -349,31 +347,6 @@ class IosHost implements BreezeHost, ApplePhone {
       }) ??
       false;
 
-  /// Codes are kept per account in the Keychain.
-  String? get _codesKey {
-    final id = '${_app?.ui.cloudUser?['id'] ?? ''}';
-    return id.isEmpty
-        ? null
-        : 'backup-codes.${sha256.convert(utf8.encode(id))}';
-  }
-
-  @override
-  Future<List<String>> savedBackupCodes() async {
-    final key = _codesKey;
-    final raw = key == null ? null : await vault.read(key);
-    if (raw == null) return const [];
-    return [for (final c in jsonDecode(raw) as List) '$c'];
-  }
-
-  @override
-  Future<void> saveBackupCodes(List<String> codes) async {
-    final key = _codesKey;
-    if (key != null && codes.isNotEmpty) {
-      await vault.write(key, jsonEncode(codes));
-    }
-  }
-
-  // ---- What only Android has: Settings leaves these out on an iPhone. ----
   @override
   bool get lockScreenPlayer => false;
   @override

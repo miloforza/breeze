@@ -23,6 +23,13 @@ abstract interface class BreezeCloudActions {
   /// Replaces the backup codes; the old ones stop working.
   Future<List<String>> regenerateBackupCodes(String password);
 
+  /// The codes this device kept, once the server agrees with [password]. Empty
+  /// with none, or when another device replaced them.
+  Future<List<String>> savedBackupCodes(String password);
+
+  /// False when this device has no safe place for them.
+  Future<bool> keepBackupCodes(List<String> codes);
+
   /// Sets a new password with one backup code, then signs in.
   Future<void> resetPassword(String email, String code, String password);
 
@@ -38,8 +45,13 @@ abstract interface class BreezeCloudActions {
   /// Signs another device out. This one leaves with [signOut].
   Future<void> removeDevice(String id);
 
-  /// Signs every other device out as well.
-  Future<void> changePassword(String current, String next);
+  /// Signs every other device out as well, unless [keepDevices]. Returns how
+  /// many the server signed out.
+  Future<int> changePassword(
+    String current,
+    String next, {
+    bool keepDevices = false,
+  });
 
   /// Writes a profile backup and returns its file path.
   Future<String> exportProfile();

@@ -291,6 +291,13 @@ void main() {
     expect(find.text('/home/x/Music'), findsOneWidget);
     expect(_key('settings-folder-reset'), findsNothing, reason: 'is the default');
     expect(find.byType(TextFormField), findsNothing, reason: 'Breeze has its own Discord ID');
+    // The Options of the Downloads page have it too.
+    a.ui
+      ..setRoute(BreezeRoute.home)
+      ..openSheet(BreezeSheetType.downloadOptions);
+    await _settle(tester);
+    expect(find.text('/home/x/Music'), findsOneWidget);
+    expect(_key('settings-folder-choose'), findsOneWidget);
   });
 
   group('swipes', () {
@@ -722,6 +729,29 @@ void main() {
     });
   });
 
+  testWidgets('a computer saves new backup codes as a file', (tester) async {
+    final a = await _start(tester);
+    final saved = <String>[];
+    a.ui
+      ..cloud = _Devices()
+      ..setCloudUser({'displayName': 'Mar'})
+      ..onSaveImage = ((name, bytes) async {
+        saved.add(String.fromCharCodes(bytes));
+        return '/home/mar/$name';
+      })
+      ..openSheet(BreezeSheetType.account);
+    await _settle(tester);
+    await _tap(tester, 'cloud-backup-codes');
+    await tester.enterText(_key('backup-password'), 'secret');
+    await _tap(tester, 'backup-regenerate');
+    expect(_key('backup-once'), findsOneWidget);
+    await _tap(tester, 'backup-file');
+    expect(saved.single, contains('CODE-1'));
+    expect(find.textContaining('/home/mar/breeze-backup-codes.txt'), findsOneWidget);
+    await _tap(tester, 'backup-done');
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('everything fits in Portuguese on a phone', (tester) async {
     final a = await _start(tester, size: const Size(360, 720));
     a.ui.setLanguage('pt-BR');
@@ -760,6 +790,16 @@ void main() {
 }
 
 class _Devices implements BreezeCloudActions {
+  @override
+  Future<Json> backupCodes() async => {'available': true, 'unused': 8};
+  @override
+  Future<bool> keepBackupCodes(List<String> codes) async => false;
+  @override
+  Future<List<String>> regenerateBackupCodes(String password) async => [
+    'CODE-1',
+    'CODE-2',
+  ];
+
   @override
   Future<List<Json>> devices() async => [
     {

@@ -49,6 +49,14 @@ const breezeHighlights = <BreezeNews>[
     tv: 'Some covers come alive. Switch on Animated covers in Settings.',
   ),
   (
+    icon: Icons.blur_on_rounded,
+    colors: [Color(0xFF8FD3F4), Color(0xFF4A7FB5)],
+    title: 'Heart of glass',
+    text:
+        'The glass is fully see-through now. Too clear for you? There is a slider in Settings → Appearance.',
+    tv: null,
+  ),
+  (
     icon: Icons.all_inclusive_rounded,
     colors: [Color(0xFF2BD4A4), Color(0xFF0F8F7A)],
     title: 'Mind the gap? What gap?',
@@ -174,13 +182,14 @@ class WhatsNew extends StatelessWidget {
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      for (var c = 0; c < columns; c++) ...[
+                      // The last one takes the whole row when it is alone.
+                      for (
+                        var c = 0;
+                        c < columns && i + c < cards.length;
+                        c++
+                      ) ...[
                         if (c > 0) const SizedBox(width: 10),
-                        Expanded(
-                          child: i + c < cards.length
-                              ? _Highlight(cards[i + c])
-                              : const SizedBox.shrink(),
-                        ),
+                        Expanded(child: _Highlight(cards[i + c])),
                       ],
                     ],
                   ),

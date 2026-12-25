@@ -139,7 +139,7 @@ I haven’t tested every feature yet, so you may run into bugs. If something goe
 
 ## Accounts and privacy
 
-A Breeze account is optional. New accounts need an invitation, and invitations are limited. Sign in to sync your library and use **Play on**.
+A Breeze account is optional. New accounts need an invitation, and invitations are limited. Sign in to sync your library and profile picture, and use **Play on**.
 
 - **Without an account**, your library and listening history stay on your device. Breeze doesn’t create a cloud profile or sync them. Online features still make requests.
 - **With an account**, Breeze stores your email, username, invitation and recovery records, and session details for sign-in, access and recovery.
@@ -155,7 +155,7 @@ A Breeze account is optional. New accounts need an invitation, and invitations a
 
 Breeze doesn’t send verification or password reset emails.
 
-**Save your backup codes** when you sign up, or find them later under **Account → Backup codes**. Keep them somewhere you can reach if you lose the device, such as a password manager.
+**Save your backup codes** when you sign up, or find them later under **Account → Backup codes** (it asks for your password). Keep them somewhere you can reach if you lose the device, such as a password manager.
 
 **Forgot your password?** Open **Sign in → Forgot password?** Enter your account email, one unused backup code and a new password. Each code works once, so generate a fresh set before you run out.
 

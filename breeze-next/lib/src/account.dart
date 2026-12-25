@@ -109,19 +109,48 @@ class Cloud {
       });
   Future<void> logout() async {
     final session = await _session();
+    // Kept until the server knows: signed out without a connection, this
+    // device would stay on the account's list.
+    if (session['refreshToken'] case final String token) {
+      await vault.write(
+        '$_key.leaving',
+        jsonEncode([...await _leaving(), token]),
+      );
+    }
     await vault.write(_key, null);
     await vault.write('$_key.pkce', null);
-    if (session.isEmpty) return;
-    try {
-      await _request(
-        'POST',
-        'auth/logout',
-        body: {'refreshToken': session['refreshToken']},
+    await finishLogout();
+  }
+
+  Future<List<String>> _leaving() async => [
+    for (final t
+        in jsonDecode(await vault.read('$_key.leaving') ?? '[]') as List)
+      if (t is String) t,
+  ];
+
+  Future<void>? _finishing;
+
+  /// Tells the server of sign-outs it has not heard of yet. Never throws; what
+  /// does not arrive is told the next time.
+  Future<void> finishLogout() => _finishing ??= _finishLogout()
+      .catchError((Object _) {})
+      .whenComplete(() => _finishing = null);
+
+  Future<void> _finishLogout() async {
+    while (true) {
+      // Read again each time: another sign-out may join while one is sent.
+      final token = (await _leaving()).firstOrNull;
+      if (token == null) return;
+      try {
+        await _request('POST', 'auth/logout', body: {'refreshToken': token});
+      } on CloudError catch (e) {
+        if (e.status == 429 || e.status >= 500) return;
+      }
+      final left = [...await _leaving()]..remove(token);
+      await vault.write(
+        '$_key.leaving',
+        left.isEmpty ? null : jsonEncode(left),
       );
-    } on CloudError {
-      return;
-    } on DioException {
-      return;
     }
   }
 
@@ -178,16 +207,31 @@ class Cloud {
     }
   }
 
-  Future<Json> changePassword(String current, String next) => _auth(
+  Future<Json> changePassword(
+    String current,
+    String next, {
+    bool keepDevices = false,
+  }) => _auth(
     'POST',
     'auth/change-password',
-    body: {'currentPassword': current, 'newPassword': next},
+    body: {
+      'currentPassword': current,
+      'newPassword': next,
+      if (keepDevices) 'keepDevices': true,
+    },
   );
   Future<Json> backupStatus() => _auth('GET', 'auth/backup-codes');
-  Future<Json> regenerate(String proof, {bool backupCode = false}) => _auth(
+  Future<Json> regenerate(String password) => _auth(
     'POST',
     'auth/backup-codes',
-    body: {(backupCode ? 'backupCode' : 'currentPassword'): proof},
+    body: {'currentPassword': password},
+  );
+
+  /// Whether the password is right, and whether [code] is of the newest set.
+  Future<Json> viewCodes(String password, String? code) => _auth(
+    'POST',
+    'auth/backup-codes/view',
+    body: {'currentPassword': password, 'backupCode': ?code},
   );
   Future<Json> _updateProfile(Future<Json> response) async {
     final result = await response;
@@ -207,6 +251,31 @@ class Cloud {
       accept: {429},
     ),
   );
+  /// The account as the server has it now.
+  Future<Json> me() => _updateProfile(_auth('GET', 'auth/me'));
+  Future<Json> setAvatar(List<int> image) => _updateProfile(
+    _auth('PUT', 'auth/avatar', body: {'image': base64Encode(image)}),
+  );
+  Future<Json> removeAvatar() =>
+      _updateProfile(_auth('DELETE', 'auth/avatar'));
+
+  /// Whether [url] is a picture kept by this server, and not Google's.
+  bool keepsAvatar(String url) =>
+      url.startsWith('${base.resolve('/v1/avatars/')}');
+
+  Future<List<int>> avatar(String url) async {
+    if (!keepsAvatar(url)) throw const FormatException('Not a Breeze picture');
+    final res = await http.getUri<List<int>>(
+      Uri.parse(url),
+      options: Options(responseType: ResponseType.bytes, followRedirects: false),
+    );
+    final bytes = res.data ?? const [];
+    if (bytes.isEmpty || bytes.length > 2 << 20) {
+      throw const FormatException('Not a small picture');
+    }
+    return bytes;
+  }
+
   Future<Json> startDevice() =>
       _request('POST', 'auth/device/start', body: {'deviceName': deviceName});
   Future<Json> pollDevice(String code) =>

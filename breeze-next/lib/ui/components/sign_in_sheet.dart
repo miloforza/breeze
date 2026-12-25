@@ -102,7 +102,8 @@ class _BreezeSignInSheetState extends State<BreezeSignInSheet> {
     if (email.isEmpty || password.isEmpty) {
       return _fail(t('Enter your email and password.'));
     }
-    if (step != _Step.signIn && (password.length < 8 || password.length > 128)) {
+    if (step != _Step.signIn &&
+        (password.length < 8 || password.length > 128)) {
       return _fail(t('Password must be between 8 and 128 characters.'));
     }
     if (step == _Step.create && password != _confirm.text) {
@@ -135,16 +136,17 @@ class _BreezeSignInSheetState extends State<BreezeSignInSheet> {
       await seen;
       TextInput.finishAutofillContext();
       if (codes.isNotEmpty) {
-        try {
-          await phone?.saveBackupCodes(codes);
-        } catch (_) {
-          // They are shown next either way.
-        }
+        final kept = await cloud.keepBackupCodes(codes);
         if (navigator.mounted) {
           await showDialog<void>(
             context: navigator.context,
             barrierDismissible: false,
-            builder: (_) => BackupCodesDialog(codes: codes, phone: phone),
+            builder: (_) => BackupCodesDialog(
+              codes: codes,
+              phone: phone,
+              save: _ui.onSaveImage,
+              notKept: !kept,
+            ),
           );
         }
       }
@@ -284,7 +286,10 @@ class _BreezeSignInSheetState extends State<BreezeSignInSheet> {
             curve: Curves.easeOutCubic,
             alignment: Alignment.topCenter,
             child: switch (_step) {
-              _Step.welcome => const SizedBox(width: double.infinity, height: 8),
+              _Step.welcome => const SizedBox(
+                width: double.infinity,
+                height: 8,
+              ),
               _Step.device => _deviceStep(palette),
               _ => _form(palette),
             },
@@ -367,15 +372,15 @@ class _BreezeSignInSheetState extends State<BreezeSignInSheet> {
               ? ExcludeFocus(
                   // Tab goes on to the next field, not to the eye.
                   child: IconButton(
-                  onPressed: () => setState(() => _hidden = !_hidden),
-                  tooltip: _hidden ? t('Show password') : t('Hide password'),
-                  icon: Icon(
-                    _hidden
-                        ? Icons.visibility_rounded
-                        : Icons.visibility_off_rounded,
-                    size: 18,
-                    color: palette.inkMuted,
-                  ),
+                    onPressed: () => setState(() => _hidden = !_hidden),
+                    tooltip: _hidden ? t('Show password') : t('Hide password'),
+                    icon: Icon(
+                      _hidden
+                          ? Icons.visibility_rounded
+                          : Icons.visibility_off_rounded,
+                      size: 18,
+                      color: palette.inkMuted,
+                    ),
                   ),
                 )
               : null,
@@ -395,6 +400,8 @@ class _BreezeSignInSheetState extends State<BreezeSignInSheet> {
     );
 
     return AutofillGroup(
+      // Only one that worked is offered to the password manager.
+      onDisposeAction: AutofillContextAction.cancel,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -423,7 +430,7 @@ class _BreezeSignInSheetState extends State<BreezeSignInSheet> {
             Icons.mail_rounded,
             focus: !create,
             keyboard: TextInputType.emailAddress,
-            autofill: const [AutofillHints.email],
+            autofill: const [AutofillHints.username, AutofillHints.email],
           ),
           if (reset)
             field('sign-in-code', _code, 'Backup code', Icons.vpn_key_rounded),
@@ -590,11 +597,17 @@ class _SubmitButtonState extends State<_SubmitButton>
   );
   static final _dip = TweenSequence<double>([
     TweenSequenceItem(
-      tween: Tween(begin: 1.0, end: 0.94).chain(CurveTween(curve: Curves.easeOut)),
+      tween: Tween(
+        begin: 1.0,
+        end: 0.94,
+      ).chain(CurveTween(curve: Curves.easeOut)),
       weight: 35,
     ),
     TweenSequenceItem(
-      tween: Tween(begin: 0.94, end: 1.0).chain(CurveTween(curve: Curves.easeOutBack)),
+      tween: Tween(
+        begin: 0.94,
+        end: 1.0,
+      ).chain(CurveTween(curve: Curves.easeOutBack)),
       weight: 65,
     ),
   ]);
@@ -686,7 +699,11 @@ class _SubmitButtonState extends State<_SubmitButton>
                         ),
                       ],
                     )
-                  : Text(widget.label, key: ValueKey(widget.label), style: style),
+                  : Text(
+                      widget.label,
+                      key: ValueKey(widget.label),
+                      style: style,
+                    ),
             ),
           ),
         ),
@@ -827,7 +844,11 @@ class _WavesPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final phase = loop.value * math.pi * 2;
     // (whole turns per loop, so it never jumps; waves across; height; opacity)
-    const waves = [(1, 1.3, 1.0, 0.30), (-2, 1.9, 0.8, 0.42), (3, 2.6, 0.6, 0.60)];
+    const waves = [
+      (1, 1.3, 1.0, 0.30),
+      (-2, 1.9, 0.8, 0.42),
+      (3, 2.6, 0.6, 0.60),
+    ];
     for (final (i, (turns, across, height, alpha)) in waves.indexed) {
       final path = Path();
       for (var x = 0.0; x <= size.width; x += 3) {

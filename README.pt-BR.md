@@ -139,7 +139,7 @@ Ainda não testei todos os recursos, então você pode esbarrar em bugs. Se algo
 
 ## Contas e privacidade
 
-A conta Breeze é opcional. Contas novas precisam de convite, e os convites são limitados. Entre pra sincronizar sua biblioteca e usar o **Reproduzir em**.
+A conta Breeze é opcional. Contas novas precisam de convite, e os convites são limitados. Entre pra sincronizar sua biblioteca e sua foto de perfil, e usar o **Reproduzir em**.
 
 - **Sem conta**, sua biblioteca e seu histórico ficam no seu aparelho. O Breeze não cria um perfil na nuvem nem sincroniza nada. Os recursos online ainda fazem requisições.
 - **Com conta**, o Breeze guarda seu e-mail, nome de usuário, registros de convite e recuperação e dados de sessão pra login, acesso e recuperação.
@@ -155,7 +155,7 @@ A conta Breeze é opcional. Contas novas precisam de convite, e os convites são
 
 O Breeze não manda e-mails de verificação nem de redefinição de senha.
 
-**Guarde seus códigos de backup** quando criar a conta, ou veja depois em **Conta → Códigos de backup**. Deixe num lugar que você alcance se perder o aparelho, como um gerenciador de senhas.
+**Guarde seus códigos de backup** quando criar a conta, ou veja depois em **Conta → Códigos de backup** (precisa da sua senha). Deixe num lugar que você alcance se perder o aparelho, como um gerenciador de senhas.
 
 **Esqueceu a senha?** Abra **Entrar → Esqueceu a senha?** Informe o e-mail da conta, um código de backup ainda não usado e a senha nova. Cada código funciona uma vez, então gere outros antes de acabarem.
 

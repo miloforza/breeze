@@ -463,7 +463,58 @@ class _BreezeStorageOptionsState extends State<BreezeStorageOptions> {
               ],
             ),
         ],
+        if (ui.onChooseDownloadFolder != null)
+          _DownloadFolder(palette: palette),
       ],
+    );
+  }
+}
+
+
+/// Where downloads go on a computer.
+class _DownloadFolder extends StatelessWidget {
+  final BreezePalette palette;
+  const _DownloadFolder({required this.palette});
+
+  @override
+  Widget build(BuildContext context) {
+    final ui = BreezeScope.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            t('Download folder'),
+            style: TextStyle(color: palette.ink, fontSize: 14),
+          ),
+          const SizedBox(height: 2),
+          SelectableText(
+            ui.activeDownloadFolder,
+            key: const ValueKey('settings-download-folder'),
+            style: TextStyle(color: palette.inkMuted, fontSize: 12.5),
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            children: [
+              OutlinedButton.icon(
+                key: const ValueKey('settings-folder-choose'),
+                onPressed: () => unawaited(ui.onChooseDownloadFolder!()),
+                icon: const Icon(Icons.folder_open_rounded, size: 18),
+                label: Text(t('Choose folder')),
+              ),
+              if (ui.downloadFolder.isNotEmpty)
+                TextButton(
+                  key: const ValueKey('settings-folder-reset'),
+                  onPressed: () => unawaited(ui.onResetDownloadFolder?.call()),
+                  child: Text(t('Reset to default')),
+                ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }

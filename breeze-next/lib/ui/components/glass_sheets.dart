@@ -1865,7 +1865,7 @@ class _ProfileSheetContentState extends State<_ProfileSheetContent> {
                     const SizedBox(width: 8),
                     OutlinedButton(
                       key: const ValueKey('profile-remove-photo'),
-                      onPressed: () => ui.setProfileAvatarPath(null),
+                      onPressed: () => ui.removeProfileAvatar(),
                       style: OutlinedButton.styleFrom(
                         shape: const StadiumBorder(),
                         visualDensity: VisualDensity.compact,
@@ -1959,10 +1959,10 @@ class _ProfileSheetContentState extends State<_ProfileSheetContent> {
                     Text(
                       signedIn
                           ? t(
-                              'Library & playlists sync across devices. Photos stay local.',
+                              'Your library, playlists and picture sync across devices.',
                             )
                           : t(
-                              'Sign in to sync your library & playlists. Photos stay on this device.',
+                              'Sign in to sync your library, playlists and picture.',
                             ),
                       style: TextStyle(color: palette.inkMuted, fontSize: 11.5),
                     ),

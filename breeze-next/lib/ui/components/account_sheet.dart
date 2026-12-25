@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show PlatformException;
-import '../../src/account.dart' show CloudError;
+import 'package:flutter/services.dart' show PlatformException, TextInput;
 import '../../src/json.dart';
 import '../../src/wire.dart' show pairingCode;
 import '../i18n/i18n.dart';
@@ -52,7 +51,7 @@ class _AccountSheetState extends State<AccountSheet> {
   final _pairing = TextEditingController(), _name = TextEditingController();
   final _current = TextEditingController(), _next = TextEditingController();
   late BreezeUiController _ui;
-  bool _started = false, _busy = false, _password = false;
+  bool _started = false, _busy = false, _password = false, _keep = false;
   List<Json>? _devices;
   String? _devicesProblem;
 
@@ -80,11 +79,8 @@ class _AccountSheetState extends State<AccountSheet> {
     super.dispose();
   }
 
-  static String _reason(Object e) => switch (e) {
-    CloudError(:final message) when message != 'Request failed' => t(message),
-    FormatException(:final message) when message.isNotEmpty => t(message),
-    _ => t('Could not reach Breeze Cloud. Try again.'),
-  };
+  static String _reason(Object e) =>
+      cloudProblem(e, 'Could not reach Breeze Cloud. Try again.');
 
   Future<void> _load() async {
     final cloud = _ui.cloud;
@@ -152,12 +148,20 @@ class _AccountSheetState extends State<AccountSheet> {
         if (_next.text.length < 8 || _next.text.length > 128) {
           return t('Password must be between 8 and 128 characters.');
         }
-        await ui.cloud!.changePassword(_current.text, _next.text);
+        final gone = await ui.cloud!.changePassword(
+          _current.text,
+          _next.text,
+          keepDevices: _keep,
+        );
+        TextInput.finishAutofillContext();
         _current.clear();
         _next.clear();
         _password = false;
         await _load();
-        return t('Password changed. Your other devices were signed out.');
+        // What the server did, not only what was asked.
+        return _keep && gone == 0
+            ? t('Password changed. Your other devices stay signed in.')
+            : t('Password changed. Your other devices were signed out.');
       });
 
   Future<void> _scan(BreezeUiController ui) => _run('pairing', () async {
@@ -180,8 +184,7 @@ class _AccountSheetState extends State<AccountSheet> {
     unawaited(
       showDialog<void>(
         context: context,
-        builder: (_) =>
-            BackupCodesStatus(ui: ui, unused: status['unused'] as int? ?? 0),
+        builder: (_) => BackupCodesStatus(ui: ui, status: status),
       ),
     );
     return null;
@@ -206,9 +209,7 @@ class _AccountSheetState extends State<AccountSheet> {
         children: [
           Text(
             ui.accountMessage ??
-                t(
-                  'Sign in to sync your library & playlists. Photos stay on this device.',
-                ),
+                t('Sign in to sync your library, playlists and picture.'),
             key: const ValueKey('account-signed-out'),
             style: muted,
           ),
@@ -223,28 +224,31 @@ class _AccountSheetState extends State<AccountSheet> {
       );
     }
 
-    Widget card(String title, List<Widget> children) => Container(
+    Widget card(String title, List<Widget> children) => Card(
+      elevation: 0,
+      color: palette.ink.withValues(alpha: 0.06),
       margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-      decoration: BoxDecoration(
-        color: palette.ink.withValues(alpha: 0.06),
+      shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: palette.hairline),
+        side: BorderSide(color: palette.hairline),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            title,
-            style: TextStyle(
-              color: palette.ink,
-              fontSize: 14,
-              fontWeight: FontWeight.w800,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              title,
+              style: TextStyle(
+                color: palette.ink,
+                fontSize: 14,
+                fontWeight: FontWeight.w800,
+              ),
             ),
-          ),
-          const SizedBox(height: 6),
-          ...children,
-        ],
+            const SizedBox(height: 6),
+            ...children,
+          ],
+        ),
       ),
     );
 
@@ -292,7 +296,10 @@ class _AccountSheetState extends State<AccountSheet> {
                       overflow: TextOverflow.ellipsis,
                       style: muted,
                     ),
-                  Text(t('Your picture stays on this device.'), style: muted),
+                  Text(
+                    t('Your picture shows on all your devices.'),
+                    style: muted,
+                  ),
                 ],
               ),
             ),
@@ -303,7 +310,7 @@ class _AccountSheetState extends State<AccountSheet> {
             alignment: Alignment.centerLeft,
             child: TextButton(
               key: const ValueKey('account-remove-photo'),
-              onPressed: () => ui.setProfileAvatarPath(null),
+              onPressed: () => ui.removeProfileAvatar(),
               child: Text(t('Remove photo')),
             ),
           ),
@@ -394,7 +401,7 @@ class _AccountSheetState extends State<AccountSheet> {
             key: const ValueKey('account-password'),
             icon: Icons.lock_outline_rounded,
             title: t('Change password'),
-            detail: t('Signs out your other devices.'),
+            detail: t('You choose if your other devices stay signed in.'),
             palette: palette,
             open: _password,
             onTap: () => setState(() => _password = !_password),
@@ -409,9 +416,23 @@ class _AccountSheetState extends State<AccountSheet> {
             child: !_password
                 ? const SizedBox(width: double.infinity)
                 : AutofillGroup(
+                    onDisposeAction: AutofillContextAction.cancel,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
+                        // Tells a password manager which entry to update.
+                        TextFormField(
+                          key: const ValueKey('account-password-email'),
+                          initialValue: '${ui.cloudUser?['email'] ?? ''}',
+                          readOnly: true,
+                          autofillHints: const [AutofillHints.username],
+                          style: muted,
+                          decoration: InputDecoration(
+                            labelText: t('Email'),
+                            isDense: true,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
                         TextField(
                           key: const ValueKey('account-password-current'),
                           controller: _current,
@@ -433,7 +454,25 @@ class _AccountSheetState extends State<AccountSheet> {
                             isDense: true,
                           ),
                         ),
-                        const SizedBox(height: 10),
+                        SwitchListTile(
+                          key: const ValueKey('account-password-leave'),
+                          contentPadding: EdgeInsets.zero,
+                          value: !_keep,
+                          onChanged: (out) => setState(() => _keep = !out),
+                          title: Text(
+                            t('Sign out my other devices'),
+                            style: TextStyle(
+                              color: palette.ink,
+                              fontSize: 13.5,
+                            ),
+                          ),
+                          subtitle: Text(
+                            t(
+                              'Leave this on if someone else may know your password.',
+                            ),
+                            style: muted,
+                          ),
+                        ),
                         Align(
                           alignment: Alignment.centerRight,
                           child: FilledButton(

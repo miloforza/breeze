@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'package:crypto/crypto.dart';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -350,30 +349,6 @@ class AndroidHost implements BreezeHost, PhoneActions {
   @override
   Future<bool> authenticate(String reason) async =>
       await _call<bool>('authenticate', reason) ?? false;
-
-  /// Codes are kept per account, encrypted by Android Keystore.
-  String? get _codesKey {
-    final user = _app?.ui.cloudUser;
-    final id = '${user?['id'] ?? ''}';
-    return id.isEmpty
-        ? null
-        : 'backup-codes.${sha256.convert(utf8.encode(id))}';
-  }
-
-  @override
-  Future<List<String>> savedBackupCodes() async {
-    final key = _codesKey;
-    final raw = key == null ? null : await vault.read(key);
-    if (raw == null) return const [];
-    return [for (final c in jsonDecode(raw) as List) '$c'];
-  }
-
-  @override
-  Future<void> saveBackupCodes(List<String> codes) async {
-    final key = _codesKey;
-    if (key != null && codes.isNotEmpty)
-      await vault.write(key, jsonEncode(codes));
-  }
 
   @override
   bool get lockScreenPlayer =>

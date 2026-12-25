@@ -31,7 +31,6 @@ class _Phone implements PhoneActions {
 
   String? scan;
   final log = <String>[];
-  List<String> codes = [];
   bool unlock = true, lock = false;
   AppUpdate? update;
   Json? report;
@@ -47,11 +46,11 @@ class _Phone implements PhoneActions {
   @override
   void moveToBack() => log.add('back');
   @override
-  Future<bool> authenticate(String reason) async => unlock;
-  @override
-  Future<List<String>> savedBackupCodes() async => codes;
-  @override
-  Future<void> saveBackupCodes(List<String> c) async => codes = c;
+  Future<bool> authenticate(String reason) async {
+    if (!lockSet) throw PlatformException(code: 'no_lock');
+    return unlock;
+  }
+  var lockSet = true;
   @override
   bool get lockScreenPlayer => lock;
   @override
@@ -109,12 +108,41 @@ class _Account implements BreezeCloudActions {
   }
 
   @override
-  Future<Json> backupCodes() async => {'unused': 7, 'total': 10};
+  Future<Json> backupCodes() async => {
+    'unused': 7,
+    'total': 8,
+    'slots': [
+      {'slot': 1, 'used': true},
+      {'slot': 2, 'used': false},
+    ],
+  };
+  List<String> codes = [];
+  void _check(String password) {
+    log.add('password $password');
+    if (password != 'right one') {
+      throw const CloudError(403, 'Your current password is incorrect.');
+    }
+  }
+
   @override
-  Future<List<String>> regenerateBackupCodes(String password) async => [
-    'NEW1',
-    'NEW2',
-  ];
+  Future<List<String>> regenerateBackupCodes(String password) async {
+    _check(password);
+    return ['NEW1', 'NEW2'];
+  }
+
+  @override
+  Future<List<String>> savedBackupCodes(String password) async {
+    _check(password);
+    return codes;
+  }
+
+  @override
+  Future<bool> keepBackupCodes(List<String> made) async {
+    codes = made;
+    return keeps;
+  }
+
+  var keeps = true;
   @override
   Future<void> resetPassword(String e, String c, String p) async =>
       log.add('$e $c $p');
@@ -150,11 +178,16 @@ class _Account implements BreezeCloudActions {
   }
 
   @override
-  Future<void> changePassword(String current, String next) async {
+  Future<int> changePassword(
+    String current,
+    String next, {
+    bool keepDevices = false,
+  }) async {
     if (current == 'wrong') {
       throw const CloudError(403, 'Your current password is incorrect.');
     }
-    log.add('password $next');
+    log.add('password $next${keepDevices ? ' keep' : ''}');
+    return keepDevices ? 0 : 1;
   }
   @override
   dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
@@ -557,35 +590,70 @@ void main() {
       expect(find.textContaining('BRZ-1'), findsOneWidget);
     });
 
-    testWidgets('saved backup codes need the phone lock', (tester) async {
+    testWidgets('backup codes need the password and the phone lock', (tester) async {
       final (ui, phone) = await phoneApp(tester);
-      ui.cloud = _Account();
+      final cloud = _Account()..codes = ['SAVED-CODE'];
+      ui.cloud = cloud;
       ui.setCloudUser({'email': 'listener@example.com'});
-      phone
-        ..codes = ['SAVED-CODE']
-        ..unlock = false;
       ui.openSheet(BreezeSheetType.account);
       await tester.pumpAndSettle();
-      await tester.ensureVisible(key('cloud-backup-codes'));
-      await tester.pumpAndSettle();
-      await tester.tap(key('cloud-backup-codes'));
-      await tester.pumpAndSettle();
+      Future<void> press(String k) async {
+        await tester.ensureVisible(key(k));
+        await tester.pumpAndSettle();
+        await tester.tap(key(k));
+        await tester.pumpAndSettle();
+      }
+
+      await press('cloud-backup-codes');
       expect(find.textContaining('7'), findsWidgets);
-      await tester.tap(key('backup-view'));
-      await tester.pumpAndSettle();
-      expect(find.textContaining('SAVED-CODE'), findsNothing);
+      final log = cloud.log..clear();
+      // Nothing to press before the password is typed.
+      await press('backup-view');
+      await press('backup-regenerate');
+      expect(log, isEmpty);
+      expect(tester.widget<OutlinedButton>(key('backup-regenerate')).onPressed, isNull);
+
+      // The password is not enough while the phone stays locked.
+      phone.unlock = false;
+      await tester.enterText(key('backup-password'), 'right one');
+      await press('backup-view');
+      await press('backup-regenerate');
+      expect(log, isEmpty);
+
+      // Nor is the phone's lock without the right password.
       phone.unlock = true;
-      await tester.tap(key('backup-view'));
-      await tester.pumpAndSettle();
+      await tester.enterText(key('backup-password'), 'wrong');
+      await press('backup-view');
+      expect(find.text('Your current password is incorrect.'), findsOneWidget);
+      expect(find.textContaining('SAVED-CODE'), findsNothing);
+
+      await tester.enterText(key('backup-password'), 'right one');
+      await press('backup-view');
       expect(find.textContaining('SAVED-CODE'), findsOneWidget);
-      await tester.tap(key('backup-done'));
-      await tester.pumpAndSettle();
-      await tester.tap(key('cloud-backup-codes'));
-      await tester.pumpAndSettle();
-      await tester.tap(key('backup-regenerate'));
-      await tester.pumpAndSettle();
+      expect(key('backup-once'), findsNothing);
+      await press('backup-done');
+
+      // None here, or another device made newer ones.
+      cloud.codes = [];
+      await press('cloud-backup-codes');
+      await tester.enterText(key('backup-password'), 'right one');
+      await press('backup-view');
+      expect(find.textContaining('saved on this device'), findsOneWidget);
+      await press('backup-regenerate');
       expect(find.textContaining('NEW1'), findsOneWidget);
-      expect(phone.codes, ['NEW1', 'NEW2']);
+      expect(cloud.codes, ['NEW1', 'NEW2']);
+      await press('backup-done');
+
+      // A phone without a lock has the password alone. New codes show even
+      // when it could not keep them.
+      phone.lockSet = false;
+      cloud.keeps = false;
+      await press('cloud-backup-codes');
+      await tester.enterText(key('backup-password'), 'right one');
+      await press('backup-regenerate');
+      expect(find.textContaining('NEW1'), findsOneWidget);
+      expect(key('backup-once'), findsOneWidget);
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('Manage opens the account window with its devices', (
@@ -661,6 +729,21 @@ void main() {
       await tap('account-password-save');
       expect(account.log.last, 'password long enough');
       expect(key('account-password-new'), findsNothing);
+      expect(
+        find.text('Password changed. Your other devices were signed out.'),
+        findsOneWidget,
+      );
+
+      await tap('account-password');
+      await tester.enterText(key('account-password-current'), 'long enough');
+      await tester.enterText(key('account-password-new'), 'another one');
+      await tap('account-password-leave');
+      await tap('account-password-save');
+      expect(account.log.last, 'password another one keep');
+      expect(
+        find.text('Password changed. Your other devices stay signed in.'),
+        findsOneWidget,
+      );
 
       // Signed out by another device while this is open.
       ui.setCloudUser(null, message: 'Signed out elsewhere');
@@ -735,7 +818,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(account.log, ['new a@example.com Mar K7NP-4X2M']);
       expect(find.textContaining('CODE-A'), findsOneWidget);
-      expect(phone.codes, ['CODE-A', 'CODE-B']);
+      expect(account.codes, ['CODE-A', 'CODE-B']);
       await tester.tap(key('backup-done'));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);

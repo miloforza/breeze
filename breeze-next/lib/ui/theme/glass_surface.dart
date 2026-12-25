@@ -68,7 +68,8 @@ class BreezeGlassSurface extends StatelessWidget {
             const Color(0xFF6C6C74),
             transparency,
           )!;
-    final alpha = light ? mix(0.92, 0.20) : mix(0.92, 0.10);
+    // Dark text needs more under it than white text does.
+    final alpha = light ? mix(0.92, 0.42) : mix(0.92, 0.10);
     if (panel) {
       // Text over a page of covers and text: enough body to read it, and an
       // edge that stands out from whatever is behind.
@@ -273,9 +274,9 @@ class BreezeGlassSurface extends StatelessWidget {
     double clear,
     Widget content,
   ) {
-    // 1 at the default transparency; more smoke below it, less above. Sheets
-    // never drop below what their text needs.
-    const mid = BreezeUiController.defaultGlassTransparency;
+    // 1 at this transparency; more smoke below it, less above. Sheets never
+    // drop below what their text needs.
+    const mid = 0.45;
     final smoke = clear <= mid
         ? 1 + (mid - clear) / mid
         : 1 - 0.7 * (clear - mid) / (1 - mid);
@@ -296,11 +297,12 @@ class BreezeGlassSurface extends StatelessWidget {
         end: Alignment.bottomRight,
         colors: isClear
             ? [
+                // Dark text, and a dimmed page behind a sheet.
                 Colors.white.withValues(
-                  alpha: alpha(elevatedSheet ? 0.72 : 0.46),
+                  alpha: elevatedSheet ? 0.90 : max(alpha(0.46), 0.42),
                 ),
                 Colors.white.withValues(
-                  alpha: alpha(elevatedSheet ? 0.62 : 0.28),
+                  alpha: elevatedSheet ? 0.84 : max(alpha(0.28), 0.36),
                 ),
               ]
             : [

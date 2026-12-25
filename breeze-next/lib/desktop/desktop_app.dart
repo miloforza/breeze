@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:ffi';
 import 'dart:io';
 import 'dart:math';
+import 'package:crypto/crypto.dart';
 import 'package:dio/dio.dart';
 import 'package:drift/drift.dart' show QueryExecutor;
 import 'package:drift/native.dart';
@@ -41,6 +42,7 @@ import 'host.dart';
 import 'keyring_vault.dart';
 import 'mpris.dart';
 import 'output_watch.dart';
+import 'avatar.dart';
 import 'play_on.dart';
 import 'smtc.dart';
 import '../src/interests.dart';
@@ -364,10 +366,14 @@ class DesktopBreeze {
     ui.addListener(_onRemote);
 
     cloud.onSignedOut = _signedOutElsewhere;
+    unawaited(cloud.finishLogout());
     try {
       final user = await cloud.user();
       ui.setCloudUser(user);
-      if (user != null) unawaited(_connectPlayOn());
+      if (user != null) {
+        unawaited(_connectPlayOn());
+        unawaited(syncAvatar());
+      }
     } catch (_) {}
 
     if (mediaControls && Platform.isLinux) {
@@ -518,6 +524,7 @@ class DesktopBreeze {
           _playOn?.control(id, command, payload))
       ..onBringHere = ((id) => _playOn?.bringHere(id))
       ..onPickAvatar = _pickAvatar
+      ..onAvatarChanged = (() => unawaited(syncAvatar()))
       ..startPositionFor = _startPosition
       ..cloud = _DesktopCloud(this);
   }
@@ -983,18 +990,23 @@ class DesktopBreeze {
     if (chosen == null || chosen.isEmpty) return null;
     final src = File(chosen);
     if (!await src.exists()) return null;
-    if (await src.length() > 10 * 1024 * 1024) {
-      throw StateError('Avatar image must be under 10 MB');
+    if (await src.length() > 5 << 20) {
+      throw const FormatException('Pick a picture under 5 MB.');
     }
     final dot = chosen.lastIndexOf('.');
     final ext = dot > chosen.lastIndexOf(Platform.pathSeparator) ? chosen.substring(dot + 1).toLowerCase() : 'png';
     final safeExt = const {'png', 'jpg', 'jpeg', 'webp', 'gif'}.contains(ext)
         ? ext
         : 'png';
+    return _keepAvatar(await src.readAsBytes(), safeExt);
+  }
+
+  /// Keeps a picture in Breeze's own folder, in place of the one before.
+  Future<String> _keepAvatar(List<int> bytes, String ext) async {
     final dest = File(
-      '${dataDir.path}${Platform.pathSeparator}avatar-$safeExt-${DateTime.now().millisecondsSinceEpoch}.$safeExt',
+      '${dataDir.path}${Platform.pathSeparator}avatar-$ext-${DateTime.now().microsecondsSinceEpoch}.$ext',
     );
-    // Clean up any previous local avatar copies inside dataDir.
+    await dest.writeAsBytes(bytes, flush: true);
     try {
       await for (final f in dataDir.list()) {
         if (f is File &&
@@ -1004,8 +1016,52 @@ class DesktopBreeze {
         }
       }
     } catch (_) {}
-    await src.copy(dest.path);
     return dest.path;
+  }
+
+  Future<void>? _avatarSync;
+
+  /// Sends the picture chosen here to the account, or brings the one chosen on
+  /// another device. What fails is tried again at the next start.
+  Future<void> syncAvatar() => _avatarSync ??= _syncAvatar()
+      .catchError((Object _) {})
+      .whenComplete(() => _avatarSync = null);
+
+  Future<void> _syncAvatar() async {
+    final id = ui.cloudUser?['id'];
+    if (id == null) return;
+    String? address(Json reply) {
+      final user = object(reply['user']);
+      if (user['id'] != id || ui.cloudUser?['id'] != id) return null;
+      ui.setCloudUser(user);
+      return '${user['avatarUrl'] ?? ''}';
+    }
+
+    while (ui.avatarPending) {
+      final path = ui.profileAvatarPath;
+      final url = address(
+        path == null
+            ? await cloud.removeAvatar()
+            : await cloud.setAvatar(
+                await smallAvatar(await File(path).readAsBytes()),
+              ),
+      );
+      if (url == null) return;
+      // Another one may have been chosen meanwhile.
+      if (ui.profileAvatarPath == path) {
+        return ui.setSyncedAvatar(path, path == null ? '' : url);
+      }
+    }
+    final url = address(await cloud.me());
+    if (url == null || ui.avatarPending) return;
+    if (cloud.keepsAvatar(url)) {
+      if (url == ui.syncedAvatar) return;
+      final bytes = await cloud.avatar(url);
+      if (ui.cloudUser?['id'] != id || ui.avatarPending) return;
+      ui.setSyncedAvatar(await _keepAvatar(bytes, 'png'), url);
+    } else if (ui.syncedAvatar.isNotEmpty) {
+      ui.setSyncedAvatar(null, '');
+    }
   }
 
   /// The listener's own queue while a room plays something else.
@@ -1138,6 +1194,7 @@ class DesktopBreeze {
         null,
         message: t('This device was signed out of Breeze Cloud.'),
       )
+      ..forgetSyncedAvatar()
       ..setRemoteDevices(const []);
   }
 
@@ -1639,6 +1696,7 @@ class _DesktopCloud implements BreezeCloudActions {
   Future<void> _signedIn() async {
     app.ui.setCloudUser(await cloud.user());
     unawaited(app._connectPlayOn());
+    unawaited(app.syncAvatar());
   }
 
   @override
@@ -1673,13 +1731,16 @@ class _DesktopCloud implements BreezeCloudActions {
   Future<void> signOut() async {
     await app._playOn?.close();
     await cloud.logout();
-    app.ui.setCloudUser(null);
+    app.ui
+      ..setCloudUser(null)
+      ..forgetSyncedAvatar();
     app.ui.setRemoteDevices(const []);
   }
 
   @override
   Future<String> syncNow() async {
     await app.syncLibrary();
+    unawaited(app.syncAvatar());
     return t('Library synced.');
   }
 
@@ -1689,6 +1750,46 @@ class _DesktopCloud implements BreezeCloudActions {
   @override
   Future<List<String>> regenerateBackupCodes(String password) async =>
       _codes(await cloud.regenerate(password));
+
+  /// Kept per account, by the phone's or the computer's own key store.
+  String? get _codesKey {
+    final id = '${app.ui.cloudUser?['id'] ?? ''}';
+    return id.isEmpty
+        ? null
+        : 'backup-codes.${sha256.convert(utf8.encode(id))}';
+  }
+
+  @override
+  Future<List<String>> savedBackupCodes(String password) async {
+    final key = _codesKey;
+    final raw = key == null ? null : await cloud.vault.read(key);
+    final codes = [
+      if (raw != null)
+        for (final code in jsonDecode(raw) as List) '$code',
+    ];
+    final reply = await cloud.viewCodes(password, codes.firstOrNull);
+    return reply['current'] == true ? codes : const [];
+  }
+
+  @override
+  Future<bool> keepBackupCodes(List<String> codes) async {
+    final key = _codesKey, vault = cloud.vault;
+    if (key == null || codes.isEmpty) return false;
+    // Not in a plain file, where a computer without a keyring keeps the rest.
+    bool safe() => switch (vault) {
+      KeyringVault() => vault.usingKeyring ?? false,
+      FileVault() => false,
+      _ => true,
+    };
+    try {
+      await vault.read(key);
+      if (!safe()) return false;
+      await vault.write(key, jsonEncode(codes));
+      if (safe()) return true;
+      await vault.write(key, null);
+    } catch (_) {}
+    return false;
+  }
 
   @override
   Future<void> resetPassword(String email, String code, String password) async {
@@ -1717,7 +1818,10 @@ class _DesktopCloud implements BreezeCloudActions {
   Future<void> approvePairing(String userCode) => cloud.approveDevice(userCode);
 
   @override
-  Future<List<Json>> devices() async => rows((await cloud.devices())['devices']);
+  Future<List<Json>> devices() async {
+    await cloud.finishLogout();
+    return rows((await cloud.devices())['devices']);
+  }
 
   @override
   Future<void> renameDevice(String id, String name) =>
@@ -1727,8 +1831,17 @@ class _DesktopCloud implements BreezeCloudActions {
   Future<void> removeDevice(String id) => cloud.removeDevice(id);
 
   @override
-  Future<void> changePassword(String current, String next) =>
-      cloud.changePassword(current, next);
+  Future<int> changePassword(
+    String current,
+    String next, {
+    bool keepDevices = false,
+  }) async => integer(
+    (await cloud.changePassword(
+      current,
+      next,
+      keepDevices: keepDevices,
+    ))['signedOutDevices'],
+  );
 
   @override
   Future<List<int>> profileBytes() async {
