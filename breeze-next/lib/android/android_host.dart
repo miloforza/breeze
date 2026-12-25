@@ -40,7 +40,6 @@ class AndroidHost implements BreezeHost, PhoneActions {
   final _clock = Stopwatch()..start();
   Duration _sentAt = Duration.zero, _progressAt = Duration.zero;
   String _language = '', _theme = '';
-  bool _askedNotifications = false;
   List<String> _outputs = const [];
 
   AndroidHost._(this.engine, this.vault, this.cacheDir, this._status);
@@ -205,10 +204,6 @@ class AndroidHost implements BreezeHost, PhoneActions {
       _sent = next;
       _sentAt = _clock.elapsed;
       _send('publish', next);
-      if (next['intent'] == true && !_askedNotifications) {
-        _askedNotifications = true;
-        _send('requestNotifications');
-      }
     });
   }
 
