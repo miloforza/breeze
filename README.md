@@ -142,7 +142,7 @@ I haven’t tested every feature yet, so you may run into bugs. If something goe
 A Breeze account is optional. New accounts need an invitation, and invitations are limited. Sign in to sync your library and profile picture, and use **Play on**.
 
 - **Without an account**, your library and listening history stay on your device. Breeze doesn’t create a cloud profile or sync them. Online features still make requests.
-- **With an account**, Breeze stores your email, username, invitation and recovery records, and session details for sign-in, access and recovery.
+- **With an account**, Breeze stores your email, username, invitation and recovery records, and session details (device, rough location and app version) for sign-in, access and recovery.
 - **We can’t look up your password.** The Breeze server stores only a salted, one-way hash. That’s why recovery lets you set a new password but can’t show you the old one.
 - **Play on** uses device availability and playback state so you can find and control your own signed-in devices.
 - **Sync** stores playlists, likes, dislikes, hidden tracks, listening and search history, followed feeds, finished episodes, resume positions, interests and discovery and autoplay preferences.

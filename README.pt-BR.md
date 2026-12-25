@@ -142,7 +142,7 @@ Ainda não testei todos os recursos, então você pode esbarrar em bugs. Se algo
 A conta Breeze é opcional. Contas novas precisam de convite, e os convites são limitados. Entre pra sincronizar sua biblioteca e sua foto de perfil, e usar o **Reproduzir em**.
 
 - **Sem conta**, sua biblioteca e seu histórico ficam no seu aparelho. O Breeze não cria um perfil na nuvem nem sincroniza nada. Os recursos online ainda fazem requisições.
-- **Com conta**, o Breeze guarda seu e-mail, nome de usuário, registros de convite e recuperação e dados de sessão pra login, acesso e recuperação.
+- **Com conta**, o Breeze guarda seu e-mail, nome de usuário, registros de convite e recuperação e dados de sessão (aparelho, localização aproximada e versão do app) pra login, acesso e recuperação.
 - **Não temos como ver sua senha.** O servidor do Breeze guarda só um hash com salt, de mão única. Por isso a recuperação deixa você criar uma senha nova, mas não mostra a antiga.
 - **Reproduzir em** usa a disponibilidade dos aparelhos e o estado da reprodução pra você achar e controlar seus próprios aparelhos conectados.
 - **A sincronização** guarda playlists, curtidas, não curtidas, faixas ocultas, histórico de reprodução e de busca, feeds seguidos, episódios concluídos, posições para continuar, interesses e preferências de descoberta e autoplay.

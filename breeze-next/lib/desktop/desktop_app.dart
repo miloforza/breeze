@@ -268,6 +268,7 @@ class DesktopBreeze {
       deviceId: deviceId,
       deviceName: host?.deviceName ?? 'Breeze on ${Platform.localHostname}',
       platform: host?.platform ?? (Platform.isWindows ? 'windows' : 'linux'),
+      version: host?.version ?? desktopVersion,
     );
     final app = DesktopBreeze._(
       container: container,

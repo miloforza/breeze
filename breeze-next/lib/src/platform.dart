@@ -4,6 +4,9 @@ import 'equalizer.dart';
 import 'models.dart';
 import 'playback.dart';
 
+/// Breeze for Windows and Linux: the version in pubspec.yaml. Phones tell their own.
+const desktopVersion = '0.1.18';
+
 enum MediaKey { play, pause, previous, next, seek, stop }
 
 abstract interface class MediaSession {

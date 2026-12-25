@@ -16,7 +16,7 @@ class Cloud {
   final Dio http;
   final SecureStorage vault;
   final Uri base;
-  final String deviceId, deviceName, platform;
+  final String deviceId, deviceName, platform, version;
   Cloud(
     this.http,
     this.vault,
@@ -24,6 +24,7 @@ class Cloud {
     required this.deviceId,
     required this.deviceName,
     required this.platform,
+    this.version = '',
   }) : base = cloudBase(endpoint);
   String get _key => 'breeze.$base.session';
   Json get _device => {'deviceName': deviceName, 'platform': platform};
@@ -55,7 +56,12 @@ class Cloud {
       options: Options(
         method: method,
         followRedirects: false,
-        headers: {if (bearer != null) 'Authorization': 'Bearer $bearer'},
+        headers: {
+          if (bearer != null) ...{
+            'Authorization': 'Bearer $bearer',
+            if (version.isNotEmpty) 'X-Breeze-App': '$platform/$version',
+          },
+        },
         validateStatus: (_) => true,
       ),
     );

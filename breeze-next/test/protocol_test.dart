@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 import 'package:breeze_next/breeze_next.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -36,6 +37,35 @@ void main() {
       );
     },
   );
+  test('Signed-in requests say which app and version they come from', () async {
+    final said = <String, Object?>{};
+    final cloud = Cloud(
+      stub((o) {
+        said[o.path.split('/').last] = o.headers['X-Breeze-App'];
+        return (
+          200,
+          {
+            'user': {'id': 'u'},
+            'accessToken': 'a',
+            'refreshToken': 'r',
+          },
+        );
+      }),
+      Vault(),
+      'https://cloud.example',
+      deviceId: 'd',
+      deviceName: 'Desk',
+      platform: 'linux',
+      version: desktopVersion,
+    );
+    await cloud.login('a', 'b');
+    await cloud.devices();
+    expect(said, {'login': null, 'devices': 'linux/$desktopVersion'});
+    expect(
+      File('pubspec.yaml').readAsStringSync(),
+      contains('\nversion: $desktopVersion\n'),
+    );
+  });
   test(
     'Rejected refresh clears the session, transient failures retain it',
     () async {

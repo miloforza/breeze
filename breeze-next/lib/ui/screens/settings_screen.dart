@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../src/playback.dart';
+import '../../src/platform.dart' show desktopVersion;
 import '../components/glass_menu.dart';
 import '../../src/scrobble.dart';
 import '../components/phone_settings.dart';
@@ -593,7 +594,7 @@ class BreezeSettingsScreen extends StatelessWidget {
         Center(
           child: Text(
             ui.phone == null
-                ? 'Breeze 0.1.18'
+                ? 'Breeze $desktopVersion'
                 : '${ui.phone!.appName} ${ui.phone!.version}',
             style: TextStyle(color: palette.inkMuted, fontSize: 12),
           ),

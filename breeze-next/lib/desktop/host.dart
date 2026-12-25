@@ -11,6 +11,9 @@ abstract interface class BreezeHost {
   /// The Breeze Cloud platform id, for example `android`.
   String get platform;
 
+  /// The app's own version, for example `0.7.0`.
+  String get version;
+
   /// Name used in Together rooms when the profile has none.
   String get displayName;
 
