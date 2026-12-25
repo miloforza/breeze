@@ -48,9 +48,6 @@
     <string name="downloads_channel">Offline downloads</string>
     <string name="scan_together">Point the camera at the Breeze Together QR code</string>
     <string name="scan_pairing">Point the camera at the sign-in QR code</string>
-    <string name="updates_channel">Breeze Beta updates</string>
-    <string name="update_downloading">Downloading Breeze Beta %1$s</string>
-    <string name="update_ready">Breeze Beta %1$s is ready</string>
     <string name="update_ready_hint">Tap to install</string>
     <string name="update_cancel">Cancel</string>
 </resources>

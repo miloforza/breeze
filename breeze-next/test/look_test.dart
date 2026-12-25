@@ -97,6 +97,12 @@ void main() {
   }
 
   final words = find.byKey(const ValueKey('look-words'));
+  Future<void> type(WidgetTester tester, String text) async {
+    for (var i = 1; i <= text.length; i++) {
+      await tester.enterText(words, text.substring(0, i));
+    }
+  }
+
   Future<void> close(WidgetTester tester) async {
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 70));
@@ -166,7 +172,7 @@ void main() {
     final ui = await open(tester, log: log);
     ui.onVolumeChanged = (v) async => log.add('v');
     await ask(tester, ui);
-    await tester.enterText(words, 'Blue, TEAPOT');
+    await type(tester, 'Blue, TEAPOT');
     await until(tester, () => log.contains('clip 16'));
     // To the end, untouched.
     await until(tester, () => !ui.lookAsking);
@@ -190,7 +196,7 @@ void main() {
 
     log.clear();
     await ask(tester, ui);
-    await tester.enterText(words, 'blue teapot');
+    await type(tester, 'blue teapot');
     await until(tester, () => log.contains('clip 16'));
     for (var i = 0; i < 10; i++) {
       await step(tester);
@@ -205,11 +211,49 @@ void main() {
     await close(tester);
   });
 
+  testWidgets('words put in all at once do nothing until typed', (
+    tester,
+  ) async {
+    final ui = await open(tester, calm: true);
+    Future<void> waits() async {
+      for (var i = 0; i < 20; i++) {
+        await step(tester);
+      }
+      expect(ui.lookAsking, isTrue);
+      expect(ui.lookOn, isFalse);
+    }
+
+    await ask(tester, ui);
+    await tester.enterText(words, 'blue teapot');
+    await waits();
+    // Changing a letter of them by hand does not make them typed.
+    await tester.enterText(words, 'blue teapo');
+    await tester.enterText(words, 'blue teapot');
+    await waits();
+    // Nor does typing the start.
+    await tester.enterText(words, '');
+    await tester.enterText(words, 'b');
+    await tester.enterText(words, 'blue teapot');
+    await waits();
+    // A keyboard that composes puts whole words in, and that is typing.
+    await tester.enterText(words, '');
+    tester.testTextInput.updateEditingValue(
+      const TextEditingValue(
+        text: 'blue teapot',
+        selection: TextSelection.collapsed(offset: 11),
+        composing: TextRange(start: 0, end: 11),
+      ),
+    );
+    await until(tester, () => !ui.lookAsking);
+    expect(ui.lookOn, isTrue);
+    await close(tester);
+  });
+
   testWidgets('who asked for less motion gets a quiet change', (tester) async {
     final log = <String>[];
     final ui = await open(tester, log: log, calm: true);
     await ask(tester, ui);
-    await tester.enterText(words, 'blue teapot');
+    await type(tester, 'blue teapot');
     await until(tester, () => !ui.lookAsking);
     expect(ui.lookOn, isTrue);
     expect(log.where((l) => l.startsWith('clip')), isEmpty);

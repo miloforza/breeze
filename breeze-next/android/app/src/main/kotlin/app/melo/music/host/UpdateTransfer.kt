@@ -1,5 +1,6 @@
 package app.melo.music.host
 
+import app.melo.music.BuildConfig
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
@@ -9,17 +10,18 @@ import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.security.MessageDigest
 
-/** One beta release. The checksum comes from the release's own `breeze-android-beta.json`. */
+/** One release. The checksum comes from its own `breeze-android.json` or `breeze-android-beta.json`. */
 data class UpdateAsset(val version: String, val code: Int, val url: String, val sha256: String, val size: Long) {
-    /** Only this repository's beta prereleases: never the live app's `v*` builds, another host or an older beta. */
-    fun allowed(installed: Int) = VERSION.matches(version) && HASH.matches(sha256) && code > installed && size in 1..MAX_BYTES &&
-        url == "https://github.com/$REPOSITORY/releases/download/android-beta-v$version/$APK"
+    /** Only this repository's releases of the same app: Breeze never takes a beta, nor the beta a `v*` release. */
+    fun allowed(installed: Int, beta: Boolean = BuildConfig.BETA) = HASH.matches(sha256) && code > installed && size in 1..MAX_BYTES &&
+        (if (beta) BETA else STABLE).matches(version) && url == "https://github.com/$REPOSITORY/releases/download/" +
+        if (beta) "android-beta-v$version/breeze-android-beta.apk" else "v$version/Breeze-Android.apk"
 
     companion object {
         const val REPOSITORY = "miloforza/breeze"
-        const val APK = "breeze-android-beta.apk"
         private const val MAX_BYTES = 400L shl 20
-        private val VERSION = Regex("""\d+\.\d+\.\d+-beta\.\d+""")
+        private val STABLE = Regex("""\d+\.\d+\.\d+""")
+        private val BETA = Regex("""\d+\.\d+\.\d+-beta\.\d+""")
         private val HASH = Regex("[a-f0-9]{64}")
     }
 }

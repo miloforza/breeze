@@ -2,33 +2,38 @@ import 'package:dio/dio.dart';
 import '../src/json.dart';
 import '../ui/state/phone_actions.dart';
 
-/// Finds newer betas; Android downloads them in the background. It reads only prereleases tagged
-/// `android-beta-v*`, so it can never offer the live app's stable builds.
-class BetaUpdates {
+/// Finds newer versions of the same app; Android downloads them in the
+/// background. The beta reads only prereleases tagged `android-beta-v*`, and
+/// Breeze only full releases tagged `v*`, so neither is ever offered the other.
+class AppUpdates {
   static const repository = 'miloforza/breeze';
-  static const apk = 'breeze-android-beta.apk';
-  static const metadata = 'breeze-android-beta.json';
-  static final _tag = RegExp(r'^android-beta-v(\d+\.\d+\.\d+-beta\.\d+)$');
+  static final _betaTag = RegExp(r'^android-beta-v(\d+\.\d+\.\d+-beta\.\d+)$');
+  static final _stableTag = RegExp(r'^v(\d+\.\d+\.\d+)$');
 
   final Dio http;
-  const BetaUpdates(this.http);
+  final bool beta;
+  const AppUpdates(this.http, {required this.beta});
+
+  String get apk => beta ? 'breeze-android-beta.apk' : 'Breeze-Android.apk';
+  String get metadata =>
+      beta ? 'breeze-android-beta.json' : 'breeze-android.json';
 
   static String _asset(String tag, String name) =>
       'https://github.com/$repository/releases/download/$tag/$name';
 
-  Future<BetaUpdate?> check(int installedCode) async {
+  Future<AppUpdate?> check(int installedCode) async {
     final response = await http.get<Object>(
       'https://api.github.com/repos/$repository/releases',
       queryParameters: {'per_page': 50},
       options: Options(headers: {'Accept': 'application/vnd.github+json'}),
     );
-    BetaUpdate? newest;
+    AppUpdate? newest;
     var newestCode = installedCode;
     for (final release in rows(response.data)) {
       final tag = '${release['tag_name']}';
-      final version = _tag.firstMatch(tag)?.group(1);
+      final version = (beta ? _betaTag : _stableTag).firstMatch(tag)?.group(1);
       if (version == null ||
-          release['prerelease'] != true ||
+          release['prerelease'] != beta ||
           release['draft'] == true) {
         continue;
       }
@@ -45,17 +50,20 @@ class BetaUpdates {
       final info = details.data is String
           ? decodeObject(details.data as String)
           : object(details.data);
-      final code = info['versionCode'], size = info['size'];
-      final hash = '${info['sha256']}';
+      // Breeze 0.6 still reads this file too, so its own form stays.
+      final file = beta ? info : object(info['asset']);
+      final code = info['versionCode'], size = file['size'];
+      final hash = '${file['sha256']}';
       if (code is! int ||
           size is! int ||
           info['versionName'] != version ||
+          !beta && info['packageName'] != 'app.melo.music.next' ||
           !RegExp(r'^[a-f0-9]{64}$').hasMatch(hash) ||
           code <= newestCode) {
         continue;
       }
       newestCode = code;
-      newest = BetaUpdate(
+      newest = AppUpdate(
         version: version,
         code: code,
         url: _asset(tag, apk),

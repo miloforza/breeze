@@ -37,8 +37,7 @@ class BreezePhoneHeader extends StatelessWidget {
               fontSize: 24,
               onTap: ui.registerWordmarkTap,
             ),
-            // Android only has a beta of this app so far.
-            if (ui.phone != null)
+            if (ui.phone?.beta == true)
               Container(
                 key: const ValueKey('home-beta-tag'),
                 margin: const EdgeInsets.only(left: 7, top: 3),

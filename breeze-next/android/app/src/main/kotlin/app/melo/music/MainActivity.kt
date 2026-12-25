@@ -128,7 +128,7 @@ class MainActivity : FlutterActivity(), HostBridge.Screen {
                 }
                 "authenticate" -> {
                     val keyguard = getSystemService(KEYGUARD_SERVICE) as KeyguardManager
-                    val confirm = if (keyguard.isDeviceSecure) keyguard.createConfirmDeviceCredentialIntent("Breeze Beta", call.arguments as String) else null
+                    val confirm = if (keyguard.isDeviceSecure) keyguard.createConfirmDeviceCredentialIntent(getString(R.string.app_name), call.arguments as String) else null
                     if (confirm == null) finish { it.error("no_lock", "Set a screen lock first.", null) } else startActivityForResult(confirm, UNLOCK)
                 }
             }

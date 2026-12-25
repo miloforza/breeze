@@ -18,6 +18,8 @@ class _Phone implements PhoneActions {
   @override
   String get version => '0.7.0-beta.3';
   @override
+  bool get beta => true;
+  @override
   void moveToBack() => background++;
   @override
   final ValueNotifier<UpdateStatus> updateStatus = ValueNotifier(

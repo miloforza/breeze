@@ -33,8 +33,8 @@ class UpdateTransferTest {
     private fun whole(bytes: ByteArray = apk) = { _: Long -> UpdateTransfer.Reply(200, 0, ByteArrayInputStream(bytes)) }
 
     @Test fun onlyNewerBetasOfThisRepositoryAreAllowed() {
-        assertTrue(asset.allowed(700001))
-        assertFalse("same version", asset.allowed(700002))
+        assertTrue(asset.allowed(700001, beta = true))
+        assertFalse("same version", asset.allowed(700002, beta = true))
         val base = "https://github.com/miloforza/breeze/releases/download"
         listOf(
             asset.copy(version = "0.6.89", url = "$base/v0.6.89/breeze-android-beta.apk"),
@@ -45,7 +45,16 @@ class UpdateTransferTest {
             asset.copy(sha256 = "x"),
             asset.copy(size = 0),
             asset.copy(size = 1L shl 40),
-        ).forEach { assertFalse("$it", it.allowed(700001)) }
+        ).forEach { assertFalse("$it", it.allowed(700001, beta = true)) }
+    }
+
+    @Test fun breezeTakesOnlyItsOwnReleases() {
+        val stable = asset.copy(version = "0.7.1", code = 701, url = "https://github.com/miloforza/breeze/releases/download/v0.7.1/Breeze-Android.apk")
+        assertTrue(stable.allowed(700, beta = false))
+        assertFalse("older", stable.allowed(701, beta = false))
+        assertFalse("a beta", asset.allowed(700, beta = false))
+        assertFalse("for the beta", stable.allowed(700, beta = true))
+        assertFalse(stable.copy(url = stable.url.replace("v0.7.1", "v0.7.2")).allowed(700, beta = false))
     }
 
     @Test fun aVerifiedDownloadIsNamedApkAndNotFetchedTwice() {

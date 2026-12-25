@@ -32,7 +32,7 @@ import java.net.URL
 import java.util.concurrent.TimeUnit
 
 /**
- * Beta updates, downloaded by Android itself so they finish while Breeze is minimized or closed. What was
+ * Updates, downloaded by Android itself so they finish while Breeze is minimized or closed. What was
  * asked for is kept in preferences, so a restarted app shows the same progress and the finished file.
  */
 object Updates {
@@ -79,7 +79,7 @@ object Updates {
     }
 
     fun start(context: Context, asset: UpdateAsset) {
-        require(asset.allowed(BuildConfig.VERSION_CODE)) { "This is not a newer Breeze Beta." }
+        require(asset.allowed(BuildConfig.VERSION_CODE)) { "This is not a newer Breeze." }
         bytes = 0
         context.getSystemService(NotificationManager::class.java).cancel(READY_ID)
         prefs(context).edit().putString("version", asset.version).putInt("code", asset.code).putString("url", asset.url)

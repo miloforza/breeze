@@ -11,6 +11,7 @@ import '../components/phone_settings.dart';
 import '../components/scrobble_sheet.dart';
 import '../i18n/i18n.dart';
 import '../state/breeze_scope.dart';
+import '../state/phone_actions.dart';
 import '../state/ui_controller.dart';
 import '../theme/accent.dart';
 import '../theme/opening_style.dart';
@@ -423,7 +424,7 @@ class BreezeSettingsScreen extends StatelessWidget {
           child: Text(
             ui.phone == null
                 ? 'Breeze Next 0.1.10-beta.1'
-                : 'Breeze Beta ${ui.phone!.version}',
+                : '${ui.phone!.appName} ${ui.phone!.version}',
             style: TextStyle(color: palette.inkMuted, fontSize: 12),
           ),
         ),

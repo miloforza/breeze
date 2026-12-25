@@ -63,6 +63,7 @@ class _LookChangeState extends State<LookChange> with TickerProviderStateMixin {
     super.didChangeDependencies();
     if (_started) return;
     _started = true;
+    _text.addListener(_watch);
     // Made now: too late once this is being taken away.
     _life;
     _ticker;
@@ -95,6 +96,24 @@ class _LookChangeState extends State<LookChange> with TickerProviderStateMixin {
   }
 
   // ---- The words ----
+  TextEditingValue _was = TextEditingValue.empty;
+  bool _dropped = false;
+
+  /// Words that arrive all at once, and not from a keyboard that composes
+  /// them, were not typed: they stay there and do nothing, until the field is
+  /// empty again.
+  void _watch() {
+    final now = _text.value, before = _was;
+    _was = now;
+    if (now.text.isEmpty) {
+      _dropped = false;
+    } else if (now.text.characters.length - before.text.characters.length > 3 &&
+        !now.isComposingRangeValid &&
+        !before.isComposingRangeValid) {
+      _dropped = true;
+    }
+  }
+
   void _changed(String _) {
     _wait?.cancel();
     _wait = Timer(const Duration(milliseconds: 140), _check);
@@ -112,7 +131,7 @@ class _LookChangeState extends State<LookChange> with TickerProviderStateMixin {
     do {
       _again = false;
       try {
-        key = await _ui.tryLook(_text.text);
+        key = _dropped ? null : await _ui.tryLook(_text.text);
       } on Object {
         key = null;
       }

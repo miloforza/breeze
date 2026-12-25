@@ -20,8 +20,8 @@
     <application
         android:name="${applicationName}"
         android:allowBackup="false"
-        android:banner="@drawable/breeze_beta_tv_banner"
-        android:icon="@mipmap/ic_breeze_beta"
+        android:banner="@drawable/tv_banner"
+        android:icon="@mipmap/ic_app"
         android:label="@string/app_name"
         android:usesCleartextTraffic="false">
         <activity
@@ -38,13 +38,13 @@
                 <category android:name="android.intent.category.LAUNCHER" />
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
-            <!-- A scheme of its own: breeze:// links keep opening the live app, never a chooser. -->
+            <!-- The beta has a scheme of its own: breeze:// links open Breeze itself, never a chooser. -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="breeze-beta" android:host="together" />
-                <data android:scheme="breeze-beta" android:host="invite" />
+                <data android:scheme="${linkScheme}" android:host="together" />
+                <data android:scheme="${linkScheme}" android:host="invite" />
             </intent-filter>
         </activity>
         <activity android:name=".host.QrScanActivity" android:exported="false" android:screenOrientation="fullSensor" android:theme="@style/zxing_CaptureTheme" tools:ignore="DiscouragedApi" />
@@ -63,11 +63,11 @@
 
         <receiver android:name=".host.SleepTimerReceiver" android:exported="false" />
         <receiver android:name=".host.UpdateCancelReceiver" android:exported="false" />
-        <receiver android:name=".host.BreezeWidgetProvider" android:exported="false" android:label="@string/widget_label_small">
+        <receiver android:name="${widgets}.BreezeWidgetProvider" android:exported="false" android:label="@string/widget_label_small">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_breeze_small_info" />
         </receiver>
-        <receiver android:name=".host.BreezeWidgetLargeProvider" android:exported="false" android:label="@string/widget_label_large">
+        <receiver android:name="${widgets}.BreezeWidgetLargeProvider" android:exported="false" android:label="@string/widget_label_large">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_breeze_large_info" />
         </receiver>

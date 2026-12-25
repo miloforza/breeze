@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="updates_channel">Breeze Beta updates</string>
+    <string name="update_downloading">Downloading Breeze Beta %1$s</string>
+    <string name="update_ready">Breeze Beta %1$s is ready</string>
+</resources>

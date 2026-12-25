@@ -69,7 +69,7 @@ jobs:
       - name: Test the Android code
         run: android/gradlew -p android --no-daemon :app:testBetaDebugUnitTest
       - name: Check id, label and version
-        run: tool/verify-android-beta.sh build/app/outputs/flutter-apk/app-beta-release.apk
+        run: tool/verify-android.sh beta build/app/outputs/flutter-apk/app-beta-release.apk
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: breeze-beta-unsigned
@@ -122,7 +122,7 @@ jobs:
             --out in/signed.apk in/aligned.apk
       - name: Verify the signed beta and write its checksum
         shell: bash
-        run: breeze-next/tool/verify-android-beta.sh in/signed.apk "$PWD/out"
+        run: breeze-next/tool/verify-android.sh beta in/signed.apk "$PWD/out"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: breeze-beta-signed

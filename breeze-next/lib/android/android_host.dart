@@ -19,7 +19,7 @@ import '../ui/state/ui_controller.dart';
 import '../ui/theme/opening_style.dart';
 import 'android_cover.dart';
 import 'android_engine.dart';
-import 'beta_updates.dart';
+import 'app_updates.dart';
 import 'snapshot.dart';
 
 /// Connects the shared app to Android: media notification, lock screen,
@@ -52,7 +52,10 @@ class AndroidHost implements BreezeHost, PhoneActions {
   }) async => AndroidHost._(engine, vault, cacheDir, await _map('status'));
 
   static Future<Json> _map(String method, [Object? arguments]) async =>
-      Json.from(await _channel.invokeMethod<Map<Object?, Object?>>(method, arguments) ?? const {});
+      Json.from(
+        await _channel.invokeMethod<Map<Object?, Object?>>(method, arguments) ??
+            const {},
+      );
 
   Future<T?> _call<T>(String method, [Object? arguments]) =>
       _channel.invokeMethod<T>(method, arguments);
@@ -62,7 +65,7 @@ class AndroidHost implements BreezeHost, PhoneActions {
 
   // ---- BreezeHost ----
   @override
-  String get deviceName => 'Breeze Beta on ${_status['deviceName']}';
+  String get deviceName => '$appName on ${_status['deviceName']}';
 
   @override
   MovingCoverView get movingCover => _movingCover;
@@ -174,7 +177,8 @@ class AndroidHost implements BreezeHost, PhoneActions {
     final outputs = await engine.outputs();
     final ui = _app?.ui;
     if (ui == null) return;
-    if ('$outputs' != '$_outputs' || ui.availableDevices.length != outputs.length + 1) {
+    if ('$outputs' != '$_outputs' ||
+        ui.availableDevices.length != outputs.length + 1) {
       _outputs = outputs;
       ui.setAvailableDevices(['This Device', ...outputs]);
     }
@@ -215,7 +219,10 @@ class AndroidHost implements BreezeHost, PhoneActions {
     switch (call.method) {
       case 'command':
         final args = Json.from(call.arguments as Map);
-        await _command('${args['name']}', Json.from(args['args'] as Map? ?? const {}));
+        await _command(
+          '${args['name']}',
+          Json.from(args['args'] as Map? ?? const {}),
+        );
       case 'interrupt':
         await _interrupt('${call.arguments}');
       case 'network':
@@ -295,12 +302,17 @@ class AndroidHost implements BreezeHost, PhoneActions {
     if (uri?.host != 'together') return;
     final code = uri!.path.replaceAll('/', '');
     final ui = _app!.ui..openSheet(BreezeSheetType.together);
-    ui.setTogetherDraft(code.isEmpty ? uri.queryParameters['code'] ?? '' : code);
+    ui.setTogetherDraft(
+      code.isEmpty ? uri.queryParameters['code'] ?? '' : code,
+    );
   }
 
   // ---- PhoneActions ----
   @override
   String get version => '${_status['version']}';
+
+  @override
+  bool get beta => _status['beta'] != false;
 
   @override
   void moveToBack() => _send('moveToBack');
@@ -346,7 +358,9 @@ class AndroidHost implements BreezeHost, PhoneActions {
   String? get _codesKey {
     final user = _app?.ui.cloudUser;
     final id = '${user?['id'] ?? ''}';
-    return id.isEmpty ? null : 'backup-codes.${sha256.convert(utf8.encode(id))}';
+    return id.isEmpty
+        ? null
+        : 'backup-codes.${sha256.convert(utf8.encode(id))}';
   }
 
   @override
@@ -360,7 +374,8 @@ class AndroidHost implements BreezeHost, PhoneActions {
   @override
   Future<void> saveBackupCodes(List<String> codes) async {
     final key = _codesKey;
-    if (key != null && codes.isNotEmpty) await vault.write(key, jsonEncode(codes));
+    if (key != null && codes.isNotEmpty)
+      await vault.write(key, jsonEncode(codes));
   }
 
   @override
@@ -390,10 +405,10 @@ class AndroidHost implements BreezeHost, PhoneActions {
   @override
   Future<int> audioCacheBytes() => engine.cacheBytes();
 
-  BetaUpdates get _updates => BetaUpdates(_app!.http);
+  AppUpdates get _updates => AppUpdates(_app!.http, beta: beta);
 
   @override
-  Future<BetaUpdate?> checkUpdate() =>
+  Future<AppUpdate?> checkUpdate() =>
       _updates.check(_status['versionCode'] as int? ?? 0);
 
   final _update = ValueNotifier(const UpdateStatus());
@@ -401,7 +416,7 @@ class AndroidHost implements BreezeHost, PhoneActions {
   ValueListenable<UpdateStatus> get updateStatus => _update;
 
   @override
-  Future<void> startUpdate(BetaUpdate update) async {
+  Future<void> startUpdate(AppUpdate update) async {
     // Shows the progress outside Breeze; the download works without it too.
     await _call<bool>('requestNotifications').catchError((Object _) => false);
     await _call<void>('update.start', {
@@ -449,4 +464,3 @@ class AndroidHost implements BreezeHost, PhoneActions {
   Future<String> sendReport(Json report) async =>
       '${(await _app!.cloud.sendReport(report))['reference'] ?? ''}';
 }
-

@@ -45,7 +45,9 @@ class _PhoneOptionsState extends State<PhoneOptions> {
           },
           title: Text(t('Lock-screen player'), style: title),
           subtitle: Text(
-            t('Show full-screen artwork and controls on the lock screen while playing.'),
+            t(
+              'Show full-screen artwork and controls on the lock screen while playing.',
+            ),
             style: muted,
           ),
         ),
@@ -67,7 +69,7 @@ class _PhoneOptionsState extends State<PhoneOptions> {
   }
 }
 
-/// Beta updates and "Report a problem".
+/// Updates and "Report a problem".
 class PhoneSupport extends StatefulWidget {
   final PhoneActions phone;
   final BreezePalette palette;
@@ -78,7 +80,7 @@ class PhoneSupport extends StatefulWidget {
 }
 
 class _PhoneSupportState extends State<PhoneSupport> {
-  BetaUpdate? _update;
+  AppUpdate? _update;
   String? _note;
   bool _busy = false;
 
@@ -93,8 +95,9 @@ class _PhoneSupportState extends State<PhoneSupport> {
       setState(() {
         _update = update;
         _note = update == null
-            ? t('Breeze Beta is up to date.')
-            : t('Breeze Beta {version} is available.', {
+            ? t('{app} is up to date.', {'app': widget.phone.appName})
+            : t('{app} {version} is available.', {
+                'app': widget.phone.appName,
                 'version': update.version,
               });
       });
@@ -134,16 +137,13 @@ class _PhoneSupportState extends State<PhoneSupport> {
     final running =
         status.phase == UpdatePhase.downloading ||
         status.phase == UpdatePhase.waiting;
-    final version = {'version': status.version};
+    final version = {'app': phone.appName, 'version': status.version};
     final note = switch (status.phase) {
       UpdatePhase.waiting => t('Waiting for a connection…'),
       UpdatePhase.downloading =>
         '${t('Downloading update… {percent}%', {'percent': (status.progress * 100).round()})}\n'
             '${t('You can leave Breeze. The download continues.')}',
-      UpdatePhase.ready => t(
-        'Breeze Beta {version} is ready to install.',
-        version,
-      ),
+      UpdatePhase.ready => t('{app} {version} is ready to install.', version),
       UpdatePhase.damaged => t(
         'The APK did not pass verification. Try downloading it again.',
       ),
@@ -300,7 +300,9 @@ class _ReportDialogState extends State<ReportDialog> {
                     ),
                   ),
                   Text(
-                    t('Links, sign-in details, emails and addresses are removed first.'),
+                    t(
+                      'Links, sign-in details, emails and addresses are removed first.',
+                    ),
                     style: const TextStyle(fontSize: 12),
                   ),
                   TextButton(

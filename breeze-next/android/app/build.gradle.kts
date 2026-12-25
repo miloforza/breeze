@@ -6,7 +6,7 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
-val betaVersion = Properties().apply {
+val versions = Properties().apply {
     rootProject.file("version.properties").inputStream().use { load(it) }
 }
 
@@ -29,13 +29,9 @@ android {
     }
 
     defaultConfig {
-        // Never shipped as is: the only flavor adds ".beta" (enforced below), so this
-        // project cannot produce an APK that replaces the live app.melo.music.
         applicationId = "app.melo.music"
         minSdk = 26
         targetSdk = 35
-        versionCode = betaVersion.getProperty("versionCode").toInt()
-        versionName = betaVersion.getProperty("versionName")
     }
 
     flavorDimensions += "channel"
@@ -43,7 +39,23 @@ android {
         create("beta") {
             dimension = "channel"
             applicationIdSuffix = ".beta"
+            versionCode = versions.getProperty("versionCode").toInt()
+            versionName = versions.getProperty("versionName")
             resValue("string", "app_name", "Breeze Beta")
+            buildConfigField("boolean", "BETA", "true")
+            manifestPlaceholders["linkScheme"] = "breeze-beta"
+            manifestPlaceholders["widgets"] = "app.melo.music.host"
+        }
+        // The app people have: same ID as Breeze 0.6, so it installs over it and takes over its data.
+        create("stable") {
+            dimension = "channel"
+            applicationIdSuffix = ".next"
+            versionCode = versions.getProperty("stableVersionCode").toInt()
+            versionName = versions.getProperty("stableVersionName")
+            resValue("string", "app_name", "Breeze")
+            buildConfigField("boolean", "BETA", "false")
+            manifestPlaceholders["linkScheme"] = "breeze"
+            manifestPlaceholders["widgets"] = "app.melo.music"
         }
     }
 
@@ -60,12 +72,12 @@ android {
 
 androidComponents {
     onVariants { variant ->
-        val id = variant.applicationId
-        val check = tasks.register("check${variant.name.replaceFirstChar(Char::uppercase)}BetaId") {
-            val value = id
+        val expected = if (variant.flavorName == "beta") "app.melo.music.beta" else "app.melo.music.next"
+        val check = tasks.register("check${variant.name.replaceFirstChar(Char::uppercase)}Id") {
+            val value = variant.applicationId
             doLast {
-                if (value.get() != "app.melo.music.beta") {
-                    throw GradleException("Refusing to build ${value.get()}: breeze-next only ships app.melo.music.beta.")
+                if (value.get() != expected) {
+                    throw GradleException("Refusing to build ${value.get()} instead of $expected.")
                 }
             }
         }

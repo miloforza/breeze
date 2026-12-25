@@ -25,7 +25,7 @@ class TvSettings extends StatefulWidget {
 }
 
 class _TvSettingsState extends State<TvSettings> {
-  BetaUpdate? _update;
+  AppUpdate? _update;
   String? _updateNote, _cloudNote;
   bool _busy = false;
 
@@ -49,7 +49,9 @@ class _TvSettingsState extends State<TvSettings> {
     if (!mounted) return;
     setState(() {
       _update = update;
-      _updateNote = update == null ? t('Breeze Beta is up to date.') : null;
+      _updateNote = update == null
+          ? t('{app} is up to date.', {'app': phone.appName})
+          : null;
     });
   }, 'Could not check for updates.');
 
@@ -373,7 +375,7 @@ class _TvSettingsState extends State<TvSettings> {
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(4, 14, 0, 0),
-          child: TvText.small('Breeze Beta ${phone.version} · Android TV'),
+          child: TvText.small('${phone.appName} ${phone.version} · Android TV'),
         ),
       ],
     ];
@@ -402,14 +404,18 @@ class _TvSettingsState extends State<TvSettings> {
       ),
       UpdatePhase.ready => (
         t('Install update'),
-        t('Breeze Beta {version} is ready to install.', {
+        t('{app} {version} is ready to install.', {
+          'app': phone.appName,
           'version': status.version,
         }),
         phone.installUpdate,
       ),
       _ when update != null => (
         t('Download update'),
-        t('Breeze Beta {version} is available.', {'version': update.version}),
+        t('{app} {version} is available.', {
+          'app': phone.appName,
+          'version': update.version,
+        }),
         () => phone.startUpdate(update),
       ),
       _ => (t('Check for updates'), null, null),

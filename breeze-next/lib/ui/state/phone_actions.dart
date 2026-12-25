@@ -1,11 +1,11 @@
 import 'package:flutter/foundation.dart';
 import '../../src/json.dart';
 
-/// A newer beta found on GitHub.
-class BetaUpdate {
+/// A newer version found on GitHub.
+class AppUpdate {
   final String version, notes, url, sha256;
   final int code, bytes;
-  const BetaUpdate({
+  const AppUpdate({
     required this.version,
     this.code = 0,
     required this.url,
@@ -38,8 +38,11 @@ class UpdateStatus {
 /// Features only a phone host offers. Widgets show them when
 /// `BreezeUiController.phone` is set, so desktop never sees them.
 abstract interface class PhoneActions {
-  /// Installed version, for example `0.7.0-beta.1`.
+  /// Installed version, for example `0.7.0`.
   String get version;
+
+  /// The beta installs next to Breeze and says so.
+  bool get beta;
 
   /// Opens the camera and returns what a QR code said, or null if cancelled.
   /// [pairing] scans a sign-in code instead of a Together invite.
@@ -70,16 +73,17 @@ abstract interface class PhoneActions {
   /// Missing Android permissions; only `overlay` so far.
   Set<String> get missingPermissions;
   Future<void> openPermission(String name);
+
   /// Audio kept from recent streaming; separate from downloads.
   Future<int> audioCacheBytes();
   Future<void> clearAudioCache();
 
-  Future<BetaUpdate?> checkUpdate();
+  Future<AppUpdate?> checkUpdate();
   ValueListenable<UpdateStatus> get updateStatus;
 
   /// Downloads in the background, then opens Android's installer, or leaves a
   /// notification that does when Breeze is not on screen.
-  Future<void> startUpdate(BetaUpdate update);
+  Future<void> startUpdate(AppUpdate update);
   Future<void> cancelUpdate();
   Future<void> installUpdate();
 
@@ -88,4 +92,8 @@ abstract interface class PhoneActions {
 
   /// What would be attached, already redacted, so the user can read it first.
   Future<Json> reportDetails();
+}
+
+extension PhoneName on PhoneActions {
+  String get appName => beta ? 'Breeze Beta' : 'Breeze';
 }

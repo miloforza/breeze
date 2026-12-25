@@ -183,6 +183,9 @@ class HostBridge(private val app: Context, private val engine: FlutterEngine) : 
                 if (drain != null) requestDrain()
             }
             "status" -> result.success(status())
+            "oldApp.present" -> result.success(OldApp.present(app))
+            "oldApp.read" -> OldApp.read(app, result::success)
+            "oldApp.done" -> background(result) { OldApp.done(app) }
             "publish" -> {
                 val s = Snapshot.of(call.arguments as Map<*, *>, SystemClock.elapsedRealtime())
                 PlaybackHub.publish(s)
@@ -261,7 +264,7 @@ class HostBridge(private val app: Context, private val engine: FlutterEngine) : 
     }
 
     private fun status() = mapOf(
-        "version" to BuildConfig.VERSION_NAME, "versionCode" to BuildConfig.VERSION_CODE, "package" to BuildConfig.APPLICATION_ID,
+        "version" to BuildConfig.VERSION_NAME, "versionCode" to BuildConfig.VERSION_CODE, "package" to BuildConfig.APPLICATION_ID, "beta" to BuildConfig.BETA,
         "sdk" to Build.VERSION.SDK_INT, "tv" to Television.of(app),
         "device" to "${Build.MANUFACTURER} ${Build.MODEL}".trim() + " · Android ${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT})",
         "deviceName" to "${Build.MANUFACTURER.replaceFirstChar { it.titlecase(Locale.ROOT) }} ${Build.MODEL}".trim(),

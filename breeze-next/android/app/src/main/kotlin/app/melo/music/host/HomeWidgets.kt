@@ -24,7 +24,7 @@ object HomeWidgets {
     /** A TV has nowhere to put widgets. The manifest cannot say so: its values may not differ between devices. */
     fun offer(context: Context, wanted: Boolean) {
         val state = if (wanted) PackageManager.COMPONENT_ENABLED_STATE_DEFAULT else PackageManager.COMPONENT_ENABLED_STATE_DISABLED
-        for (type in listOf(BreezeWidgetProvider::class.java, BreezeWidgetLargeProvider::class.java)) {
+        for (type in listOf(smallWidget, largeWidget)) {
             val name = ComponentName(context, type)
             val pm = context.packageManager
             if (pm.getComponentEnabledSetting(name) != state) pm.setComponentEnabledSetting(name, state, PackageManager.DONT_KILL_APP)
@@ -69,8 +69,7 @@ object HomeWidgets {
     private fun push(app: Context, s: Snapshot) {
         val manager = AppWidgetManager.getInstance(app) ?: return
         for ((provider, layout) in listOf(
-            BreezeWidgetProvider::class.java to R.layout.widget_breeze_small,
-            BreezeWidgetLargeProvider::class.java to R.layout.widget_breeze_large,
+            smallWidget to R.layout.widget_breeze_small, largeWidget to R.layout.widget_breeze_large,
         )) {
             val ids = manager.getAppWidgetIds(ComponentName(app, provider))
             if (ids.isNotEmpty()) manager.updateAppWidget(ids, views(app, layout, s))
@@ -109,12 +108,13 @@ object HomeWidgets {
         .addCategory(Intent.CATEGORY_LAUNCHER).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
 
     private fun command(app: Context, action: String, code: Int) =
-        PendingIntent.getBroadcast(app, code, Intent(app, BreezeWidgetProvider::class.java).setAction(action), FLAGS)
+        PendingIntent.getBroadcast(app, code, Intent(app, smallWidget).setAction(action), FLAGS)
 
     private const val FLAGS = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
 }
 
-open class BreezeWidgetProvider : AppWidgetProvider() {
+/** Android finds a placed widget by its class, so each flavor names its own two in `Widgets.kt`. */
+open class WidgetProvider : AppWidgetProvider() {
     override fun onReceive(context: Context, intent: Intent) {
         val action = intent.action
         if (action != HomeWidgets.TOGGLE && action != HomeWidgets.NEXT) return super.onReceive(context, intent)
@@ -126,5 +126,3 @@ open class BreezeWidgetProvider : AppWidgetProvider() {
 
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) = HomeWidgets.refresh(context)
 }
-
-class BreezeWidgetLargeProvider : BreezeWidgetProvider()

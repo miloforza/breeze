@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:math';
-import 'package:breeze_next/android/beta_updates.dart';
+import 'package:breeze_next/android/app_updates.dart';
 import 'package:breeze_next/breeze_next.dart';
 import 'package:breeze_next/desktop/play_on.dart';
 import 'package:breeze_next/src/bug_report.dart';
@@ -28,11 +28,13 @@ class _Phone implements PhoneActions {
   final log = <String>[];
   List<String> codes = [];
   bool unlock = true, lock = false;
-  BetaUpdate? update;
+  AppUpdate? update;
   Json? report;
 
   @override
   String get version => '0.7.0-beta.1';
+  @override
+  bool beta = true;
   @override
   Future<String?> scanQr({bool pairing = false}) async => scan;
   @override
@@ -52,11 +54,11 @@ class _Phone implements PhoneActions {
   @override
   Set<String> get missingPermissions => {'overlay'};
   @override
-  Future<BetaUpdate?> checkUpdate() async => update;
+  Future<AppUpdate?> checkUpdate() async => update;
   @override
   final ValueNotifier<UpdateStatus> updateStatus = ValueNotifier(const UpdateStatus());
   @override
-  Future<void> startUpdate(BetaUpdate u) async => log.add('update ${u.version}');
+  Future<void> startUpdate(AppUpdate u) async => log.add('update ${u.version}');
   @override
   Future<void> cancelUpdate() async {
     log.add('cancel');
@@ -445,7 +447,7 @@ void main() {
       await tester.tap(key('phone-check-update'));
       await tester.pumpAndSettle();
       expect(find.text('Breeze Beta is up to date.'), findsOneWidget);
-      phone.update = const BetaUpdate(version: '0.7.0-beta.2', url: 'u', sha256: 's');
+      phone.update = const AppUpdate(version: '0.7.0-beta.2', url: 'u', sha256: 's');
       await tester.tap(key('phone-check-update'));
       await tester.pumpAndSettle();
       expect(key('phone-install-update'), findsNothing);
@@ -924,17 +926,41 @@ void main() {
       'draft': false,
       'body': 'Notes',
       'assets': [
-        for (final n in [BetaUpdates.apk, BetaUpdates.metadata])
+        for (final n in [
+          'breeze-android-beta.apk',
+          'breeze-android-beta.json',
+          'Breeze-Android.apk',
+          'breeze-android.json',
+        ])
           {
             'name': n,
             'browser_download_url':
-                'https://github.com/${BetaUpdates.repository}/releases/download/$tag/$n',
+                'https://github.com/${AppUpdates.repository}/releases/download/$tag/$n',
           },
       ],
     };
-    BetaUpdates updates(List<Json> releases) => BetaUpdates(
+    AppUpdates updates(List<Json> releases, {bool beta = true}) => AppUpdates(
+      beta: beta,
       stub((o) {
         if (o.uri.host == 'api.github.com') return (200, releases);
+        if (!beta) {
+          final v = RegExp(r'/v([^/]+)/').firstMatch('${o.uri}')![1]!;
+          return (
+            200,
+            <String, Object?>{
+              'schema': 1,
+              'tag': 'v$v',
+              'packageName': 'app.melo.music.next',
+              'versionName': v,
+              'versionCode': v == '0.6.89' ? 99 : 701,
+              'asset': {
+                'name': 'Breeze-Android.apk',
+                'size': 20,
+                'sha256': 'b' * 64,
+              },
+            },
+          );
+        }
         final v = RegExp(r'android-beta-v([^/]+)/').firstMatch('${o.uri}')![1]!;
         return (
           200,
@@ -959,6 +985,19 @@ void main() {
       expect((found.version, found.code, found.bytes), ('0.7.0-beta.3', 700003, 10));
       expect(await all.check(700003), isNull);
       expect(await updates([release('v9.0.0')]).check(1), isNull);
+    });
+
+    test('Breeze itself takes only its full releases', () async {
+      final all = updates([
+        release('android-beta-v0.9.0-beta.3'),
+        release('v0.9.0'),
+        release('v0.7.1', prerelease: false),
+        release('v0.6.89', prerelease: false),
+        release('desktop-v0.9.0', prerelease: false),
+      ], beta: false);
+      final found = (await all.check(700))!;
+      expect((found.version, found.code, found.bytes), ('0.7.1', 701, 20));
+      expect(found.url, endsWith('/v0.7.1/Breeze-Android.apk'));
     });
   });
 

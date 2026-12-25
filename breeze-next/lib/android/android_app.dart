@@ -9,6 +9,8 @@ import '../desktop/desktop_app.dart';
 import '../desktop/downloads.dart';
 import '../desktop/keyring_vault.dart';
 import '../src/catalog.dart';
+import '../src/old_app.dart';
+import '../src/platform.dart';
 import '../src/playback.dart';
 import '../src/storage.dart';
 import '../src/youtube_extractor.dart';
@@ -28,6 +30,7 @@ Future<void> runBreezeAndroid() async {
     vault: vault,
     cacheDir: await getTemporaryDirectory(),
   );
+  final brought = await _bringOldApp(vault);
   final locale = PlatformDispatcher.instance.locale;
   final app = await DesktopBreeze.boot(
     dataDir: await getApplicationSupportDirectory(),
@@ -37,9 +40,60 @@ Future<void> runBreezeAndroid() async {
     mediaControls: false,
     systemLanguage: locale.languageCode == 'pt' ? 'pt-BR' : 'en',
   );
+  if (!brought) await OldAppImport.startedWithout(app.db, app.ui.settingsJson);
   app.ui.playOpening();
   await LiquidGlass.load();
   runApp(BreezeApp(controller: app.ui));
+}
+
+/// On the first start after updating from Breeze 0.6: takes over its library,
+/// settings, sign-in and downloads. When that fails (false) the app opens
+/// anyway, and the next start tries again.
+Future<bool> _bringOldApp(SecureStorage vault) async {
+  const channel = MethodChannel('app.melo.music/host');
+  BreezeDb? db;
+  try {
+    if (await channel.invokeMethod<bool>('oldApp.present') != true) return true;
+    final files = await getApplicationSupportDirectory();
+    db = BreezeDb(NativeDatabase(File('${files.path}/breeze.db')));
+    final import = OldAppImport(
+      db: db,
+      vault: vault,
+      files: files,
+      cloud: breezeCloudEndpoint,
+    );
+    if (!await import.needed) return true;
+    final old = await channel.invokeMethod<Map<Object?, Object?>>(
+      'oldApp.read',
+    );
+    if (old == null) throw StateError('The old storage did not open');
+    Map<String, String> texts(Object? map) => {
+      for (final e in (map as Map? ?? const {}).entries)
+        '${e.key}': '${e.value}',
+    };
+    final result = await import.run(
+      OldAppData(
+        web: texts(old['web']),
+        account: texts(old['account']),
+        codes: {
+          for (final e in (old['codes'] as Map? ?? const {}).entries)
+            '${e.key}': [for (final code in e.value as List) '$code'],
+        },
+      ),
+    );
+    if (old['lockScreenPlayer'] == false) {
+      await channel.invokeMethod<void>('lockScreenPlayer', false);
+    }
+    await channel.invokeMethod<void>('oldApp.done');
+    debugPrint('BreezeUpdate from 0.6: $result');
+    return true;
+  } catch (error) {
+    // Only the kind of failure: the text could hold parts of the library.
+    debugPrint('BreezeUpdate from 0.6 failed: ${error.runtimeType}');
+    return false;
+  } finally {
+    await db?.close();
+  }
 }
 
 /// Finishes queued downloads after Android closed the app. Opening Breeze ends

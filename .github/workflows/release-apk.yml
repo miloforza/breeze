@@ -1,10 +1,17 @@
 name: Breeze Android release
 
+# Breeze itself (app.melo.music.next): a tag v<stableVersionName> becomes the
+# latest release, which installed copies update to. Betas have their own workflow.
 on:
   pull_request:
     branches: [main]
+    paths:
+      - 'breeze-next/**'
+      - '.github/workflows/release-apk.yml'
   push:
     tags: ['v*']
+  # Builds and tests without signing or publishing.
+  workflow_dispatch:
 
 permissions: {}
 
@@ -13,55 +20,74 @@ jobs:
     runs-on: ubuntu-24.04
     permissions:
       contents: read
+    defaults:
+      run:
+        shell: bash
+        working-directory: breeze-next
+    env:
+      BREEZE_RUN_LIVE: '0'
+      FLUTTER_VERSION: '3.50.3'
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           fetch-depth: 0
           persist-credentials: false
+      - name: Validate release tag
+        if: github.ref_type == 'tag'
+        run: |
+          set -euo pipefail
+          version=$(sed -nE 's/^stableVersionName=(.*)$/\1/p' android/version.properties)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          [[ "$GITHUB_REF" == "refs/tags/v$version" ]]
+          git merge-base --is-ancestor HEAD origin/main
+          test -s "../release-notes/$GITHUB_REF_NAME.md"
       - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
         with:
           distribution: temurin
           java-version: '21'
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
-        with:
-          node-version: '24'
-      - name: Validate release tag
-        if: github.event_name == 'push'
-        shell: bash
-        run: |
-          set -euo pipefail
-          version=$(sed -nE "s/^[[:space:]]*versionName '([0-9]+\.[0-9]+\.[0-9]+)'[[:space:]]*$/\1/p" android/app/build.gradle)
-          [[ -n "$version" && "$GITHUB_REF_NAME" == "v$version" ]]
-          git merge-base --is-ancestor HEAD origin/main
-          test -s "release-notes/$GITHUB_REF_NAME.md"
-      - name: Test WebView updater
-        run: node --test tests/android-updates.test.mjs
       - uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407 # v3
         with:
-          packages: 'platforms;android-36 build-tools;35.0.0 build-tools;36.0.0'
-      - name: Test and assemble Android
-        run: bash android/gradlew -p android --no-daemon :app:testDebugUnitTest :app:assembleRelease
-      - name: Confirm the APK excludes the three demo songs
-        shell: bash
+          packages: 'platforms;android-36 build-tools;36.0.0'
+      - name: Install libraries the tests load
         run: |
-          python3 - <<'PY'
-          from zipfile import ZipFile
-          removed = {"assets/audio/first-light.wav", "assets/audio/slow-orbit.wav", "assets/audio/afterglow.wav"}
-          with ZipFile("android/app/build/outputs/apk/release/app-release-unsigned.apk") as apk:
-              if removed.intersection(apk.namelist()):
-                  raise SystemExit("The Android release APK contains a removed demo song.")
-          PY
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libmpv-dev libsqlite3-dev xz-utils
+      - name: Install checksum-pinned Flutter SDK
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          curl --retry 3 -fsSL -o sdk \
+            "https://storage.googleapis.com/flutter_infra_release/releases/stable/linux/flutter_linux_${FLUTTER_VERSION}-stable.tar.xz"
+          echo '2e33e549e2dc61593bad95296ca55da2bae072c2d84e9c010d80a982037364ce  sdk' | sha256sum --check
+          tar -xJf sdk
+          rm sdk
+          echo "$PWD/flutter/bin" >> "$GITHUB_PATH"
+      - name: Resolve locked dependencies, analyze and test
+        run: |
+          flutter pub get --enforce-lockfile
+          dart analyze
+          flutter test --no-pub --reporter expanded
+      - name: Build the unsigned app
+        env:
+          BREEZE_UNSIGNED: '1'
+        run: |
+          flutter build apk --release --flavor stable --no-pub \
+            --target-platform android-arm64,android-arm
+      - name: Test the Android code
+        run: android/gradlew -p android --no-daemon :app:testStableDebugUnitTest
+      - name: Check id, label, version and widgets
+        run: tool/verify-android.sh stable build/app/outputs/flutter-apk/app-stable-release.apk
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        if: github.event_name == 'push'
+        if: github.ref_type == 'tag'
         with:
           name: breeze-unsigned
-          path: android/app/build/outputs/apk/release/app-release-unsigned.apk
+          path: breeze-next/build/app/outputs/flutter-apk/app-stable-release.apk
           if-no-files-found: error
           retention-days: 3
 
   sign:
     needs: build
-    if: github.event_name == 'push' && vars.BREEZE_SIGN_IN_ACTIONS == 'true'
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && vars.BREEZE_SIGN_IN_ACTIONS == 'true'
     runs-on: ubuntu-24.04
     environment: breeze-android-signing
     permissions:
@@ -69,7 +95,6 @@ jobs:
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
-          fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
         with:
@@ -95,25 +120,29 @@ jobs:
           trap 'rm -f -- "$key"' EXIT
           printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$key"
           bt="$ANDROID_HOME/build-tools/36.0.0"
-          mkdir -p out
-          "$bt/zipalign" -P 16 -f 4 in/app-release-unsigned.apk in/aligned.apk
+          "$bt/zipalign" -P 16 -f 4 in/app-stable-release.apk in/aligned.apk
           "$bt/apksigner" sign --ks "$key" --ks-type PKCS12 --ks-pass env:BREEZE_KS_PASS \
-            --out out/Breeze-Android.apk in/aligned.apk
+            --out in/signed.apk in/aligned.apk
       - name: Verify package and prepare metadata
-        shell: pwsh
+        shell: bash
         run: |
-          ./scripts/verify-android-release.ps1 -Tag $env:GITHUB_REF_NAME -Apk out/Breeze-Android.apk -BuildTools "$env:ANDROID_HOME/build-tools/36.0.0"
-          Copy-Item -LiteralPath "release-notes/$env:GITHUB_REF_NAME.md" -Destination out/release-notes.md
+          set -euo pipefail
+          "$ANDROID_HOME/build-tools/36.0.0/zipalign" -c -P 16 4 in/signed.apk
+          breeze-next/tool/verify-android.sh stable in/signed.apk "$PWD/out"
+          cp "release-notes/$GITHUB_REF_NAME.md" out/release-notes.md
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: breeze-signed
           path: out/
           if-no-files-found: error
-          retention-days: 3
+          retention-days: 30
 
+  # Waits for a second approval: the signed app can be downloaded from this run and
+  # tried on a phone first. Approving this one gives it to everyone.
   publish:
     needs: sign
     runs-on: ubuntu-24.04
+    environment: breeze-android-signing
     permissions:
       contents: write
     concurrency:

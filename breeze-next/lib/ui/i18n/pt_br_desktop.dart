@@ -261,10 +261,10 @@ const Map<String, String> desktopPortuguese = {
   'Waiting for a connection…': 'Aguardando conexão…',
   'You can leave Breeze. The download continues.':
       'Você pode sair do Breeze. O download continua.',
-  'Breeze Beta {version} is ready to install.':
-      'O Breeze Beta {version} está pronto para instalar.',
-  'Breeze Beta is up to date.': 'O Breeze Beta está atualizado.',
-  'Breeze Beta {version} is available.': 'O Breeze Beta {version} está disponível.',
+  '{app} {version} is ready to install.':
+      'O {app} {version} está pronto para instalar.',
+  '{app} is up to date.': 'O {app} está atualizado.',
+  '{app} {version} is available.': 'O {app} {version} está disponível.',
   'Could not check for updates.': 'Não foi possível buscar atualizações.',
   'Backup code or password not accepted.': 'Código de backup ou senha não aceitos.',
   'Allow': 'Permitir',

@@ -7,6 +7,6 @@
     android:updatePeriodMillis="0"
     android:initialLayout="@layout/widget_breeze_small"
     android:previewLayout="@layout/widget_breeze_small"
-    android:previewImage="@mipmap/ic_breeze_beta"
+    android:previewImage="@mipmap/ic_app"
     android:description="@string/widget_description_small"
     android:widgetCategory="home_screen" />
