@@ -130,7 +130,7 @@ void main() {
     await close(tester);
   });
 
-  testWidgets('one hint about the glass, once nothing else is open', (
+  testWidgets('one hint about the glass, once music plays and nothing else is open', (
     tester,
   ) async {
     final ui = _controller();
@@ -140,10 +140,26 @@ void main() {
     await tester.pump(const Duration(seconds: 3));
     expect(ui.activeSheet, BreezeSheetType.whatsNew);
     expect(ui.toast, isNull);
+    ui.offerGlassHint();
     ui.closeSheet();
-    await tester.pump(const Duration(milliseconds: 1300));
+    await tester.pump(const Duration(seconds: 20));
+    expect(ui.toast, isNull, reason: 'No music yet');
+    // The big player opened right after the song started.
+    ui
+      ..offerGlassHint()
+      ..openBigPlayer();
+    await tester.pump(const Duration(seconds: 6));
+    expect(ui.toast, isNull);
+    ui.closeBigPlayer();
+    // Playback reports many times a second; that does not put it off.
+    for (var i = 0; i < 9; i++) {
+      ui.offerGlassHint();
+      expect(ui.toast, isNull);
+      await tester.pump(const Duration(milliseconds: 500));
+    }
+    await tester.pump(const Duration(seconds: 1));
     await settle(tester);
-    expect(ui.toast, contains('Settings → Appearance'));
+    expect(ui.toast, contains('less clear'));
     await tester.tap(find.byKey(const ValueKey('toast-action')));
     await settle(tester);
     expect(ui.route, BreezeRoute.settings);
@@ -154,8 +170,10 @@ void main() {
 
     final again = _controller()..applySettings(ui.settingsJson);
     await show(tester, again);
-    again.offerNews();
-    await tester.pump(const Duration(seconds: 5));
+    again
+      ..offerNews()
+      ..offerGlassHint();
+    await tester.pump(const Duration(seconds: 6));
     expect(again.toast, isNull);
     // The old default moves along, a chosen value stays.
     again.applySettings({'glassTransparency': 0.45});

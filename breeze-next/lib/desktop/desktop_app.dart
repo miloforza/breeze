@@ -1434,6 +1434,7 @@ class DesktopBreeze {
     final tl = container.read(queueProvider);
     extras.onPlayback(state, tl);
     if (track == null) return;
+    if (state.phase == Phase.playing) ui.offerGlassHint();
     // Lyrics are matched by length, so a song listed without one, or with
     // another edition's, is looked up again once the player has measured it.
     final length = state.duration.inSeconds;

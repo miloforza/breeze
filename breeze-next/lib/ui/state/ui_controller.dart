@@ -2686,7 +2686,6 @@ class BreezeUiController extends ChangeNotifier
     _opening = null;
     notifyListeners();
     if (_newsWaiting) _announceNews();
-    if (_glassWaiting) _offerGlassHint();
   }
 
   /// Goes up when "What's new" has something else to tell.
@@ -2700,30 +2699,30 @@ class BreezeUiController extends ChangeNotifier
 
   /// Opens "What's new" by itself once, after the opening, and never again.
   void offerNews() {
-    _offerGlassHint();
     if (_newsSeen >= news) return;
     _newsWaiting = true;
     if (_opening == null) _announceNews();
   }
 
-  bool _glassHinted = false, _glassWaiting = false;
+  bool _glassHinted = false;
   Timer? _glassTimer;
 
-  /// Tells once, when nothing else is open, where the glass is made less clear.
-  void _offerGlassHint() {
-    if (_glassHinted || isTv) return;
-    _glassWaiting = true;
-    _glassTimer?.cancel();
-    _glassTimer = Timer(const Duration(milliseconds: 1200), () {
-      if (_newsWaiting ||
-          _opening != null ||
-          _activeSheet != null ||
-          _bigPlayerOpen ||
-          _toast != null) {
-        return; // Closing a sheet tries again, and so does the next start.
-      }
+  /// Something is in front of the player and the menus the hint is about.
+  bool get _covered =>
+      _newsWaiting ||
+      _opening != null ||
+      _activeSheet != null ||
+      _bigPlayerOpen ||
+      _toast != null;
+
+  /// Music is playing: tells once, a little later and with nothing else open,
+  /// where the glass is made less clear. Asked again until it could.
+  void offerGlassHint() {
+    if (_glassHinted || isTv || _covered) return;
+    if (_glassTimer?.isActive ?? false) return;
+    _glassTimer = Timer(const Duration(seconds: 5), () {
+      if (_covered) return;
       _glassHinted = true;
-      _glassWaiting = false;
       _settingsChanged();
       // Whoever changed it knows already.
       if (_glassAppearance != GlassAppearance.clearGlass ||
@@ -2731,10 +2730,12 @@ class BreezeUiController extends ChangeNotifier
         return;
       }
       showToast(
-        i18n.t('Glass too clear? Change it in Settings → Appearance.'),
-        stays: const Duration(seconds: 8),
+        i18n.t(
+          'The player and menus are see-through glass. Hard to read? Make them less clear.',
+        ),
+        stays: const Duration(seconds: 10),
         action: (
-          label: i18n.t('Settings'),
+          label: i18n.t('Adjust'),
           run: () {
             openSettings.add('appearance');
             setRoute(BreezeRoute.settings);
@@ -3344,7 +3345,6 @@ class BreezeUiController extends ChangeNotifier
     signInCode = null;
     if (_activeSheet == null) return;
     _activeSheet = null;
-    if (_glassWaiting) _offerGlassHint();
     notifyListeners();
   }
 

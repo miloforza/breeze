@@ -296,8 +296,9 @@ const extrasPortuguese = <String, String>{
   'Place your picture': 'Posicione sua foto',
   'Pick a picture under 5 MB.': 'Escolha uma foto com menos de 5 MB.',
   '{name} is signed out.': '{name} foi desconectado.',
-  'Glass too clear? Change it in Settings → Appearance.':
-      'Vidro transparente demais? Mude em Configurações → Aparência.',
+  'The player and menus are see-through glass. Hard to read? Make them less clear.':
+      'O player e os menus são de vidro transparente. Difícil de ler? Deixe menos transparente.',
+  'Adjust': 'Ajustar',
   'Your current codes aren’t saved on this device. Make new ones to see them here.':
       'Seus códigos atuais não estão salvos neste aparelho. Crie novos para vê-los aqui.',
   'Unlock to make new backup codes':
