@@ -1,5 +1,6 @@
 import 'dart:io' show File;
 import 'dart:typed_data';
+import 'package:breeze_next/ui/state/cloud_actions.dart';
 import 'package:breeze_next/breeze_next.dart';
 import 'package:breeze_next/ui/components/share_card.dart';
 import 'package:breeze_next/ui/components/swipe_actions.dart';
@@ -237,7 +238,9 @@ void main() {
     await _tap(tester, 'ctx-block-artist');
     expect(a.ui.blocks.artists.single.name, 'Artist 2');
     expect(_key('toast-action'), findsOneWidget);
-    a.ui.setRoute(BreezeRoute.settings);
+    a.ui
+      ..openSettings.addAll(['playback', 'downloads', 'connections'])
+      ..setRoute(BreezeRoute.settings);
     await _settle(tester);
     await tester.scrollUntilVisible(
       _key('settings-blocked'),
@@ -272,7 +275,9 @@ void main() {
 
   testWidgets('desktop-only settings stay off phones', (tester) async {
     final a = await _start(tester, size: const Size(390, 5000));
-    a.ui.setRoute(BreezeRoute.settings);
+    a.ui
+      ..openSettings.addAll(['playback', 'downloads', 'connections'])
+      ..setRoute(BreezeRoute.settings);
     await _settle(tester);
     expect(_key('settings-discord'), findsNothing);
     expect(_key('settings-folder-choose'), findsNothing);
@@ -603,7 +608,9 @@ void main() {
       load: () async => null,
       save: (_) async {},
     )..onChanged = a.ui.scrobbleChanged;
-    a.ui.setRoute(BreezeRoute.settings);
+    a.ui
+      ..openSettings.addAll(['playback', 'downloads', 'connections'])
+      ..setRoute(BreezeRoute.settings);
     await _settle(tester);
     await tester.scrollUntilVisible(
       _key('settings-listenbrainz'),
@@ -638,6 +645,7 @@ void main() {
     var told = 0;
     a.ui
       ..onSmartChanged = (() => told++)
+      ..openSettings.add('downloads')
       ..setRoute(BreezeRoute.settings);
     await _settle(tester);
     await tester.scrollUntilVisible(
@@ -719,6 +727,16 @@ void main() {
     a.ui.setLanguage('pt-BR');
     addTearDown(() => i18n.setLanguage('en'));
     a.ui.replayLog.add(song(1), DateTime.now(), seconds: 900, started: true);
+    a.ui
+      ..cloud = _Devices()
+      ..setCloudUser({'displayName': 'Mar', 'email': 'mar@example.com'})
+      ..openSettings.addAll([
+        for (final part in [
+          'language', 'appearance', 'playback', 'lyrics', 'suggestions', //
+          'downloads', 'connections', 'categories', 'backup', 'about',
+        ])
+          part,
+      ]);
     for (final route in [BreezeRoute.replay, BreezeRoute.releases, BreezeRoute.settings]) {
       a.ui.setRoute(route);
       await _settle(tester);
@@ -730,6 +748,7 @@ void main() {
       BreezeSheetType.blocked,
       BreezeSheetType.folder,
       BreezeSheetType.newPlaylist,
+      BreezeSheetType.account,
     ]) {
       a.ui.openSheet(sheet);
       await _settle(tester);
@@ -738,6 +757,21 @@ void main() {
       await _settle(tester);
     }
   });
+}
+
+class _Devices implements BreezeCloudActions {
+  @override
+  Future<List<Json>> devices() async => [
+    {
+      'id': 'device-0001',
+      'deviceName': 'A computer with quite a long name in the living room',
+      'platform': 'linux',
+      'current': true,
+    },
+    {'id': 'device-0002', 'deviceName': 'Phone', 'online': true},
+  ];
+  @override
+  dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
 }
 
 String jsonOf(Library library) => '${library.toJson()}';

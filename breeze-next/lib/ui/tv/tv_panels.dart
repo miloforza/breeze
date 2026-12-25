@@ -215,7 +215,9 @@ abstract final class TvSheet {
         wide: true,
         child: const TvTogether(),
       ),
-      BreezeSheetType.signIn || BreezeSheetType.profile => TvPanel(
+      BreezeSheetType.signIn ||
+      BreezeSheetType.account ||
+      BreezeSheetType.profile => TvPanel(
         key: const ValueKey('tv-sheet-signIn'),
         title: t('Breeze Cloud'),
         subtitle: t('Your playlists, likes and podcasts, on every device.'),

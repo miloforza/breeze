@@ -1,8 +1,10 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../src/account.dart' show CloudError;
+import '../../src/json.dart';
 import '../../src/playback.dart' show Quality;
 import '../../src/scrobble.dart';
+import '../components/account_sheet.dart' show deviceName, deviceSeen;
 import '../components/region_options.dart';
 import '../components/scrobble_sheet.dart' show scrobbleStatus;
 import '../components/whats_new.dart' show supportBreeze;
@@ -70,6 +72,53 @@ class _TvSettingsState extends State<TvSettings> {
     }
     if (mounted) setState(() => _cloudNote = note);
   }
+
+  /// The signed-in devices; choosing another one offers to sign it out.
+  Future<void> _devices(BreezeUiController ui, BreezeTvShellState shell) async {
+    final List<Json> found;
+    try {
+      found = await ui.cloud!.devices();
+    } catch (_) {
+      return ui.showToast(t('Could not reach Breeze Cloud. Try again.'));
+    }
+    if (!mounted) return;
+    shell.choose(
+      TvChoice(t('Your devices'), [
+        for (final d in found)
+          (
+            id: '${d['id']}',
+            label: '${deviceName(d)} · ${deviceSeen(d)}',
+            selected: d['current'] == true,
+            run: () {
+              if (d['current'] != true) _leave(ui, shell, d);
+            },
+          ),
+      ], subtitle: t('Choose one to sign it out.')),
+    );
+  }
+
+  void _leave(BreezeUiController ui, BreezeTvShellState shell, Json d) =>
+      shell.choose(
+        TvChoice(t('Sign out {name}?', {'name': deviceName(d)}), [
+          (id: 'no', label: t('Cancel'), selected: false, run: () {}),
+          (
+            id: 'yes',
+            label: t('Sign out'),
+            selected: false,
+            run: () => unawaited(
+              ui.cloud!
+                  .removeDevice('${d['id']}')
+                  .then(
+                    (_) => ui.showToast(
+                      t('{name} is signed out.', {'name': deviceName(d)}),
+                    ),
+                    onError: (Object _) =>
+                        ui.showToast(t('Could not sign out.')),
+                  ),
+            ),
+          ),
+        ]),
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -147,6 +196,13 @@ class _TvSettingsState extends State<TvSettings> {
               _cloudNote ??
               t('Signed in as {name}', {'name': ui.displayProfileName}),
           onSelect: () => unawaited(_sync(ui)),
+        ),
+        TvTile(
+          key: const ValueKey('tv-settings-devices'),
+          icon: Icons.devices_rounded,
+          title: t('Your devices'),
+          subtitle: t('See where you are signed in.'),
+          onSelect: () => unawaited(_devices(ui, shell)),
         ),
         TvTile(
           key: const ValueKey('tv-settings-signout'),

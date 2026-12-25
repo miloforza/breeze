@@ -239,7 +239,9 @@ void main() {
       }
 
       await settle();
-      ui.setRoute(BreezeRoute.settings);
+      ui
+        ..openSettings.add('language')
+        ..setRoute(BreezeRoute.settings);
       await settle();
       expect(find.text('Music region'), findsOneWidget);
       final field = find.byKey(

@@ -34,7 +34,15 @@ class _Cloud implements BreezeCloudActions {
   var asked = 0;
   var approved = false;
   Object? problem;
+  final removed = <String>[];
   _Cloud(this.ui);
+  @override
+  Future<List<Json>> devices() async => [
+    {'id': 'tv-000001', 'deviceName': 'TV', 'current': true},
+    {'id': 'phone-001', 'deviceName': 'Phone'},
+  ];
+  @override
+  Future<void> removeDevice(String id) async => removed.add(id);
   @override
   Future<Json> startPairing() async {
     asked++;
@@ -666,6 +674,25 @@ void main() {
     await tester.rest();
     expect(ui.activeSheet, isNull);
     expect(focused(), isNotNull);
+  });
+
+  testWidgets('another device is signed out from the TV', (tester) async {
+    final (ui, _) = await tv(tester);
+    final cloud = _Cloud(ui);
+    ui
+      ..cloud = cloud
+      ..setCloudUser({'displayName': 'Mar'})
+      ..setRoute(BreezeRoute.settings);
+    await tester.rest();
+    await tester.reach('tv-settings-devices', down);
+    await tester.send(ok);
+    await tester.reach('tv-option-phone-001', down);
+    await tester.send(ok);
+    expect(cloud.removed, isEmpty);
+    await tester.reach('tv-option-yes', down);
+    await tester.send(ok);
+    expect(cloud.removed, ['phone-001']);
+    await tester.pump(const Duration(seconds: 6));
   });
 
   testWidgets('Settings: a choice opens beside it and is kept', (tester) async {

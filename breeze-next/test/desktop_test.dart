@@ -954,6 +954,12 @@ void main() {
             )
             .first,
       );
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('settings-open-categories')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('settings-open-categories')));
+      await tester.pumpAndSettle();
       final podcastsSwitch = find.byKey(const ValueKey('settings-mode-podcasts'));
       await tester.ensureVisible(podcastsSwitch);
       await tester.pumpAndSettle();

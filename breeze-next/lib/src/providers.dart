@@ -54,9 +54,6 @@ final playbackProvider = StreamProvider((ref) {
     controller.add(player.state);
   });
 });
-final libraryProvider = FutureProvider(
-  (ref) => ref.watch(dbProvider).library(),
-);
 
 class SearchController extends Notifier<SearchState> {
   @override

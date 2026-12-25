@@ -128,8 +128,34 @@ class _Account implements BreezeCloudActions {
   Future<bool> pollPairing(String deviceCode) async => false;
   @override
   Future<void> approvePairing(String userCode) async => log.add(userCode);
+  List<Json> signedIn = [];
   @override
-  Future<List<Json>> devices() async => [];
+  Future<List<Json>> devices() async => signedIn;
+  @override
+  Future<void> renameDevice(String id, String name) async {
+    log.add('rename $id $name');
+    signedIn = [
+      for (final d in signedIn)
+        if (d['id'] == id) {...d, 'deviceName': name} else d,
+    ];
+  }
+
+  @override
+  Future<void> removeDevice(String id) async {
+    log.add('remove $id');
+    signedIn = [
+      for (final d in signedIn)
+        if (d['id'] != id) d,
+    ];
+  }
+
+  @override
+  Future<void> changePassword(String current, String next) async {
+    if (current == 'wrong') {
+      throw const CloudError(403, 'Your current password is incorrect.');
+    }
+    log.add('password $next');
+  }
   @override
   dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
 }
@@ -187,6 +213,13 @@ void main() {
     await tester.pumpAndSettle();
     await tester.ensureVisible(key('profile-open-settings'));
     await tester.tap(key('profile-open-settings'));
+    await tester.pumpAndSettle();
+    final ui = BreezeScope.of(tester.element(key('settings-scroll')));
+    expect(key(target), findsNothing, reason: 'Settings start closed');
+    ui
+      ..toggleSettings('playback')
+      ..toggleSettings('phone')
+      ..toggleSettings('help');
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
       key(target),
@@ -531,7 +564,10 @@ void main() {
       phone
         ..codes = ['SAVED-CODE']
         ..unlock = false;
-      await openSettings(tester, 'cloud-backup-codes');
+      ui.openSheet(BreezeSheetType.account);
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(key('cloud-backup-codes'));
+      await tester.pumpAndSettle();
       await tester.tap(key('cloud-backup-codes'));
       await tester.pumpAndSettle();
       expect(find.textContaining('7'), findsWidgets);
@@ -550,6 +586,87 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.textContaining('NEW1'), findsOneWidget);
       expect(phone.codes, ['NEW1', 'NEW2']);
+    });
+
+    testWidgets('Manage opens the account window with its devices', (
+      tester,
+    ) async {
+      final (ui, _) = await phoneApp(tester);
+      final account = _Account(ui)
+        ..signedIn = [
+          {'id': 'tv-000001', 'deviceName': 'TV', 'platform': 'android-tv'},
+          {'id': 'me-000001', 'deviceName': 'Phone', 'current': true},
+        ];
+      var picked = 0;
+      ui
+        ..cloud = account
+        ..onPickAvatar = (() async {
+          picked++;
+          return null;
+        })
+        ..setCloudUser({'displayName': 'Mar', 'email': 'mar@example.com'});
+      await tester.pump();
+      await tester.tap(key('home-profile-btn'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(key('profile-open-cloud'));
+      await tester.tap(key('profile-open-cloud'));
+      await tester.pumpAndSettle();
+      expect(ui.activeSheet, BreezeSheetType.account);
+      expect(ui.route, BreezeRoute.home);
+      await tester.tap(key('profile-photo'));
+      expect(picked, 1);
+
+      Future<void> tap(String k) async {
+        await tester.ensureVisible(key(k));
+        await tester.pumpAndSettle();
+        await tester.tap(key(k));
+        await tester.pumpAndSettle();
+      }
+
+      // This one comes first, and cannot sign itself out here.
+      expect(
+        tester.getTopLeft(key('account-device-me-000001')).dy,
+        lessThan(tester.getTopLeft(key('account-device-tv-000001')).dy),
+      );
+      expect(find.text('This device'), findsOneWidget);
+      expect(key('account-leave-me-000001'), findsNothing);
+
+      await tap('account-rename-tv-000001');
+      await tester.enterText(key('account-device-name'), 'Living room');
+      await tap('account-device-save');
+      expect(find.text('Living room'), findsOneWidget);
+
+      // Signing one out asks first.
+      await tap('account-leave-tv-000001');
+      await tap('account-device-keep');
+      expect(account.log, ['rename tv-000001 Living room']);
+      await tap('account-leave-tv-000001');
+      await tap('account-device-leave');
+      expect(account.log.last, 'remove tv-000001');
+      expect(key('account-device-tv-000001'), findsNothing);
+      expect(find.text('Living room is signed out.'), findsOneWidget);
+
+      await tap('account-password');
+      await tester.enterText(key('account-password-current'), 'wrong');
+      await tester.enterText(key('account-password-new'), 'short');
+      await tap('account-password-save');
+      expect(
+        find.text('Password must be between 8 and 128 characters.'),
+        findsOneWidget,
+      );
+      await tester.enterText(key('account-password-new'), 'long enough');
+      await tap('account-password-save');
+      expect(find.text('Your current password is incorrect.'), findsOneWidget);
+      await tester.enterText(key('account-password-current'), 'right one');
+      await tap('account-password-save');
+      expect(account.log.last, 'password long enough');
+      expect(key('account-password-new'), findsNothing);
+
+      // Signed out by another device while this is open.
+      ui.setCloudUser(null, message: 'Signed out elsewhere');
+      await tester.pumpAndSettle();
+      expect(key('account-signed-out'), findsOneWidget);
+      expect(tester.takeException(), isNull);
     });
 
     Future<_Account> popup(WidgetTester tester, BreezeUiController ui) async {

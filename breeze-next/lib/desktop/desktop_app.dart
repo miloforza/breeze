@@ -363,6 +363,7 @@ class DesktopBreeze {
     _streams.add(player.states.listen(_onPlayback));
     ui.addListener(_onRemote);
 
+    cloud.onSignedOut = _signedOutElsewhere;
     try {
       final user = await cloud.user();
       ui.setCloudUser(user);
@@ -1128,6 +1129,18 @@ class DesktopBreeze {
     }
   }
 
+  /// Another device signed this one out. The library here stays.
+  void _signedOutElsewhere() {
+    if (_disposing != null) return;
+    unawaited(_playOn?.close());
+    ui
+      ..setCloudUser(
+        null,
+        message: t('This device was signed out of Breeze Cloud.'),
+      )
+      ..setRemoteDevices(const []);
+  }
+
   // ---- Core → UI: track changes, AutoPlay, crossfade, progress ----
   void _onQueue() {
     if (_disposing != null) return;
@@ -1705,6 +1718,17 @@ class _DesktopCloud implements BreezeCloudActions {
 
   @override
   Future<List<Json>> devices() async => rows((await cloud.devices())['devices']);
+
+  @override
+  Future<void> renameDevice(String id, String name) =>
+      cloud.renameDevice(id, name);
+
+  @override
+  Future<void> removeDevice(String id) => cloud.removeDevice(id);
+
+  @override
+  Future<void> changePassword(String current, String next) =>
+      cloud.changePassword(current, next);
 
   @override
   Future<List<int>> profileBytes() async {

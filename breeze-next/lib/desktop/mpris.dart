@@ -14,7 +14,7 @@ class MprisBridge {
   final DBusClient _client;
   late final _MprisObject _object = _MprisObject(this);
   Timer? _throttle;
-  String _lastStatus = '', _lastTrack = '';
+  String _lastTrack = '';
   Duration _lastPosition = Duration.zero;
   DateTime _lastTick = DateTime.now();
 
@@ -123,12 +123,8 @@ class MprisBridge {
         _object.emitSignal(_player, 'Seeked', [DBusInt64(pos.inMicroseconds)]),
       );
     }
-    _lastStatus = s;
     _lastTrack = track;
   }
-
-  /// Last published status (exposed for diagnostics/tests).
-  String get lastStatus => _lastStatus;
 
   Future<void> handle(String method, List<DBusValue> args) async {
     switch (method) {

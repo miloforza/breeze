@@ -62,12 +62,16 @@ void main() {
         deviceName: 'Desk',
         platform: 'desktop',
       );
+      var signedOut = 0;
+      cloud.onSignedOut = () => signedOut++;
       await cloud.login('a', 'b');
       await expectLater(cloud.devices(), throwsA(isA<CloudError>()));
       expect(await cloud.user(), isNotNull);
+      expect(signedOut, 0);
       status = 401;
       await expectLater(cloud.devices(), throwsA(isA<CloudError>()));
       expect(await cloud.user(), isNull);
+      expect(signedOut, 1);
     },
   );
   test(

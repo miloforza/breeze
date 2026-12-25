@@ -13,7 +13,6 @@ class BreezeTokens {
   static const Duration expandDuration = Duration(milliseconds: 375);
   static const Duration collapseDuration = Duration(milliseconds: 420);
   static const Duration sheetDuration = Duration(milliseconds: 340);
-  static const Duration contextMenuDuration = Duration(milliseconds: 220);
   static const Duration reducedMotionDuration = Duration(milliseconds: 140);
 
   static const Curve springCurve = Curves.easeOutCubic;

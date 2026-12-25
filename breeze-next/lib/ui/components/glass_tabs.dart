@@ -3,7 +3,6 @@ import 'dart:math' as math;
 import 'dart:ui' as ui show FragmentShader, Image, lerpDouble;
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
-import 'package:flutter/physics.dart';
 import 'package:flutter/rendering.dart' show PaintingContextCallback;
 import '../state/breeze_scope.dart';
 import '../theme/glass_follow.dart';

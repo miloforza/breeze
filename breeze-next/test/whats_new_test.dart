@@ -108,6 +108,7 @@ void main() {
     expect(tester.takeException(), isNull);
     ui
       ..closeSheet()
+      ..openSettings.add('about')
       ..setRoute(BreezeRoute.settings);
     await settle(tester);
     final button = find.byKey(const ValueKey('settings-whats-new'));

@@ -91,6 +91,7 @@ enum BreezeSheetType {
   newPlaylist,
   playOn,
   profile,
+  account,
   signIn,
   lyricCard,
   stats,
@@ -1248,11 +1249,6 @@ class BreezeUiController extends ChangeNotifier
     _settingsChanged();
   }
 
-  void setCatalogTracks(List<Track> tracks) {
-    _catalogTracks = List<Track>.from(tracks);
-    notifyListeners();
-  }
-
   /// The listener's playlists with the searched words in their name.
   List<Playlist> searchedPlaylists() {
     if (searchState.scope != Scope.library) return const [];
@@ -1318,13 +1314,16 @@ class BreezeUiController extends ChangeNotifier
     notifyListeners();
   }
 
-  void setGlassAppearance(GlassAppearance value) {
-    _glassAppearance = value;
-    _settingsChanged();
+  /// The open parts of Settings, kept while Breeze runs.
+  final Set<String> openSettings = {};
+
+  void toggleSettings(String part) {
+    if (!openSettings.remove(part)) openSettings.add(part);
+    notifyListeners();
   }
 
-  void setOledAmbientGlow(bool enabled) {
-    _oledAmbientGlow = enabled;
+  void setGlassAppearance(GlassAppearance value) {
+    _glassAppearance = value;
     _settingsChanged();
   }
 
@@ -2934,10 +2933,6 @@ class BreezeUiController extends ChangeNotifier
     )));
     showToast(i18n.t('Saved to Library'));
   }
-
-  void hideTrack(Track track) => _setLibrary(
-    _library.hide(track.id, DateTime.now().millisecondsSinceEpoch),
-  );
 
   void subscribePodcast(Json feed) {
     final json = _library.toJson();

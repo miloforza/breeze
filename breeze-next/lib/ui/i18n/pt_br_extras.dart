@@ -233,4 +233,58 @@ const extrasPortuguese = <String, String>{
       'Permita a câmera para o Breeze nos Ajustes do iPhone.',
   'Could not open the camera.': 'Não foi possível abrir a câmera.',
   'Set an iPhone passcode first.': 'Defina primeiro um código no iPhone.',
+  // Account window and Settings
+  'Add a device': 'Adicionar um dispositivo',
+  'App language and music region': 'Idioma do app e região da música',
+  'Check for updates or report a problem':
+      'Buscar atualizações ou relatar um problema',
+  'Choose one to sign it out.': 'Escolha um para desconectá-lo.',
+  'Choose “Sign in with another device” on the new one, then type its code here.':
+      'No dispositivo novo, escolha “Entrar com outro dispositivo” e digite o código dele aqui.',
+  'Could not reach Breeze Cloud. Try again.':
+      'Não foi possível acessar o Breeze Cloud. Tente de novo.',
+  'Device code': 'Código do dispositivo',
+  'Device name': 'Nome do dispositivo',
+  'Devices, backup codes, password and sync':
+      'Dispositivos, códigos de backup, senha e sincronização',
+  'Lock-screen player and permissions':
+      'Player na tela de bloqueio e permissões',
+  'Offline music and the space it takes':
+      'Música offline e o espaço que ela ocupa',
+  'Online now': 'Online agora',
+  'Quality, crossfade and blocked artists':
+      'Qualidade, crossfade e artistas bloqueados',
+  'Remove photo': 'Remover foto',
+  'Rename': 'Renomear',
+  'Save your library to a file, or restore it':
+      'Salve sua biblioteca em um arquivo, ou restaure',
+  'Security': 'Segurança',
+  'See where you are signed in.': 'Veja onde você está conectado.',
+  'Share what you play with other services':
+      'Compartilhe o que você ouve com outros serviços',
+  'Sign out this device': 'Desconectar este dispositivo',
+  'Sign out {name}?': 'Desconectar {name}?',
+  'Sign out {name}? It needs your password or a code to come back.':
+      'Desconectar {name}? Para voltar, ele vai precisar da sua senha ou de um código.',
+  'Signed in': 'Conectado',
+  'Signs out your other devices.': 'Desconecta seus outros dispositivos.',
+  'Theme, colors and glass': 'Tema, cores e vidro',
+  'They let you back in if you forget your password.':
+      'Com eles você volta a entrar se esquecer a senha.',
+  'This device was signed out of Breeze Cloud.':
+      'Este dispositivo foi desconectado do Breeze Cloud.',
+  'Unnamed device': 'Dispositivo sem nome',
+  'Used in the last hour': 'Usado na última hora',
+  'Used {count} hour ago': 'Usado há {count} hora',
+  'Used {count} hours ago': 'Usado há {count} horas',
+  'Used {count} day ago': 'Usado há {count} dia',
+  'Used {count} days ago': 'Usado há {count} dias',
+  'What’s new and supporting Breeze': 'Novidades e como apoiar o Breeze',
+  'Word by word, romanization and translation':
+      'Palavra por palavra, romanização e tradução',
+  'Your devices': 'Seus dispositivos',
+  'Your interests and what Breeze learns':
+      'Seus interesses e o que o Breeze aprende',
+  'Your picture stays on this device.': 'Sua foto fica neste dispositivo.',
+  '{name} is signed out.': '{name} foi desconectado.',
 };

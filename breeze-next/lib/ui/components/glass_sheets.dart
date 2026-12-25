@@ -11,12 +11,12 @@ import '../state/breeze_scope.dart';
 import '../state/ui_controller.dart';
 import '../theme/glass_surface.dart';
 import '../theme/tokens.dart';
+import 'account_sheet.dart';
 import 'artwork_box.dart';
 import 'extra_sheets.dart';
 import 'glass_menu.dart';
 import 'glass_tabs.dart';
 import 'headset_card.dart';
-import 'profile_avatar.dart';
 import 'qr_code.dart';
 import 'share_card.dart';
 import 'sign_in_sheet.dart';
@@ -113,8 +113,10 @@ class _BreezeGlassSheetOverlayState extends State<BreezeGlassSheetOverlay> {
     final reduced = BreezeTokens.isReducedMotion(context);
     if (visible || reduced) _last = ui.activeSheet;
     final sheet = _last;
-    // On a wide window signing in is a popup in the middle, not a sheet.
-    final popup = widget.wide && sheet == BreezeSheetType.signIn;
+    // On a wide window the account is a popup in the middle, not a sheet.
+    final account =
+        sheet == BreezeSheetType.signIn || sheet == BreezeSheetType.account;
+    final popup = widget.wide && account;
 
     // A phone blurs its window once, for the sheet too: twice for every
     // picture was too much for small graphics chips.
@@ -187,17 +189,16 @@ class _BreezeGlassSheetOverlayState extends State<BreezeGlassSheetOverlay> {
                               key: _sheet,
                               constraints: BoxConstraints(
                                 maxWidth: popup
-                                    ? 400
+                                    ? sheet == BreezeSheetType.signIn
+                                          ? 400
+                                          : 520
                                     : widget.wide
                                     ? sheet == BreezeSheetType.whatsNew
                                           ? 720
                                           : 460
                                     : double.infinity,
                                 maxHeight: math.min(
-                                  media.size.height *
-                                      (sheet == BreezeSheetType.signIn
-                                          ? 0.92
-                                          : 0.78),
+                                  media.size.height * (account ? 0.92 : 0.78),
                                   media.size.height -
                                       keyboard -
                                       media.padding.top -
@@ -320,6 +321,7 @@ class _SheetBody extends StatelessWidget {
       BreezeSheetType.newPlaylist => t('New playlist'),
       BreezeSheetType.playOn => t('Play On · Audio Output'),
       BreezeSheetType.profile => t('Profile'),
+      BreezeSheetType.account => t('Breeze account'),
       BreezeSheetType.lyricCard => t('Share lyrics'),
       BreezeSheetType.stats => t('Stats for nerds'),
       BreezeSheetType.blocked => t('Blocked artists & songs'),
@@ -408,6 +410,9 @@ class _SheetBody extends StatelessWidget {
             loadNetworkImage: loadNetworkImage,
           ),
           BreezeSheetType.profile => _ProfileSheetContent(
+            loadNetworkImage: loadNetworkImage,
+          ),
+          BreezeSheetType.account => AccountSheet(
             loadNetworkImage: loadNetworkImage,
           ),
           BreezeSheetType.lyricCard => LyricCardSheet(
@@ -1837,45 +1842,7 @@ class _ProfileSheetContentState extends State<_ProfileSheetContent> {
           palette: palette,
           child: Column(
             children: [
-              GestureDetector(
-                onTap: ui.onPickAvatar == null
-                    ? null
-                    : () => ui.pickProfileAvatar(),
-                child: Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    BreezeProfileAvatar(
-                      avatarPath: ui.profileAvatarPath,
-                      avatarUrl: ui.cloudAvatarUrl,
-                      displayName: ui.displayProfileName,
-                      size: 76,
-                      palette: palette,
-                      loadNetworkImage: widget.loadNetworkImage,
-                    ),
-                    Positioned(
-                      right: -2,
-                      bottom: -2,
-                      child: Container(
-                        width: 26,
-                        height: 26,
-                        decoration: BoxDecoration(
-                          color: palette.accent,
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: palette.surfaceElevated,
-                            width: 2,
-                          ),
-                        ),
-                        child: Icon(
-                          Icons.photo_camera_rounded,
-                          size: 13,
-                          color: palette.accentInk,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+              ProfilePhoto(loadNetworkImage: widget.loadNetworkImage),
               const SizedBox(height: 12),
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
@@ -2006,12 +1973,10 @@ class _ProfileSheetContentState extends State<_ProfileSheetContent> {
               TextButton(
                 key: const ValueKey('profile-open-cloud'),
                 onPressed: () {
-                  if (!signedIn && ui.cloud != null) {
-                    ui.openSheet(BreezeSheetType.signIn);
-                    return;
-                  }
-                  ui.closeSheet();
-                  ui.setRoute(BreezeRoute.settings);
+                  if (ui.cloud == null) return;
+                  ui.openSheet(
+                    signedIn ? BreezeSheetType.account : BreezeSheetType.signIn,
+                  );
                 },
                 child: Text(signedIn ? t('Manage') : t('Sign in')),
               ),

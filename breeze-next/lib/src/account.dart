@@ -1,6 +1,4 @@
 import 'dart:convert';
-import 'dart:math';
-import 'package:crypto/crypto.dart';
 import 'package:dio/dio.dart';
 import 'json.dart';
 import 'platform.dart';
@@ -109,43 +107,6 @@ class Cloud {
         'newPassword': password,
         ..._device,
       });
-  Future<Json> googleStart({String inviteCode = ''}) async {
-    final random = Random.secure();
-    String encode(List<int> b) => base64Url.encode(b).replaceAll('=', '');
-    final verifier = encode(List.generate(32, (_) => random.nextInt(256)));
-    final data = await _request(
-      'POST',
-      'auth/google/start',
-      body: {
-        'codeChallenge': encode(sha256.convert(ascii.encode(verifier)).bytes),
-        'redirectUri': 'breeze://auth/callback',
-        'inviteCode': inviteCode,
-        ..._device,
-      },
-    );
-    if (data['state'] is! String ||
-        !(data['authorizeUrl'] ?? '').toString().startsWith(
-          'https://accounts.google.com/',
-        ))
-      throw const FormatException('Invalid authorization URL');
-    await vault.write(
-      '$_key.pkce',
-      jsonEncode({'state': data['state'], 'verifier': verifier}),
-    );
-    return data;
-  }
-
-  Future<Json> googleExchange(String ticket, String state) async {
-    final pending = decodeObject(await vault.read('$_key.pkce') ?? '{}');
-    if (pending['state'] != state) throw StateError('Invalid sign-in state');
-    await vault.write('$_key.pkce', null);
-    return _authenticate('google/exchange', {
-      'ticket': ticket,
-      'state': state,
-      'codeVerifier': pending['verifier'],
-    });
-  }
-
   Future<void> logout() async {
     final session = await _session();
     await vault.write(_key, null);
@@ -163,6 +124,9 @@ class Cloud {
       return;
     }
   }
+
+  /// The server ended this sign-in: another device did, or it ran out.
+  void Function()? onSignedOut;
 
   Future<String>? _refreshing;
   Future<String> _renew(Json old) async {
@@ -183,8 +147,10 @@ class Cloud {
       await _save(next);
       return next['accessToken'] as String;
     } on CloudError catch (e) {
-      if (e.status == 401 && (await _session())['refreshToken'] == refresh)
+      if (e.status == 401 && (await _session())['refreshToken'] == refresh) {
         await vault.write(_key, null);
+        onSignedOut?.call();
+      }
       rethrow;
     }
   }

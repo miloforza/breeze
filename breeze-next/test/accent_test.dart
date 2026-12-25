@@ -180,7 +180,9 @@ void main() {
     addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
     final ui = _make();
     await tester.pumpWidget(BreezeApp(controller: ui, loadNetworkImage: false));
-    ui.setRoute(BreezeRoute.settings);
+    ui
+      ..openSettings.add('appearance')
+      ..setRoute(BreezeRoute.settings);
     await tester.pumpAndSettle();
     Finder key(String id) => find.byKey(ValueKey(id));
 

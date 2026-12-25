@@ -33,6 +33,13 @@ abstract interface class BreezeCloudActions {
   Future<bool> pollPairing(String deviceCode);
   Future<void> approvePairing(String userCode);
   Future<List<Json>> devices();
+  Future<void> renameDevice(String id, String name);
+
+  /// Signs another device out. This one leaves with [signOut].
+  Future<void> removeDevice(String id);
+
+  /// Signs every other device out as well.
+  Future<void> changePassword(String current, String next);
 
   /// Writes a profile backup and returns its file path.
   Future<String> exportProfile();
