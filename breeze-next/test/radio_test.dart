@@ -298,12 +298,12 @@ void main() {
 
     test('a leftover Quran goes, a chosen one stays', () {
       final old = ui.settingsJson..['modes'] = ['music', 'podcasts', 'quran'];
-      ui.applySettings({...old, 'categoriesUnlocked': false});
+      ui.applySettings(old);
       expect(ui.modeEnabled('quran'), isFalse);
       expect(ui.modeEnabled('music'), isTrue);
       expect(ui.modeEnabled('podcasts'), isTrue);
 
-      // Unlocked and switched on by hand: every later start keeps it.
+      // Switched on by hand: every later start keeps it, and hides the switch.
       for (var i = 0; i < 11; i++) {
         ui.registerWordmarkTap();
       }
@@ -314,9 +314,17 @@ void main() {
             (jsonDecode(jsonEncode(ui.settingsJson)) as Map).cast(),
           );
         expect(next.modeEnabled('quran'), isTrue);
+        expect(next.categoriesUnlocked, isFalse);
         ui.applySettings(next.settingsJson);
         next.dispose();
       }
+
+      // A beta had saved Categories as unlocked: they hide, the choice stays.
+      final beta = BreezeUiController(container)
+        ..applySettings({...old, 'categoriesUnlocked': true});
+      expect(beta.categoriesUnlocked, isFalse);
+      expect(beta.modeEnabled('quran'), isTrue);
+      beta.dispose();
     });
   });
 

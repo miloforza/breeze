@@ -204,7 +204,11 @@ class BreezeUiController extends ChangeNotifier
   // Settings
   String _language = 'system';
   String _systemLanguage = 'en';
+  /// Until Breeze closes: the next start hides Categories again.
   bool _categoriesUnlocked = false;
+
+  /// The categories were chosen by hand, so later starts keep them.
+  bool _modesChosen = false;
   final Set<String> _enabledModes = {'music', 'podcasts', 'radio'};
   int _logoTaps = 0;
   Timer? _logoTapTimer, _sleepLabelTimer, _sleepCheck, _toastTimer;
@@ -1132,6 +1136,21 @@ class BreezeUiController extends ChangeNotifier
       at: startPositionFor?.call(track) ?? Duration.zero,
       play: true,
     );
+  }
+
+  /// Stops the music and empties the queue.
+  Future<void> Function()? onEndSession;
+
+  /// Not in a room, and not while another device plays: that music belongs to
+  /// others too.
+  bool get canEndSession =>
+      onEndSession != null &&
+      timeline.current != null &&
+      !_togetherActive &&
+      _remote == null;
+
+  Future<void> endSession() async {
+    if (canEndSession) await onEndSession!();
   }
 
   Future<void> togglePlayPause() async {
@@ -2267,6 +2286,7 @@ class BreezeUiController extends ChangeNotifier
 
   void setModeEnabled(String mode, bool enabled) {
     if (!breezeModes.any((m) => m.$1 == mode)) return;
+    _modesChosen = true;
     if (enabled) {
       _enabledModes.add(mode);
     } else if (_enabledModes.length > 1) {
@@ -2277,7 +2297,7 @@ class BreezeUiController extends ChangeNotifier
   }
 
   /// The hidden toggle: 11 taps on `breeze.` within 3 s gaps unlocks the
-  /// Categories section in Settings (same rule as the web/Android client).
+  /// Categories section in Settings until Breeze closes.
   bool registerWordmarkTap() {
     _logoTapTimer?.cancel();
     _logoTapTimer = Timer(const Duration(seconds: 3), () => _logoTaps = 0);
@@ -2453,7 +2473,7 @@ class BreezeUiController extends ChangeNotifier
     'autoplay': localTimeline.autoplay,
     'repeat': _repeatMode.name,
     'language': _language,
-    'categoriesUnlocked': _categoriesUnlocked,
+    'modesChosen': _modesChosen,
     'modes': _enabledModes.toList(),
     'likeToDownload': _likeToDownload,
     'wifiOnlyDownloads': _wifiOnlyDownloads,
@@ -2570,7 +2590,8 @@ class BreezeUiController extends ChangeNotifier
     _language = s['language'] is String ? s['language'] as String : 'system';
     _systemLanguage = systemLanguage;
     i18n.setLanguage(_language, _systemLanguage);
-    _categoriesUnlocked = s['categoriesUnlocked'] == true;
+    // Betas kept Categories unlocked for good instead.
+    _modesChosen = s['modesChosen'] == true || s['categoriesUnlocked'] == true;
     final modes = s['modes'];
     if (modes is List && modes.isNotEmpty) {
       _enabledModes
@@ -2578,9 +2599,8 @@ class BreezeUiController extends ChangeNotifier
         ..addAll(modes.whereType<String>())
         // Settings from before there was radio say nothing about it.
         ..addAll([if (s['radioMode'] != true) 'radio']);
-      // The first PC version had Quran on by itself. Without Categories
-      // unlocked nobody can have chosen it, or find the switch to hide it.
-      if (!_categoriesUnlocked && _enabledModes.length > 1) {
+      // The first PC version had Quran on by itself.
+      if (!_modesChosen && _enabledModes.length > 1) {
         _enabledModes.remove('quran');
       }
       _route = _allowed(_route);

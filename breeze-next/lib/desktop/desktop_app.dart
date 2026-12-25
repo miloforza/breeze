@@ -473,6 +473,7 @@ class DesktopBreeze {
       ..onStartTogether = _startTogether
       ..onJoinTogether = _joinTogether
       ..onLeaveTogether = (() async => _together?.leave())
+      ..onEndSession = _endSession
       ..onGuestControlChanged = ((v) async => _together?.setGuestControl(v))
       ..onRemoteCommand = _relay
       ..onSkip = (() => _listening.finish(skipped: true))
@@ -886,6 +887,27 @@ class DesktopBreeze {
     return player.clear();
   }
 
+  /// The mini player was dragged down.
+  Future<void> _endSession() async {
+    final before = _queueNow();
+    if (before == null) return;
+    _listening.sample();
+    final empty = Timeline(const [], autoplay: before.queue.autoplay);
+    container.read(queueProvider.notifier).replace(empty);
+    ui.showToast(
+      t('Session ended. The queue is empty.'),
+      stays: const Duration(seconds: 6),
+      action: (
+        label: t('Undo'),
+        run: () {
+          if (container.read(queueProvider).current != null) return;
+          unawaited(_show(before.queue, before.at));
+        },
+      ),
+    );
+    await player.clear();
+  }
+
   Future<void> _startTogether(bool guestsCanControl) async {
     await _together?.leave();
     await _givingBack;
@@ -1235,6 +1257,25 @@ class DesktopBreeze {
     await db.saveState('settings', ui.settingsJson);
     await db.saveProfile(_profile);
     await extras.save();
+  }
+
+  /// The phone app was swiped away. Its engine ends right after this, so only
+  /// what others would notice, or what would be lost, has to happen here.
+  Future<void> close() async {
+    try {
+      await player.setPlaying(false);
+    } finally {
+      await flush();
+    }
+    Future<void> brief(Future<void>? leaving) async {
+      try {
+        await leaving?.timeout(const Duration(seconds: 1));
+      } catch (_) {
+        // Closing anyway.
+      }
+    }
+
+    await Future.wait([brief(_together?.leave()), brief(_playOn?.close())]);
   }
 
   Future<void> _saveQueue() async {

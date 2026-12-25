@@ -253,6 +253,37 @@ void main() {
       await app.dispose();
     });
 
+    test('an ended session stays empty, and Undo brings the queue back', () async {
+      final engine = Engine();
+      var app = await _boot(dir, engine);
+      var ui = app.ui;
+      ui.updateSearch(query: 'Nickelback', scope: Scope.catalog);
+      await _until(() => ui.filteredSearchResults().isNotEmpty, 'results');
+      final results = ui.filteredSearchResults();
+      final song = results.first;
+      await ui.playTrack(song, contextTracks: results.take(5).toList());
+      engine.signals.add(AudioEvent(engine.generation, Signal.position, const Duration(seconds: 42)));
+      await _until(() => ui.playback.position.inSeconds == 42, 'position');
+
+      await ui.endSession();
+      expect(ui.timeline.entries, isEmpty);
+      expect(ui.playback.phase, Phase.idle);
+      expect(ui.isPlaying, isFalse);
+      ui.toastAction!.run();
+      expect(ui.currentTrack!.id, song.id);
+      expect(ui.timeline.upcoming.length, 4);
+      expect(ui.startPositionFor!(song), const Duration(seconds: 42));
+
+      await ui.endSession();
+      // Closing saves at once; nothing waits for the usual second.
+      await app.close();
+      await app.dispose();
+      app = await _boot(dir, Engine());
+      expect(app.ui.currentTrack, isNull);
+      expect(app.ui.timeline.entries, isEmpty);
+      await app.dispose();
+    });
+
     test('AutoPlay refill asks Catalog.radio when the queue runs low', () async {
       final log = <String>[];
       final app = await _boot(dir, Engine(), log: log);

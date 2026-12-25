@@ -38,6 +38,7 @@ class PlaybackService : MediaSessionService() {
     override fun onCreate() {
         super.onCreate()
         running = true
+        service = this
         player = SessionPlayer()
         setMediaNotificationProvider(
             DefaultMediaNotificationProvider.Builder(this).setChannelId("breeze-playback")
@@ -57,12 +58,14 @@ class PlaybackService : MediaSessionService() {
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo) = session
 
     override fun onTaskRemoved(rootIntent: Intent?) {
-        // Swiping Breeze away keeps music playing, and ends an already paused session.
-        if (!PlaybackHub.snapshot.intent) stopSelf()
+        // Swiping Breeze away closes it, music included. The lock-screen player is a task of its own.
+        if (rootIntent?.component?.className == LockScreenPlayerActivity::class.java.name) return
+        BreezeEngine.close(this)
     }
 
     override fun onDestroy() {
         running = false
+        if (service === this) service = null
         PlaybackHub.unlisten(update)
         unregisterReceiver(screen)
         LockScreenPlayerActivity.dismiss()
@@ -147,6 +150,9 @@ class PlaybackService : MediaSessionService() {
         private const val SPEED = "breeze.cycleSpeed"
         var running = false
             private set
+        private var service: PlaybackService? = null
+
+        fun stop() { service?.stopSelf() }
 
         fun speedLabel(speed: Float): String {
             val text = String.format(java.util.Locale.ROOT, "%.2f", speed).trimEnd('0')

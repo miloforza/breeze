@@ -233,6 +233,8 @@ class AndroidHost implements BreezeHost, PhoneActions {
         app.downloads.suspend();
       case 'update':
         _update.value = UpdateStatus.fromJson(Json.from(call.arguments as Map));
+      case 'close':
+        await app.close();
       case 'link':
         _openLink('${call.arguments}');
     }

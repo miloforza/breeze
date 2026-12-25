@@ -213,6 +213,55 @@ void main() {
     expect(find.byKey(const ValueKey('desktop-floating-pill')), findsOneWidget);
   });
 
+  testWidgets('dragging the mini player down takes it away until the next song', (tester) async {
+    final h = _Harness.create();
+    addTearDown(h.dispose);
+    final app = h.controller;
+    final queue = h.container.read(queueProvider.notifier);
+    final before = h.container.read(queueProvider);
+    var ended = 0;
+    app.onEndSession = () async {
+      ended++;
+      queue.replace(Timeline(const []));
+    };
+    await _setSurface(tester, const Size(390, 844));
+    await tester.pumpWidget(BreezeApp(controller: app, loadNetworkImage: false));
+    await tester.pump(const Duration(milliseconds: 50));
+    final mini = find.byKey(const ValueKey('mobile-mini-player'));
+    final place = tester.getRect(mini);
+
+    // Let go halfway: it springs back.
+    await tester.timedDrag(mini, const Offset(0, 50), const Duration(seconds: 1));
+    await _pumpAnim(tester);
+    expect(ended, 0);
+    expect(tester.getRect(mini), place);
+
+    // In a room the music is not only yours.
+    app.setTogetherState(active: true);
+    await tester.drag(mini, const Offset(0, 160));
+    await _pumpAnim(tester);
+    expect(ended, 0);
+    expect(tester.getRect(mini), place);
+    app.setTogetherState(active: false);
+
+    await tester.drag(mini, const Offset(0, 160));
+    await _pumpAnim(tester);
+    await _pumpAnim(tester);
+    expect(ended, 1);
+    expect(app.currentTrack, isNull);
+    expect(mini, findsNothing);
+
+    queue.replace(before);
+    await _pumpAnim(tester);
+    await _pumpAnim(tester);
+    expect(tester.getRect(mini), place);
+
+    // Up still opens the player.
+    await tester.fling(mini, const Offset(0, -80), 900);
+    await _pumpAnim(tester);
+    expect(app.bigPlayerOpen, isTrue);
+  });
+
   testWidgets('Mobile 390x844 Big Player preserves every Breeze control and keeps transport pinned across Queue/Lyrics', (
     tester,
   ) async {

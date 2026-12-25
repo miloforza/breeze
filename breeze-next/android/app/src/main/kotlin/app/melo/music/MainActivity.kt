@@ -63,6 +63,9 @@ class MainActivity : FlutterActivity(), HostBridge.Screen {
         BreezeEngine.bridge?.let { if (it.screen === this) it.screen = null }
         finish { it.success(null) }
         super.onDestroy()
+        // Finishing for good, not hidden or rebuilt: Back only hides Breeze, so this is a swipe in Recents.
+        if (isFinishing) BreezeEngine.close(this)
+        BreezeEngine.closeWhenReady()
     }
 
     private fun openLink(intent: Intent?) {

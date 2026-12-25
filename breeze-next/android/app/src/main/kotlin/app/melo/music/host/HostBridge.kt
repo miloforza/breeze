@@ -79,6 +79,17 @@ class HostBridge(private val app: Context, private val engine: FlutterEngine) : 
         io.shutdown()
     }
 
+    /** Stops the sound at once and answers when Dart has saved everything. */
+    fun close(done: () -> Unit) {
+        player?.pause(false)
+        if (!ready) return done()
+        host.invokeMethod("close", null, object : MethodChannel.Result {
+            override fun success(result: Any?) = done()
+            override fun error(code: String, message: String?, details: Any?) = done()
+            override fun notImplemented() = done()
+        })
+    }
+
     // ---- Downloads: WorkManager asks Dart to drain its queue ----
     fun drainDownloads(done: (Boolean) -> Unit) {
         drain?.invoke(true)

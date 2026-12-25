@@ -9,8 +9,8 @@ import io.flutter.embedding.engine.dart.DartExecutor
 
 /**
  * Exactly one Dart isolate runs Breeze at a time. The UI engine outlives the activity, so music and
- * downloads continue in the background. After process death a UI-less engine finishes downloads, and
- * steps aside as soon as the app is opened.
+ * downloads continue in the background, until Breeze is swiped away. After that, or after process
+ * death, a UI-less engine finishes downloads, and steps aside as soon as the app is opened.
  */
 object BreezeEngine {
     private var ui: FlutterEngine? = null
@@ -18,11 +18,44 @@ object BreezeEngine {
     var bridge: HostBridge? = null
         private set
 
+    private val handler = Handler(Looper.getMainLooper())
+    private var closing = false
+    private var saved = false
+    private val giveUp = Runnable { finishClose() }
+
     fun main(context: Context): FlutterEngine {
+        // Opened again while still closing: that start is a new one.
+        if (closing) finishClose()
         ui?.let { return it }
         closeHeadless()
         val app = context.applicationContext
         return FlutterEngine(app).also { ui = it; bridge = HostBridge(app, it) }
+    }
+
+    /** Breeze was swiped away: silence now, then Dart saves, and nothing of it stays behind. */
+    fun close(context: Context) {
+        if (ui == null || closing) return
+        closing = true
+        saved = false
+        SleepTimer.schedule(context.applicationContext, 0)
+        bridge?.close { saved = true; closeWhenReady() }
+        handler.postDelayed(giveUp, 4_000)
+    }
+
+    /** The activity lets go of the engine first; [giveUp] covers the one that never does. */
+    fun closeWhenReady() { if (closing && saved && bridge?.screen == null) finishClose() }
+
+    private fun finishClose() {
+        handler.removeCallbacks(giveUp)
+        closing = false
+        val engine = ui ?: return
+        ui = null
+        bridge?.dispose()
+        bridge = null
+        // Without a track the notification and the widgets have nothing to show.
+        PlaybackHub.publish(Snapshot())
+        PlaybackService.stop()
+        engine.destroy()
     }
 
     /** The running bridge, or a headless one started for [DownloadWorker]. */
@@ -51,5 +84,5 @@ object BreezeEngine {
     }
 
     /** Destroys the worker's engine once its reply has been delivered. */
-    fun finishHeadless() { Handler(Looper.getMainLooper()).post { closeHeadless() } }
+    fun finishHeadless() { handler.post { closeHeadless() } }
 }

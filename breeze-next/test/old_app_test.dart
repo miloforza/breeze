@@ -189,7 +189,7 @@ void main() {
       ('eqBands', [1, 2, 3, 4, 5, 6, 7, 8, 9, -3]),
       ('wifiOnlyDownloads', false),
       ('modes', ['music', 'quran']),
-      ('categoriesUnlocked', true),
+      ('modesChosen', true),
       ('profileName', 'Sam'),
       ('recentSearches', ['daft punk', 'sade', 'news']),
     ]) {
@@ -317,6 +317,6 @@ void main() {
     await import().run(data(old));
     final s = (await db.state('settings'))!;
     expect((s['autoEq'], s['eqPreset']), ('sony-wh-1000xm4', 'flat'));
-    expect(s.containsKey('categoriesUnlocked'), isFalse);
+    expect(s.containsKey('modesChosen'), isFalse);
   });
 }

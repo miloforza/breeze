@@ -277,8 +277,7 @@ class OldAppImport {
       'wifiOnlyDownloads': offline['wifiOnly'] != false,
       'cacheAudio': offline['cacheEnabled'] != false,
       'modes': on.isEmpty ? ['music'] : on,
-      // They found the switches, so the switches stay.
-      if (on.length != 2 || on.contains('quran')) 'categoriesUnlocked': true,
+      if (on.length != 2 || on.contains('quran')) 'modesChosen': true,
     };
   }
 
