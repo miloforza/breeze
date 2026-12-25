@@ -128,6 +128,36 @@ void main() {
     expect(right.right, greaterThan(left.right));
   });
 
+  testWidgets('the reading lights up word by word', (tester) async {
+    final lines = parseLrc(
+      '[00:00.00]<00:00.00>あお<00:05.00>そら<00:09.00>\n'
+      '[00:10.00]<00:10.00>青<00:12.00>空<00:14.00>',
+    );
+    final a = await _start(tester, lyrics: Lyrics('', lines: lines));
+    a.ui.onLyricExtras = (lyrics, {required translate, required romanize}) async => (
+      translations: const <String>[],
+      romanizations: ['ao sora', 'aozora'],
+    );
+    a.ui.setRomanizeLyrics(true);
+    a.ui.setRightTab(RightPanelTab.lyrics);
+    await _settle(tester);
+    final text = tester.widget<RichText>(
+      find
+          .descendant(
+            of: _key('lyric-reading-0'),
+            matching: find.byType(RichText),
+          )
+          .first,
+    );
+    final pieces = <TextSpan>[];
+    text.text.visitChildren((span) {
+      if (span case TextSpan(text: final t?) when t.isNotEmpty) pieces.add(span);
+      return true;
+    });
+    expect(pieces.map((p) => p.text), ['ao ', 'sora']);
+    expect(pieces[0].style!.color, isNot(pieces[1].style!.color));
+  });
+
   testWidgets('translation and romanization go under the lines', (tester) async {
     final a = await _start(tester, lyrics: Lyrics('[00:00.00]안녕\n[00:05.00]Hello'));
     a.ui.onLyricExtras = (lyrics, {required translate, required romanize}) async => (

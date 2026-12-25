@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../src/lyrics.dart';
-import '../../src/romanize.dart' show needsRomanization;
+import '../../src/romanize.dart' show needsRomanization, romanizeLocally;
 import '../i18n/i18n.dart';
 import '../state/breeze_scope.dart';
 import '../state/ui_controller.dart';
@@ -464,7 +464,34 @@ class _SyncedLyricsViewState extends State<SyncedLyricsView> {
                   ),
                 ),
               if (reading.isNotEmpty)
-                _under(palette, reading, isActive ? 0.8 : dim, align: align),
+                // The reading lights up along with the words.
+                isActive && line.words.isNotEmpty
+                    ? Padding(
+                        key: ValueKey('lyric-reading-$i'),
+                        padding: const EdgeInsets.only(top: 2),
+                        child: DefaultTextStyle.merge(
+                          style: TextStyle(
+                            fontSize: (widget.compact ? 12.5 : 13.5) * _scale,
+                            fontWeight: FontWeight.w600,
+                            height: 1.3,
+                          ),
+                          child: _TimedWords(
+                            ui: ui,
+                            lyrics: lyrics,
+                            line: line,
+                            reading: reading,
+                            sung: palette.ink.withValues(alpha: 0.9),
+                            ahead: palette.ink.withValues(alpha: 0.38),
+                            align: align,
+                          ),
+                        ),
+                      )
+                    : _under(
+                        palette,
+                        reading,
+                        isActive ? 0.8 : dim,
+                        align: align,
+                      ),
               if (meaning.isNotEmpty)
                 _under(
                   palette,
@@ -491,6 +518,9 @@ class _TimedWords extends StatefulWidget {
   final LyricLine line;
   final Color sung, ahead;
   final TextAlign align;
+
+  /// The line in Latin letters, lit instead of the words themselves.
+  final String? reading;
   const _TimedWords({
     required this.ui,
     required this.lyrics,
@@ -498,6 +528,7 @@ class _TimedWords extends StatefulWidget {
     required this.sung,
     required this.ahead,
     required this.align,
+    this.reading,
   });
 
   @override
@@ -582,9 +613,61 @@ class _TimedWordsState extends State<_TimedWords> {
     super.dispose();
   }
 
+  /// The reading in pieces, and how lit each one is.
+  Widget _readingText(String reading, int started, double part) {
+    final words = widget.line.words;
+    Color color(double lit) => Color.lerp(widget.ahead, widget.sung, lit)!;
+    double now(int i) => i < started - 1
+        ? 1
+        : i == started - 1
+        ? 0.5 + 0.5 * part
+        : 0;
+    final spans = <TextSpan>[];
+    final cut = _cutByWord(reading, words);
+    if (cut != null) {
+      for (final (i, piece) in cut.indexed) {
+        spans.add(TextSpan(text: piece, style: TextStyle(color: color(now(i)))));
+      }
+    } else {
+      // Kanji and the like: no telling which letters belong to which word, so
+      // the reading is swept at the pace of the line.
+      final weights = [for (final w in words) _weight(w.text)];
+      final total = weights.fold(0, (a, b) => a + b);
+      var sung = 0.0;
+      for (var i = 0; i < started && i < words.length; i++) {
+        sung += weights[i] * (i == started - 1 ? part : 1);
+      }
+      final at = total == 0 ? 0.0 : sung / total;
+      final letters = reading.replaceAll(_space, '').length;
+      var done = 0;
+      for (final m in RegExp(r'\S+\s*').allMatches(reading)) {
+        final from = done / letters;
+        done += m[0]!.replaceAll(_space, '').length;
+        final span = done / letters - from;
+        spans.add(
+          TextSpan(
+            text: m[0],
+            style: TextStyle(color: color(((at - from) / span).clamp(0, 1))),
+          ),
+        );
+      }
+    }
+    return Semantics(
+      label: reading,
+      child: ExcludeSemantics(
+        child: RepaintBoundary(
+          child: Text.rich(TextSpan(children: spans), textAlign: widget.align),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final (started, part) = _look;
+    if (widget.reading case final reading?) {
+      return _readingText(reading, started, part);
+    }
     // Only the colours change, which a screen reader need not hear about.
     return Semantics(
       label: widget.line.text,
@@ -612,6 +695,38 @@ class _TimedWordsState extends State<_TimedWords> {
       ),
     );
   }
+}
+
+final _space = RegExp(r'\s+');
+
+/// How long a word takes to say, roughly: a kanji is about two sounds.
+int _weight(String word) => word
+    .replaceAll(_space, '')
+    .runes
+    .fold(0, (sum, c) => sum + (c >= 0x3400 && c <= 0x9FFF ? 2 : 1));
+
+/// [reading] cut where each word ends, when every word can be read on its own
+/// and together they spell it. Null otherwise.
+List<String>? _cutByWord(String reading, List<LyricWord> words) {
+  final each = [for (final w in words) romanizeLocally(w.text.trim())];
+  if (each.contains(null)) return null;
+  String bare(String s) => s.replaceAll(_space, '').toLowerCase();
+  if (bare(each.join()) != bare(reading)) return null;
+  final pieces = <String>[];
+  var at = 0;
+  for (final part in each) {
+    var left = bare(part!).length;
+    final from = at;
+    while (at < reading.length && left > 0) {
+      if (!_space.hasMatch(reading[at])) left--;
+      at++;
+    }
+    while (at < reading.length && _space.hasMatch(reading[at])) {
+      at++;
+    }
+    pieces.add(reading.substring(from, at));
+  }
+  return pieces;
 }
 
 /// The line being sung now, under the title on Now Playing. Takes no room when
