@@ -67,6 +67,17 @@ android {
         }
     }
 
+    // Plug-ins bring libraries for processors Breeze is not built for. A device that finds
+    // its own kind picks those, and then Breeze itself is missing.
+    val built = providers.gradleProperty("target-platform").orNull?.split(",")
+    if (built != null) {
+        val folders = mapOf(
+            "android-arm" to "armeabi-v7a", "android-arm64" to "arm64-v8a",
+            "android-x64" to "x86_64", "android-x86" to "x86",
+        )
+        packaging.jniLibs.excludes += folders.filterKeys { it !in built }.values.map { "lib/$it/**" }
+    }
+
     testOptions { unitTests.isReturnDefaultValues = true }
 }
 

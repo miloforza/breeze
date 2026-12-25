@@ -23,6 +23,13 @@ has "package: name='$id' versionCode='$code' versionName='$name'"
 has "application-label:'$label'"
 has "targetSdkVersion:'35'"
 has 'leanback-launchable-activity:'
+# A device takes the libraries for its own processor, so each kind must hold all of Breeze.
+libs="$(unzip -Z1 "$apk" 'lib/*')"
+for abi in $(cut -d/ -f2 <<<"$libs" | sort -u); do
+  for lib in libflutter.so libapp.so; do
+    grep -qxF "lib/$abi/$lib" <<<"$libs" || fail "lib/$abi has no $lib: Breeze would crash there."
+  done
+done
 if [ "$channel" = stable ]; then
   # What an installed 0.6 relies on: the same activity and widgets, and a size its updater accepts.
   has "launchable-activity: name='app.melo.music.MainActivity'"
