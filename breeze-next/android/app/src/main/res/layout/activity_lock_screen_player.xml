@@ -1,0 +1,371 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/lock_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/bg_lock_fallback">
+
+    <ImageView
+        android:id="@+id/lock_fallback_mark"
+        android:layout_width="96dp"
+        android:layout_height="96dp"
+        android:layout_gravity="center"
+        android:layout_marginBottom="96dp"
+        android:contentDescription="@null"
+        android:src="@drawable/ic_lock_music" />
+
+    <ImageView
+        android:id="@+id/lock_artwork"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:contentDescription="@null"
+        android:scaleType="centerCrop"
+        android:visibility="gone" />
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="180dp"
+        android:layout_gravity="top"
+        android:background="@drawable/bg_lock_top_scrim" />
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="440dp"
+        android:layout_gravity="bottom"
+        android:background="@drawable/bg_lock_bottom_scrim" />
+
+    <LinearLayout
+        android:id="@+id/lock_overlay"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical"
+        android:paddingStart="24dp"
+        android:paddingTop="20dp"
+        android:paddingEnd="24dp"
+        android:paddingBottom="28dp">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/lock_brand"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:letterSpacing="-0.02"
+                android:text="breeze."
+                android:textColor="#FFFFFFFF"
+                android:textSize="20sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/lock_timer"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="12dp"
+                android:background="@drawable/bg_lock_pill"
+                android:paddingStart="10dp"
+                android:paddingTop="4dp"
+                android:paddingEnd="10dp"
+                android:paddingBottom="4dp"
+                android:textColor="#FFE9ECF8"
+                android:textSize="12sp"
+                android:visibility="gone" />
+
+            <View
+                android:layout_width="0dp"
+                android:layout_height="1dp"
+                android:layout_weight="1" />
+
+            <ImageButton
+                android:id="@+id/lock_open_app"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:background="@drawable/bg_lock_pill"
+                android:contentDescription="@string/lock_screen_open_app"
+                android:padding="12dp"
+                android:scaleType="centerInside"
+                android:src="@drawable/ic_lock_open_app" />
+
+            <ImageButton
+                android:id="@+id/lock_close"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:layout_marginStart="10dp"
+                android:background="@drawable/bg_lock_pill"
+                android:contentDescription="@string/lock_screen_close"
+                android:padding="12dp"
+                android:scaleType="centerInside"
+                android:src="@drawable/ic_lock_close" />
+        </LinearLayout>
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1" />
+
+        <TextView
+            android:id="@+id/lock_title"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:maxLines="2"
+            android:shadowColor="#80000000"
+            android:shadowDy="1"
+            android:shadowRadius="6"
+            android:textColor="#FFFFFFFF"
+            android:textSize="24sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/lock_artist"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:shadowColor="#80000000"
+            android:shadowDy="1"
+            android:shadowRadius="5"
+            android:textColor="#FFDCE6F7"
+            android:textSize="16sp" />
+
+        <TextView
+            android:id="@+id/lock_album"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:shadowColor="#80000000"
+            android:shadowDy="1"
+            android:shadowRadius="4"
+            android:textColor="#FFA9B8D0"
+            android:textSize="13sp" />
+
+        <SeekBar
+            android:id="@+id/lock_seek"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:contentDescription="@string/lock_screen_seek"
+            android:max="1000"
+            android:minHeight="36dp"
+            android:paddingStart="0dp"
+            android:paddingEnd="0dp"
+            android:progressBackgroundTint="#4DFFFFFF"
+            android:progressTint="#FFBBADFF"
+            android:splitTrack="false"
+            android:thumbTint="#FFFFFFFF" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/lock_elapsed"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="sans-serif-medium"
+                android:text="0:00"
+                android:textColor="#FFD0DBEE"
+                android:textSize="12sp" />
+
+            <View
+                android:layout_width="0dp"
+                android:layout_height="1dp"
+                android:layout_weight="1" />
+
+            <TextView
+                android:id="@+id/lock_duration"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="sans-serif-medium"
+                android:text="0:00"
+                android:textColor="#FFD0DBEE"
+                android:textSize="12sp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:gravity="center"
+            android:orientation="horizontal">
+
+            <ImageButton
+                android:id="@+id/lock_prev"
+                android:layout_width="56dp"
+                android:layout_height="56dp"
+                android:background="@drawable/bg_lock_pill"
+                android:contentDescription="@string/lock_screen_previous"
+                android:padding="15dp"
+                android:scaleType="centerInside"
+                android:src="@drawable/ic_lock_prev" />
+
+            <FrameLayout
+                android:layout_width="72dp"
+                android:layout_height="72dp"
+                android:layout_marginStart="24dp"
+                android:layout_marginEnd="24dp">
+
+                <ImageButton
+                    android:id="@+id/lock_play_pause"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:background="@drawable/bg_lock_play_circle"
+                    android:contentDescription="@string/lock_screen_play"
+                    android:padding="20dp"
+                    android:scaleType="centerInside"
+                    android:src="@drawable/ic_lock_play" />
+
+                <ProgressBar
+                    android:id="@+id/lock_loading"
+                    style="?android:attr/progressBarStyleSmall"
+                    android:layout_width="24dp"
+                    android:layout_height="24dp"
+                    android:layout_gravity="center"
+                    android:indeterminate="true"
+                    android:indeterminateTint="#FF11141C"
+                    android:visibility="gone" />
+            </FrameLayout>
+
+            <ImageButton
+                android:id="@+id/lock_next"
+                android:layout_width="56dp"
+                android:layout_height="56dp"
+                android:background="@drawable/bg_lock_pill"
+                android:contentDescription="@string/lock_screen_next"
+                android:padding="15dp"
+                android:scaleType="centerInside"
+                android:src="@drawable/ic_lock_next" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/lock_podcast_controls"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:gravity="center"
+            android:orientation="horizontal"
+            android:visibility="gone">
+
+            <TextView
+                android:id="@+id/lock_back_15"
+                android:layout_width="wrap_content"
+                android:layout_height="44dp"
+                android:background="@drawable/bg_lock_pill"
+                android:clickable="true"
+                android:contentDescription="@string/lock_screen_back_15"
+                android:focusable="true"
+                android:fontFamily="sans-serif-medium"
+                android:gravity="center"
+                android:minWidth="74dp"
+                android:paddingStart="16dp"
+                android:paddingEnd="16dp"
+                android:text="-15s"
+                android:textColor="#FFFFFFFF"
+                android:textSize="13sp" />
+
+            <TextView
+                android:id="@+id/lock_podcast_speed"
+                android:layout_width="wrap_content"
+                android:layout_height="44dp"
+                android:layout_marginStart="14dp"
+                android:layout_marginEnd="14dp"
+                android:background="@drawable/bg_lock_pill"
+                android:clickable="true"
+                android:focusable="true"
+                android:fontFamily="sans-serif-medium"
+                android:gravity="center"
+                android:minWidth="78dp"
+                android:paddingStart="18dp"
+                android:paddingEnd="18dp"
+                android:text="1.0x"
+                android:textColor="#FFFFFFFF"
+                android:textSize="13sp" />
+
+            <TextView
+                android:id="@+id/lock_forward_30"
+                android:layout_width="wrap_content"
+                android:layout_height="44dp"
+                android:background="@drawable/bg_lock_pill"
+                android:clickable="true"
+                android:contentDescription="@string/lock_screen_forward_30"
+                android:focusable="true"
+                android:fontFamily="sans-serif-medium"
+                android:gravity="center"
+                android:minWidth="74dp"
+                android:paddingStart="16dp"
+                android:paddingEnd="16dp"
+                android:text="+30s"
+                android:textColor="#FFFFFFFF"
+                android:textSize="13sp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="18dp"
+            android:gravity="center"
+            android:orientation="horizontal">
+
+            <ImageButton
+                android:id="@+id/lock_like"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:background="@drawable/bg_lock_pill"
+                android:contentDescription="@string/action_like"
+                android:padding="12dp"
+                android:scaleType="centerInside"
+                android:src="@drawable/ic_lock_heart_outline" />
+
+            <LinearLayout
+                android:id="@+id/lock_mode_button"
+                android:layout_width="wrap_content"
+                android:layout_height="48dp"
+                android:layout_marginStart="16dp"
+                android:layout_marginEnd="16dp"
+                android:background="@drawable/bg_lock_pill"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center"
+                android:minWidth="132dp"
+                android:orientation="horizontal"
+                android:paddingStart="16dp"
+                android:paddingEnd="18dp">
+
+                <ImageView
+                    android:id="@+id/lock_mode_icon"
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
+                    android:contentDescription="@null"
+                    android:src="@drawable/ic_lock_repeat_off" />
+
+                <TextView
+                    android:id="@+id/lock_mode_label"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
+                    android:fontFamily="sans-serif-medium"
+                    android:text="@string/lock_screen_mode_off"
+                    android:textColor="#FFFFFFFF"
+                    android:textSize="13sp" />
+            </LinearLayout>
+
+            <ImageButton
+                android:id="@+id/lock_dislike"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:background="@drawable/bg_lock_pill"
+                android:contentDescription="@string/action_dislike"
+                android:padding="12dp"
+                android:scaleType="centerInside"
+                android:src="@drawable/ic_lock_dislike" />
+        </LinearLayout>
+    </LinearLayout>
+</FrameLayout>

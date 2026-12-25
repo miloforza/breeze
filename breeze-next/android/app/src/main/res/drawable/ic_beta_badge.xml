@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- "BETA" pill inside the adaptive-icon safe zone. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#FF0B0E13" android:pathData="M38,69h32a7,7 0,0 1,0 14h-32a7,7 0,0 1,0 -14z" />
+    <path android:strokeColor="#FF92D3BB" android:strokeWidth="1.5" android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M39,72.5v7M39,72.5h2.4a1.7,1.7 0,0 1,0 3.4H39M41.6,75.9a1.8,1.8 0,0 1,0 3.6H39M51.5,72.5H47.5v7h4M47.5,76h3.4M54.5,72.5h5M57,72.5v7M62.5,79.5l2.75,-7l2.75,7M63.5,77.2h3.5" />
+</vector>

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Breeze
+GenericName=Music Player
+Exec=breeze-desktop
+Icon=breeze-desktop
+Terminal=false
+Categories=AudioVideo;Audio;Player;Music;
+StartupWMClass=breeze-desktop

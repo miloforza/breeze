@@ -1,0 +1,189 @@
+name: Breeze desktop release
+
+on:
+  push:
+    tags: ['desktop-v*']
+  pull_request:
+    paths:
+      - 'breeze-next/**'
+      - '.github/workflows/release-desktop.yml'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  build:
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            platform: linux
+          - os: windows-latest
+            platform: windows
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+        working-directory: breeze-next
+    env:
+      BREEZE_RUN_LIVE: '0'
+      FLUTTER_VERSION: '3.50.3'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check desktop version and tag ancestry
+        run: |
+          set -euo pipefail
+          version=$(sed -nE 's/^version: ([0-9]+\.[0-9]+\.[0-9]+)([-+].*)?$/\1/p' pubspec.yaml)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            [[ "$GITHUB_REF" == "refs/tags/desktop-v$version" ]]
+            git merge-base --is-ancestor HEAD origin/main
+          fi
+          echo "DESKTOP_VERSION=$version" >> "$GITHUB_ENV"
+
+      - name: Install Linux build and packaging tools
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            git curl ca-certificates unzip xz-utils g++ make \
+            clang cmake ninja-build pkg-config libgtk-3-dev libxi-dev libx11-dev \
+            libmpv-dev mpv libsecret-1-dev libjsoncpp-dev libsqlite3-dev \
+            rpm rpm2cpio cpio squashfs-tools desktop-file-utils
+
+      - name: Set up MSVC Rust for smtc_windows and verify Inno Setup
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          rustup toolchain install stable-x86_64-pc-windows-msvc --profile minimal
+          rustup default stable-x86_64-pc-windows-msvc
+          rustc --version
+          cargo --version
+          if (!(Get-Command iscc.exe -ErrorAction SilentlyContinue)) {
+            $inno = "${env:ProgramFiles(x86)}\Inno Setup 6"
+            $env:PATH += ";$inno"
+            $inno >> $env:GITHUB_PATH
+          }
+          Get-Command iscc.exe -ErrorAction Stop
+
+      - name: Install checksum-pinned Flutter SDK
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            archive="linux/flutter_linux_${FLUTTER_VERSION}-stable.tar.xz"
+            digest=2e33e549e2dc61593bad95296ca55da2bae072c2d84e9c010d80a982037364ce
+          else
+            archive="windows/flutter_windows_${FLUTTER_VERSION}-stable.zip"
+            digest=83e0f5179acbef95a2f01db609753820296834fb7b4e15907a425726fb9963b3
+          fi
+          curl --retry 3 -fsSL "https://storage.googleapis.com/flutter_infra_release/releases/stable/$archive" -o sdk
+          echo "$digest  sdk" | sha256sum --check
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            tar -xJf sdk
+            echo "$PWD/flutter/bin" >> "$GITHUB_PATH"
+          else
+            7z x -tzip sdk -bd -bso0
+            cygpath -w "$PWD/flutter/bin" >> "$GITHUB_PATH"
+          fi
+          rm sdk
+
+      - name: Resolve locked dependencies and analyze
+        run: |
+          flutter pub get --enforce-lockfile
+          dart analyze
+
+      - name: Build Linux
+        if: runner.os == 'Linux'
+        run: flutter build linux --release --no-pub --build-name="$DESKTOP_VERSION"
+
+      - name: Build Windows
+        if: runner.os == 'Windows'
+        run: flutter build windows --release --no-pub --build-name="$DESKTOP_VERSION"
+
+      - name: Run offline tests
+        run: |
+          # Let Windows test isolates load the exact SQLite DLL being shipped.
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            export PATH="$PWD/build/windows/x64/runner/Release:$PATH"
+          fi
+          flutter test --no-pub --reporter expanded
+
+      - name: Package Linux tarball, AppImage and RPM
+        if: runner.os == 'Linux'
+        run: packaging/linux/package.sh "$DESKTOP_VERSION"
+
+      - name: Package Windows ZIP and installer
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $bundle = "$PWD\build\windows\x64\runner\Release"
+          $env:PATH = "$bundle;$env:PATH"
+          foreach ($dll in 'libmpv-2.dll', 'sqlite3.dll', 'smtc_windows.dll') {
+            $handle = [System.Runtime.InteropServices.NativeLibrary]::Load("$bundle\$dll")
+            [System.Runtime.InteropServices.NativeLibrary]::Free($handle)
+          }
+          ./packaging/windows/package.ps1 -Version $env:DESKTOP_VERSION
+
+      - name: Verify platform checksums
+        working-directory: breeze-next/build/dist/${{ matrix.platform }}
+        run: sha256sum --check --strict SHA256SUMS.txt
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: desktop-${{ matrix.platform }}
+          path: breeze-next/build/dist/${{ matrix.platform }}/
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    needs: build
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/desktop-v')
+    permissions:
+      contents: write
+    runs-on: ubuntu-24.04
+    concurrency:
+      group: breeze-desktop-release-publish
+      cancel-in-progress: false
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          pattern: desktop-*
+          path: in
+
+      - name: Verify all five release assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          version=${GITHUB_REF_NAME#desktop-v}
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          mkdir out
+          cp "in/desktop-linux/Breeze-$version-linux-x86_64."{tar.gz,AppImage} \
+            "in/desktop-linux/breeze-desktop-$version-1.x86_64.rpm" \
+            "in/desktop-windows/Breeze-$version-windows-x64"{.zip,-setup.exe} out/
+          cat in/desktop-{linux,windows}/SHA256SUMS.txt | sort > expected.txt
+          cd out
+          sha256sum ./* | sed 's|  \./|  |' | sort > ../actual.txt
+          diff -u ../expected.txt ../actual.txt
+          mv ../actual.txt SHA256SUMS.txt
+          sha256sum --check --strict SHA256SUMS.txt
+
+      - name: Publish desktop without changing Android latest
+        working-directory: out
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
+            --verify-tag --latest=false --title "Breeze Desktop ${GITHUB_REF_NAME#desktop-}" \
+            --notes "Windows 10/11 x64 and Linux x86-64. Linux requires GTK 3, libsecret, libmpv.so.2 and SQLite 3. Fedora: gtk3 libsecret mpv-libs sqlite-libs. Ubuntu 24.04: libgtk-3-0t64 libsecret-1-0 libmpv2 libsqlite3-0. Make the AppImage executable before launching." \
+            ./*

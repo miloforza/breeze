@@ -1,0 +1,740 @@
+import 'dart:async';
+import 'package:breeze_next/breeze_next.dart';
+import 'package:breeze_next/ui/components/qr_code.dart';
+import 'package:breeze_next/ui/state/cloud_actions.dart';
+import 'package:breeze_next/ui/state/phone_actions.dart';
+import 'package:breeze_next/ui/state/radio_state.dart';
+import 'package:breeze_next/ui/tv/tv_focus.dart';
+import 'package:drift/native.dart';
+import 'package:flutter/material.dart' hide Page;
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:riverpod/riverpod.dart';
+import 'package:breeze_next/ui/tv/tv_widgets.dart' show TvField;
+import 'support.dart';
+
+class _Phone implements PhoneActions {
+  var background = 0;
+  @override
+  String get version => '0.7.0-beta.3';
+  @override
+  void moveToBack() => background++;
+  @override
+  final ValueNotifier<UpdateStatus> updateStatus = ValueNotifier(
+    const UpdateStatus(),
+  );
+  @override
+  dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
+}
+
+class _Cloud implements BreezeCloudActions {
+  final BreezeUiController ui;
+  var asked = 0;
+  var approved = false;
+  Object? problem;
+  _Cloud(this.ui);
+  @override
+  Future<Json> startPairing() async {
+    asked++;
+    return {'userCode': 'ABC23$asked', 'deviceCode': 'd$asked', 'interval': 2};
+  }
+
+  @override
+  Future<bool> pollPairing(String deviceCode) async {
+    if (problem case final p?) throw p;
+    if (approved) ui.setCloudUser({'displayName': 'Mar'});
+    return approved;
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
+}
+
+const up = LogicalKeyboardKey.arrowUp, down = LogicalKeyboardKey.arrowDown;
+const left = LogicalKeyboardKey.arrowLeft;
+const right = LogicalKeyboardKey.arrowRight;
+const ok = LogicalKeyboardKey.select;
+
+Finder key(String k) => find.byKey(ValueKey(k));
+
+/// The key of the focused item, or of what is around it.
+String? focused() {
+  final context = FocusManager.instance.primaryFocus?.context;
+  if (FocusManager.instance.primaryFocus is! TvNode) return null;
+  String? found;
+  context!.visitAncestorElements((e) {
+    if (e.widget.key case ValueKey<String>(:final value)) {
+      found = value;
+      return false;
+    }
+    return true;
+  });
+  return found;
+}
+
+extension on WidgetTester {
+  void healthy() {
+    final e = takeException();
+    expect(e, isNull, reason: e is FlutterError ? e.toStringDeep() : null);
+  }
+
+  /// Lights and soundwaves never rest, so pumpAndSettle would wait forever.
+  Future<void> rest([int times = 14]) async {
+    for (var i = 0; i < times; i++) {
+      await pump(const Duration(milliseconds: 50));
+    }
+  }
+
+  Future<void> send(LogicalKeyboardKey k, [int times = 1]) async {
+    for (var i = 0; i < times; i++) {
+      await sendKeyEvent(k);
+      await rest();
+      healthy();
+      expect(focused(), isNotNull, reason: 'the focus was lost after $k');
+    }
+  }
+
+  Future<void> back() async {
+    await binding.handlePopRoute();
+    await rest();
+    healthy();
+  }
+
+  /// Presses [k] until [id] has the focus.
+  Future<void> reach(String id, LogicalKeyboardKey k, {int most = 40}) async {
+    for (var i = 0; i < most && focused() != id; i++) {
+      await send(k);
+    }
+    expect(focused(), id);
+  }
+}
+
+Future<(BreezeUiController, _Phone)> tv(
+  WidgetTester tester, {
+  bool playing = false,
+  void Function(BreezeUiController ui)? before,
+}) async {
+  tester.view
+    ..physicalSize = const Size(1920, 1080)
+    ..devicePixelRatio = 2;
+  addTearDown(tester.view.reset);
+  final container = ProviderContainer(
+    overrides: [
+      engineProvider.overrideWithValue(Engine()),
+      dbProvider.overrideWithValue(BreezeDb(NativeDatabase.memory())),
+      clientVersionProvider.overrideWithValue('1'),
+      resolverProvider.overrideWithValue(
+        StreamResolver((id, token) async => throw StateError('offline')),
+      ),
+    ],
+  );
+  final phone = _Phone(), ui = BreezeUiController(container);
+  ui
+    ..isTv = true
+    ..phone = phone
+    ..setHome(
+      sections: [
+        CatalogSection('Fresh', [
+          for (var i = 0; i < 12; i++) song(i),
+        ], const []),
+        CatalogSection('Albums for you', const [], [
+          for (var i = 0; i < 9; i++)
+            CatalogEntity('MPRE$i', 'Album $i', kind: EntityKind.album),
+        ]),
+        CatalogSection('More', [
+          for (var i = 20; i < 32; i++) song(i),
+        ], const []),
+      ],
+      genres: [
+        for (var i = 0; i < 8; i++)
+          CatalogEntity('g$i', 'Genre $i', kind: EntityKind.genre),
+      ],
+    );
+  if (playing) {
+    container
+        .read(queueProvider.notifier)
+        .replace(Timeline([for (var i = 0; i < 12; i++) entry(i)], index: 3));
+  }
+  before?.call(ui);
+  await tester.pumpWidget(BreezeApp(controller: ui, loadNetworkImage: false));
+  await tester.rest(30);
+  expect(tester.takeException(), isNull);
+  return (ui, phone);
+}
+
+/// Walks everywhere the arrows lead. Every item laid out must be reachable
+/// and none may keep the focus to itself.
+Future<Set<String>> explore(WidgetTester tester, int presses) async {
+  final seen = <String>{};
+  const way = [down, right, down, left, down, right, right, up, right, down];
+  for (var i = 0; i < presses; i++) {
+    await tester.send(way[i % way.length]);
+    seen.add(focused()!);
+  }
+  return seen;
+}
+
+void main() {
+  testWidgets('a television gets its own shell, others do not', (tester) async {
+    final (ui, _) = await tv(tester);
+    expect(key('breeze-tv-shell'), findsOneWidget);
+    expect(key('breeze-wide-shell'), findsNothing);
+    expect(
+      find.byType(BackdropFilter),
+      findsNothing,
+      reason: 'too slow for a TV',
+    );
+    // Titles and buttons stay in the part every television shows.
+    final title = tester.getRect(find.text('Home').last);
+    expect(title.left, greaterThanOrEqualTo(48));
+    expect(title.top, greaterThanOrEqualTo(27));
+    ui.isTv = false;
+    ui.setThemeMode(BreezeThemeMode.dark);
+    await tester.rest();
+    expect(key('breeze-tv-shell'), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('Home: rows, the rail and pages with the arrows', (tester) async {
+    final (ui, _) = await tv(tester);
+    expect(focused(), 'tv-track-${song(0).id}');
+    await tester.send(right, 2);
+    expect(focused(), 'tv-track-${song(2).id}');
+    await tester.send(down);
+    expect(focused(), startsWith('tv-entity-MPRE'));
+    await tester.send(down);
+    expect(focused(), startsWith('tv-track-'));
+    // The focused row is near the middle, not at an edge.
+    final at = FocusManager.instance.primaryFocus!.rect.center.dy;
+    expect(at, inInclusiveRange(150, 400));
+    await tester.send(up, 2);
+    expect(focused(), 'tv-track-${song(2).id}', reason: 'back to where it was');
+
+    await tester.send(left, 3);
+    expect(focused(), 'tv-rail-home');
+    await tester.send(down);
+    expect(focused(), 'tv-rail-search');
+    await tester.send(ok);
+    expect(ui.route, BreezeRoute.search);
+    expect(focused(), 'tv-key-a');
+    await tester.send(left);
+    await tester.reach('tv-rail-library', down);
+    await tester.send(ok);
+    expect(ui.route, BreezeRoute.library);
+    expect(focused(), 'tv-library-playlists');
+  });
+
+  testWidgets('Radio: rail, stations, LIVE instead of a scrubber', (
+    tester,
+  ) async {
+    BreezeRadio.homeCountry = () => 'BR';
+    final rows = [
+      for (var i = 0; i < 6; i++)
+        {
+          'stationuuid': '$i',
+          'name': 'Station $i',
+          'url_resolved': 'https://radio.example/$i',
+          'countrycode': 'BR',
+          'bitrate': 128,
+        },
+    ];
+    final (ui, _) = await tv(
+      tester,
+      before: (ui) => ui.radio = RadioBrowser(
+        stub((o) => (200, o.path.contains('servers') ? <Object>[] : rows)),
+        load: () async => null,
+        save: (_) async {},
+        limit: 40,
+      ),
+    );
+    await tester.send(left);
+    await tester.reach('tv-rail-radio', down);
+    await tester.send(ok);
+    expect(ui.route, BreezeRoute.radio);
+    expect(focused(), 'tv-radio-country');
+    // The country opens a panel of its own, and Back returns to the button.
+    await tester.send(ok);
+    expect(focused(), 'tv-option-BR');
+    await tester.back();
+    expect(focused(), 'tv-radio-country');
+    await tester.send(down);
+    expect(focused(), startsWith('tv-radio-tag-'));
+    final first = stationTrack(rows.first)!;
+    await tester.reach('tv-station-${first.id}', down);
+    await tester.send(ok);
+    expect(ui.currentTrack!.id, first.id);
+    ui.openBigPlayer();
+    await tester.rest();
+    expect(focused(), 'tv-play');
+    expect(key('live-badge'), findsOneWidget);
+    expect(key('tv-scrubber'), findsNothing);
+    await tester.send(up);
+    await tester.send(down, 2);
+    await tester.reach('tv-like', left);
+    await tester.send(ok);
+    expect(ui.isFavoriteStation(first), isTrue);
+    await tester.back();
+    expect(focused(), isNotNull);
+    // Search gets there too, without asking the catalogue.
+    ui.setRoute(BreezeRoute.search);
+    await tester.rest();
+    expect(key('tv-search-radio'), findsOneWidget);
+    await ui.player.clear();
+    await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('Last.fm on a TV: keys by hand, then a code to scan', (
+    tester,
+  ) async {
+    final (ui, _) = await tv(tester);
+    var yes = false;
+    ui
+      ..scrobbler = (Scrobbler(
+        stub(
+          (o) => (o.data as Map)['method'] == 'auth.getToken'
+              ? (200, {'token': 'tok'})
+              : yes
+              ? (
+                  200,
+                  {
+                    'session': {'name': 'listener', 'key': 'made-up'},
+                  },
+                )
+              : (403, {'error': 14}),
+        ),
+        vault: Vault(),
+        load: () async => null,
+        save: (_) async {},
+      )..onChanged = ui.scrobbleChanged)
+      ..setScrobbling(ScrobbleService.lastfm, true);
+    await tester.rest();
+    expect(focused(), 'tv-scrobble-first');
+    for (final (id, text) in [
+      ('tv-scrobble-first', 'a1' * 16),
+      ('tv-scrobble-second', 'b2' * 16),
+    ]) {
+      tester.widget<TvField>(key(id)).controller.text = text;
+    }
+    await tester.reach('tv-scrobble-connect', down);
+    await tester.send(ok);
+    expect(find.byType(BreezeQrCode), findsOneWidget);
+    expect(focused(), 'tv-scrobble-cancel');
+    yes = true;
+    await tester.pump(const Duration(seconds: 5));
+    await tester.rest();
+    expect(ui.activeSheet, isNull);
+    expect(ui.scrobbler!.enabled(ScrobbleService.lastfm), isTrue);
+    await tester.pump(const Duration(seconds: 6));
+  });
+
+  testWidgets('Share shows a code; chapters and credits open with OK', (
+    tester,
+  ) async {
+    final (ui, _) = await tv(tester, playing: true);
+    ui
+      ..onFindCredits = ((_) async => const Credits(writers: ['Ana Lima']))
+      ..setChapters(const [
+        Chapter(Duration.zero, 'Opening'),
+        Chapter(Duration(seconds: 60), 'Middle'),
+      ])
+      ..openBigPlayer();
+    await tester.rest();
+    await tester.send(down);
+    for (final id in ['tv-like', 'tv-chapters', 'tv-share', 'tv-playon']) {
+      final r = tester.getRect(key(id));
+      expect(r.left, greaterThanOrEqualTo(40), reason: id);
+      expect(r.right, lessThanOrEqualTo(920), reason: id);
+    }
+    await tester.reach('tv-chapters', right);
+    await tester.send(ok);
+    expect(focused(), 'tv-chapter-0');
+    await tester.send(down);
+    expect(focused(), 'tv-chapter-1');
+    await tester.back();
+    await tester.reach('tv-share', right);
+    await tester.send(ok);
+    expect(focused(), 'tv-share-close');
+    expect(find.text(shareUrlFor(song(3))), findsOneWidget);
+    expect(find.byType(BreezeQrCode), findsOneWidget);
+    await tester.send(ok);
+    expect(focused(), 'tv-share');
+    ui.openSheet(BreezeSheetType.stats, track: song(3));
+    await tester.rest();
+    expect(find.text('Ana Lima'), findsOneWidget);
+    expect(focused(), 'tv-credits-close');
+    await tester.back();
+  });
+
+  testWidgets('OK plays, holding OK opens the menu', (tester) async {
+    final (ui, _) = await tv(tester);
+    await tester.send(right);
+    await tester.sendKeyDownEvent(ok);
+    await tester.rest();
+    await tester.sendKeyUpEvent(ok);
+    await tester.rest();
+    expect(ui.contextMenuTrack?.id, song(1).id);
+    expect(focused(), 'tv-menu-play');
+    await tester.send(up, 2);
+    expect(focused(), 'tv-menu-play', reason: 'it ends there');
+    await tester.send(left);
+    expect(focused(), 'tv-menu-play', reason: 'and stays in the panel');
+    await tester.reach('tv-menu-add-queue', down);
+    await tester.send(ok);
+    expect(ui.contextMenuTrack, isNull);
+    expect(ui.timeline.entries.map((e) => e.track.id), contains(song(1).id));
+    expect(focused(), 'tv-track-${song(1).id}', reason: 'back to the card');
+    await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('Now Playing: controls, seeking, queue and lyrics', (
+    tester,
+  ) async {
+    final (ui, _) = await tv(tester, playing: true);
+    ui.setLyrics(
+      Lyrics(
+        '[00:01.00]v1: <00:01.00>One <00:01.50>two<00:02.00>\n[00:05.00]Next',
+      ),
+    );
+    await tester.rest();
+    expect(focused(), 'tv-home-playing');
+    await tester.send(ok);
+    expect(ui.bigPlayerOpen, isTrue);
+    expect(key('tv-now-playing'), findsOneWidget);
+    expect(focused(), 'tv-play');
+    for (final id in [
+      'tv-player-quality',
+      'tv-shuffle',
+      'tv-previous',
+      'tv-next',
+      'tv-repeat', //
+      'tv-like', 'tv-dislike', 'tv-add', 'tv-eq', 'tv-timer', 'tv-together',
+      'tv-playon', 'tv-tab-queue', 'tv-tab-lyrics', 'tv-full',
+    ]) {
+      expect(key(id), findsOneWidget, reason: id);
+    }
+    // Everything lies inside the overscan.
+    for (final id in ['tv-play', 'tv-like', 'tv-playon', 'tv-full']) {
+      final r = tester.getRect(key(id));
+      expect(r.left, greaterThanOrEqualTo(40), reason: id);
+      expect(r.right, lessThanOrEqualTo(920), reason: id);
+      expect(r.bottom, lessThanOrEqualTo(540 - 24), reason: id);
+    }
+
+    await tester.send(down);
+    await tester.reach('tv-eq', left);
+    expect(find.text('EQ & Spatial Sound'), findsOneWidget, reason: 'named');
+    await tester.send(ok);
+    expect(ui.activeSheet, BreezeSheetType.eq);
+    await tester.back();
+    expect(ui.activeSheet, isNull);
+    expect(focused(), 'tv-eq');
+
+    // Across to the queue and back.
+    await tester.reach('tv-playon', right);
+    await tester.send(right);
+    expect(
+      focused(),
+      anyOf(startsWith('tv-queue-'), startsWith('tv-autoplay')),
+    );
+    await tester.reach('tv-tab-queue', up);
+    await tester.send(right);
+    expect(focused(), 'tv-tab-lyrics');
+    await tester.send(ok);
+    expect(ui.bigPlayerRegion, BigPlayerRegion.lyrics);
+    expect(key('synced-lyrics-view'), findsOneWidget);
+    await tester.send(right);
+    expect(focused(), 'tv-full');
+    await tester.send(ok);
+    expect(focused(), 'tv-full-view');
+    expect(key('tv-play'), findsNothing);
+    await tester.back();
+    expect(focused(), isNotNull);
+    expect(ui.bigPlayerOpen, isTrue);
+    await tester.back();
+    expect(ui.bigPlayerOpen, isFalse);
+    expect(focused(), 'tv-home-playing');
+  });
+
+  testWidgets('Now Playing goes back to Play/Pause when left alone', (
+    tester,
+  ) async {
+    final (ui, _) = await tv(tester, playing: true);
+    await tester.rest();
+    await tester.send(ok);
+    expect(focused(), 'tv-play');
+    await tester.send(down);
+    await tester.reach('tv-eq', left);
+    await tester.pump(const Duration(seconds: 25));
+    expect(focused(), 'tv-eq');
+    // Every key starts the wait again.
+    await tester.send(right);
+    final next = focused();
+    await tester.pump(const Duration(seconds: 25));
+    expect(focused(), next);
+    await tester.pump(const Duration(seconds: 6));
+    await tester.rest();
+    expect(focused(), 'tv-play');
+
+    // From the queue too, but never out of an open panel.
+    await tester.reach('tv-next', right);
+    await tester.send(right);
+    await tester.send(right);
+    expect(focused(), isNot(startsWith('tv-next')));
+    await tester.pump(const Duration(seconds: 31));
+    await tester.rest();
+    expect(focused(), 'tv-play');
+    ui.openSheet(BreezeSheetType.eq);
+    await tester.rest();
+    final inside = focused();
+    await tester.pump(const Duration(seconds: 31));
+    await tester.rest();
+    expect(ui.activeSheet, BreezeSheetType.eq);
+    expect(focused(), inside);
+  });
+
+  testWidgets('Back: panel, player, page, rail, then twice to leave', (
+    tester,
+  ) async {
+    final (ui, phone) = await tv(tester, playing: true);
+    ui
+      ..setRoute(BreezeRoute.settings)
+      ..openBigPlayer()
+      ..openSheet(BreezeSheetType.timer);
+    await tester.rest();
+    expect(focused(), startsWith('tv-timer-'));
+    await tester.back();
+    expect((ui.activeSheet, ui.bigPlayerOpen), (null, true));
+    await tester.back();
+    expect((ui.bigPlayerOpen, ui.route), (false, BreezeRoute.settings));
+    for (var i = 0; i < 3 && !(focused() ?? '').startsWith('tv-rail'); i++) {
+      await tester.back();
+    }
+    expect(focused(), startsWith('tv-rail'));
+    expect(phone.background, 0);
+    for (var i = 0; i < 3 && phone.background == 0; i++) {
+      await tester.back();
+    }
+    expect(phone.background, 1);
+    expect(ui.currentTrack, isNotNull, reason: 'the music stays');
+    await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('Search: the letters, results and suggestions', (tester) async {
+    final (ui, _) = await tv(tester);
+    final asked = <String>[];
+    ui.onCatalogSearch = (q, _) async {
+      asked.add(q);
+      ui.setSearchResults(tracks: [for (var i = 0; i < 20; i++) song(i)]);
+    };
+    ui.onSuggest = (q, _) async => const [];
+    ui.setRoute(BreezeRoute.search);
+    await tester.rest();
+    expect(focused(), 'tv-key-a');
+    await tester.send(ok);
+    await tester.send(right);
+    await tester.send(ok);
+    await tester.rest(10);
+    expect(ui.searchState.query, 'ab');
+    expect(asked.last, 'ab');
+    await tester.reach('tv-song-${song(0).id}', right, most: 9);
+    await tester.send(down, 5);
+    expect(focused(), 'tv-song-${song(5).id}');
+    await tester.send(left);
+    expect(focused(), startsWith('tv-key-'));
+    await tester.send(left, 6);
+    expect(focused(), startsWith('tv-rail'));
+  });
+
+  testWidgets('Search: ABC or QWERTY, kept once picked', (tester) async {
+    final (ui, _) = await tv(tester);
+    ui
+      ..onCatalogSearch = ((_, _) async {})
+      ..onSuggest = (_, _) async => const [];
+    ui.setRoute(BreezeRoute.search);
+    await tester.rest();
+    expect(ui.tvQwerty, isFalse);
+    await tester.reach('tv-key-layout', down, most: 12);
+    await tester.send(ok);
+    expect(ui.tvQwerty, isTrue);
+    expect(ui.settingsJson['tvQwerty'], isTrue);
+    expect(focused(), 'tv-key-layout', reason: 'the focus stays');
+    double row(String c) =>
+        tester.getCenter(find.byKey(ValueKey('tv-key-$c'))).dy;
+    for (final keys in ['1234567890', 'qwertyuiop', 'asdfghjkl', 'zxcvbnm']) {
+      expect({for (final c in keys.split('')) row(c)}, hasLength(1));
+    }
+    expect([row('delete'), row('clear')], [row('l'), row('m')]);
+
+    // Every key can be reached, row by row, and types what it shows.
+    final seen = <String>{focused()!};
+    Future<void> walk(LogicalKeyboardKey way, String until) async {
+      for (var i = 0; i < 10 && focused() != 'tv-key-$until'; i++) {
+        await tester.send(way);
+        seen.add(focused()!);
+      }
+      expect(focused(), 'tv-key-$until');
+    }
+
+    await walk(left, 'space');
+    await tester.send(up);
+    await walk(left, 'z');
+    await walk(right, 'clear');
+    await walk(up, 'l');
+    await walk(right, 'delete');
+    await walk(left, 'a');
+    await walk(up, 'q');
+    await tester.send(ok);
+    await walk(right, 'p');
+    await walk(up, '0');
+    await walk(left, '1');
+    await tester.send(ok);
+    await tester.rest(10);
+    expect(seen, hasLength(36 + 4), reason: '$seen');
+    expect(ui.searchState.query, 'q1');
+
+    // Opened again, it starts on Q; and it can go back.
+    ui.setRoute(BreezeRoute.home);
+    await tester.rest();
+    ui.setRoute(BreezeRoute.search);
+    await tester.rest();
+    expect(find.byKey(const ValueKey('tv-key-q')), findsOneWidget);
+    ui.applySettings({'tvQwerty': true});
+    expect(ui.tvQwerty, isTrue);
+    ui.setTvQwerty(false);
+    await tester.rest();
+    expect(row('a'), row('f'));
+  });
+
+  testWidgets('Together: a large code to scan', (tester) async {
+    final (ui, _) = await tv(tester);
+    ui.onStartTogether = (_) async {};
+    ui.openSheet(BreezeSheetType.together);
+    await tester.rest();
+    expect(focused(), 'tv-together-start');
+    await tester.send(down);
+    expect(focused(), 'tv-together-fresh');
+    await tester.send(ok);
+    expect(ui.togetherFresh, isTrue);
+    expect(focused(), 'tv-together-fresh');
+    await tester.send(down);
+    await tester.send(ok);
+    expect(focused(), 'tv-key-a');
+    await tester.send(ok, 6);
+    expect(find.text('A A A A A A'), findsOneWidget);
+    await tester.send(ok);
+    expect(find.text('A A A A A A'), findsOneWidget, reason: 'six at most');
+    ui.setTogetherState(active: true, code: 'QWE234', host: true);
+    await tester.rest();
+    final qr = tester.widget<BreezeQrCode>(key('tv-together-qr'));
+    expect(qr.data, 'breeze://together/QWE234');
+    expect(tester.getSize(key('tv-together-qr')).width, greaterThan(250));
+    expect(find.text('QWE-234'), findsOneWidget);
+    expect(focused(), isNotNull);
+    await tester.back();
+    expect(ui.activeSheet, isNull);
+    expect(ui.togetherActive, isTrue);
+  });
+
+  testWidgets('sign-in: scan, expire, renew and arrive', (tester) async {
+    late _Cloud cloud;
+    final (ui, _) = await tv(
+      tester,
+      before: (ui) => ui.cloud = cloud = _Cloud(ui),
+    );
+    ui.openSheet(BreezeSheetType.signIn);
+    await tester.rest();
+    expect(
+      tester.widget<BreezeQrCode>(key('tv-signin-qr')).data,
+      'breeze://tv-auth?code=ABC231',
+    );
+    expect(find.text('ABC-231'), findsOneWidget);
+    cloud.problem = const CloudError(410, 'Expired');
+    await tester.pump(const Duration(seconds: 3));
+    await tester.rest();
+    expect(key('tv-signin-qr'), findsNothing);
+    cloud.problem = null;
+    expect(focused(), 'tv-signin-new-code');
+    await tester.send(ok);
+    expect(find.text('ABC-232'), findsOneWidget);
+    cloud.approved = true;
+    await tester.pump(const Duration(milliseconds: 1500));
+    await tester.rest(4);
+    expect(key('tv-signed-in'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 2));
+    await tester.rest();
+    expect(ui.activeSheet, isNull);
+    expect(focused(), isNotNull);
+  });
+
+  testWidgets('Settings: a choice opens beside it and is kept', (tester) async {
+    final (ui, _) = await tv(tester);
+    ui.setRoute(BreezeRoute.settings);
+    await tester.rest();
+    await tester.reach('tv-settings-theme', down);
+    await tester.send(ok);
+    expect(key('tv-choice'), findsOneWidget);
+    await tester.reach('tv-option-OLED', down);
+    await tester.send(ok);
+    expect(ui.themeMode, BreezeThemeMode.oled);
+    expect(focused(), 'tv-settings-theme');
+    await tester.reach('tv-settings-report', down);
+  });
+
+  testWidgets('media buttons work everywhere', (tester) async {
+    final (ui, _) = await tv(tester, playing: true);
+    final at = ui.timeline.index;
+    await tester.sendKeyEvent(LogicalKeyboardKey.mediaTrackNext);
+    await tester.rest();
+    expect(ui.timeline.index, at + 1);
+    await tester.sendKeyEvent(LogicalKeyboardKey.contextMenu);
+    await tester.rest();
+    expect(ui.contextMenuTrack?.id, ui.currentTrack?.id);
+  });
+
+  for (final language in ['en', 'pt-BR']) {
+    testWidgets('no page traps or loses the focus in $language', (
+      tester,
+    ) async {
+      final (ui, _) = await tv(
+        tester,
+        playing: true,
+        before: (ui) {
+          ui.setLanguage(language);
+          for (var i = 0; i < 11; i++) {
+            ui.registerWordmarkTap();
+          }
+        },
+      );
+      addTearDown(() => ui.setLanguage('en'));
+      for (final route in [
+        BreezeRoute.home, BreezeRoute.search, BreezeRoute.library, //
+        BreezeRoute.replay, BreezeRoute.settings, BreezeRoute.podcasts,
+        BreezeRoute.quran, BreezeRoute.radio,
+      ]) {
+        ui.setRoute(route);
+        await tester.rest();
+        final seen = await explore(tester, 20);
+        expect(seen.length, greaterThan(2), reason: '$route: $seen');
+        await tester.reach('tv-rail-home', left, most: 14).catchError((_) {});
+        expect(focused(), startsWith('tv-rail'), reason: 'out of $route');
+      }
+      for (final sheet in [
+        BreezeSheetType.eq, BreezeSheetType.timer, BreezeSheetType.playlist, //
+        BreezeSheetType.playOn, BreezeSheetType.together,
+        BreezeSheetType.newPlaylist, BreezeSheetType.stats,
+        BreezeSheetType.station,
+      ]) {
+        ui.openSheet(sheet);
+        await tester.rest();
+        await explore(tester, 6);
+        await tester.back();
+        if (ui.activeSheet != null) await tester.back();
+        expect(ui.activeSheet, isNull, reason: '$sheet');
+      }
+      ui.openBigPlayer();
+      await tester.rest();
+      await explore(tester, 24);
+      await tester.pump(const Duration(seconds: 5));
+    });
+  }
+}

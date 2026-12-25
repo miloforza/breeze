@@ -1,0 +1,91 @@
+import 'package:flutter/foundation.dart';
+import '../../src/json.dart';
+
+/// A newer beta found on GitHub.
+class BetaUpdate {
+  final String version, notes, url, sha256;
+  final int code, bytes;
+  const BetaUpdate({
+    required this.version,
+    this.code = 0,
+    required this.url,
+    required this.sha256,
+    this.notes = '',
+    this.bytes = 0,
+  });
+}
+
+enum UpdatePhase { idle, waiting, downloading, ready, damaged, failed }
+
+/// The update Android is downloading or has finished, with Breeze open or not.
+class UpdateStatus {
+  final UpdatePhase phase;
+  final String version;
+  final double progress;
+  const UpdateStatus([
+    this.phase = UpdatePhase.idle,
+    this.version = '',
+    this.progress = 0,
+  ]);
+
+  factory UpdateStatus.fromJson(Json j) => UpdateStatus(
+    UpdatePhase.values.asNameMap()[j['phase']] ?? UpdatePhase.idle,
+    '${j['version'] ?? ''}',
+    ((j['progress'] as num?) ?? 0).toDouble().clamp(0, 1),
+  );
+}
+
+/// Features only a phone host offers. Widgets show them when
+/// `BreezeUiController.phone` is set, so desktop never sees them.
+abstract interface class PhoneActions {
+  /// Installed version, for example `0.7.0-beta.1`.
+  String get version;
+
+  /// Opens the camera and returns what a QR code said, or null if cancelled.
+  /// [pairing] scans a sign-in code instead of a Together invite.
+  Future<String?> scanQr({bool pairing = false});
+  Future<void> share(String text);
+
+  /// Opens the share sheet with a picture.
+  Future<void> shareImage(String name, List<int> png);
+  Future<void> openExternal(String url);
+
+  /// Sends the app to the background, as Back does on Home.
+  void moveToBack();
+
+  /// System file pickers. Each returns null when the user cancels.
+  Future<String?> pickBackup();
+  Future<String?> saveFile(String name, String mime, List<int> bytes);
+  Future<List<int>> backupCodesPdf(List<String> lines);
+
+  /// Asks for the phone's own screen lock before showing saved codes.
+  Future<bool> authenticate(String reason);
+  Future<List<String>> savedBackupCodes();
+  Future<void> saveBackupCodes(List<String> codes);
+
+  bool get lockScreenPlayer;
+  Future<void> setLockScreenPlayer(bool enabled);
+  Future<void> previewLockScreen();
+
+  /// Missing Android permissions; only `overlay` so far.
+  Set<String> get missingPermissions;
+  Future<void> openPermission(String name);
+  /// Audio kept from recent streaming; separate from downloads.
+  Future<int> audioCacheBytes();
+  Future<void> clearAudioCache();
+
+  Future<BetaUpdate?> checkUpdate();
+  ValueListenable<UpdateStatus> get updateStatus;
+
+  /// Downloads in the background, then opens Android's installer, or leaves a
+  /// notification that does when Breeze is not on screen.
+  Future<void> startUpdate(BetaUpdate update);
+  Future<void> cancelUpdate();
+  Future<void> installUpdate();
+
+  /// Sends a bug report and returns its reference code.
+  Future<String> sendReport(Json report);
+
+  /// What would be attached, already redacted, so the user can read it first.
+  Future<Json> reportDetails();
+}

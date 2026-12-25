@@ -1,0 +1,378 @@
+import 'dart:async';
+import 'package:flutter/material.dart';
+import '../../src/catalog.dart';
+import '../../src/models.dart';
+import '../../src/podcasts.dart';
+import '../../src/quran.dart';
+import '../components/catalog_widgets.dart' show formatDuration;
+import '../i18n/i18n.dart';
+import '../screens/podcasts_screen.dart' show subscriptionOf;
+import '../shells/tv_shell.dart';
+import '../state/breeze_scope.dart';
+import '../state/ui_controller.dart';
+import 'tv_browse.dart';
+import 'tv_focus.dart';
+import 'tv_widgets.dart';
+
+/// What a page has asked for and got.
+mixin _Finder<T extends StatefulWidget> on State<T> {
+  List<Track> found = const [];
+  Feed? feed;
+  bool loading = false;
+  String? error, opened;
+  Future<void> Function()? _again;
+  int _request = 0;
+
+  Future<void> find(String id, Future<Object> Function() ask) async {
+    final request = ++_request;
+    _again = () => find(id, ask);
+    setState(() {
+      opened = id;
+      loading = true;
+      error = null;
+      found = const [];
+      feed = null;
+    });
+    try {
+      final got = await ask();
+      if (!mounted || request != _request) return;
+      setState(() {
+        got is Feed ? feed = got : found = got as List<Track>;
+      });
+    } catch (e) {
+      if (mounted && request == _request) setState(() => error = '$e');
+    } finally {
+      if (mounted && request == _request) setState(() => loading = false);
+    }
+  }
+
+  void retry() => unawaited(_again?.call());
+
+  bool close() {
+    if (opened == null) return false;
+    _request++;
+    setState(() {
+      opened = null;
+      loading = false;
+      error = null;
+      found = const [];
+      feed = null;
+    });
+    return true;
+  }
+}
+
+Widget _header(BuildContext context, BreezeRoute here, String title) => TvInset(
+  bottom: 18,
+  child: SizedBox(
+    height: 48,
+    child: Row(
+      children: [
+        TvText.title(t(title)),
+        const SizedBox(width: 28),
+        TvModes(here: here, onSelect: TvShellScope.of(context).setMode),
+      ],
+    ),
+  ),
+);
+
+/// Podcasts: subscriptions, topics and episodes that resume.
+class TvPodcasts extends StatefulWidget {
+  final bool loadNetworkImage;
+  const TvPodcasts({super.key, required this.loadNetworkImage});
+
+  @override
+  State<TvPodcasts> createState() => _TvPodcastsState();
+}
+
+class _TvPodcastsState extends State<TvPodcasts> with _Finder {
+  static const _topics = [
+    ('science', 'Science'),
+    ('history', 'History'),
+    ('technology', 'Technology'),
+    ('comedy', 'Comedy'),
+    ('culture', 'Arts & culture'),
+    ('interviews', 'Interviews'),
+    ('business', 'Business'),
+    ('mindfulness', 'Mindfulness'),
+    ('stories', 'Stories'),
+    ('education', 'Learning'),
+  ];
+  BreezeTvShellState? _shell;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _shell = TvShellScope.of(context)..pageBack[BreezeRoute.podcasts] = close;
+  }
+
+  @override
+  void dispose() {
+    _shell?.pageBack.remove(BreezeRoute.podcasts);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ui = BreezeScope.of(context), net = widget.loadNetworkImage;
+    final feed = this.feed;
+    final episodes = feed?.episodes ?? found;
+    final id = '${feed?.metadata['id']}';
+    final subscribed = ui.podcastSubscriptions.any((s) => s['id'] == id);
+    final rows = <WidgetBuilder>[
+      (context) => _header(context, BreezeRoute.podcasts, 'Podcasts'),
+      if (feed != null)
+        (_) => TvDetailHeader(
+          art: TvEntityArt(
+            entity: CatalogEntity(
+              id,
+              '${feed.metadata['title']}',
+              thumbnail: '${feed.metadata['image'] ?? ''}',
+              kind: EntityKind.playlist,
+            ),
+            size: 150,
+            loadNetworkImage: net,
+          ),
+          title: '${feed.metadata['title']}',
+          subtitle: [
+            '${feed.metadata['author'] ?? ''}',
+            countLabel(
+              feed.episodes.length,
+              '{count} episode',
+              '{count} episodes',
+            ),
+          ].where((s) => s.isNotEmpty).join(' · '),
+          more: [
+            TvButton(
+              key: const ValueKey('tv-podcast-subscribe'),
+              label: subscribed ? t('Unsubscribe') : t('Subscribe'),
+              onSelect: () => subscribed
+                  ? ui.unsubscribePodcast(id)
+                  : ui.subscribePodcast(subscriptionOf(feed)),
+            ),
+          ],
+        )
+      else ...[
+        if (ui.podcastSubscriptions.isNotEmpty)
+          (_) => TvShelf(
+            title: t('Subscriptions'),
+            count: ui.podcastSubscriptions.length,
+            card: (_, i) {
+              final sub = ui.podcastSubscriptions[i];
+              return TvCard.entity(
+                CatalogEntity(
+                  '${sub['id']}',
+                  '${sub['title'] ?? ''}',
+                  subtitle: '${sub['author'] ?? ''}',
+                  thumbnail: '${sub['image'] ?? ''}',
+                  kind: EntityKind.playlist,
+                ),
+                key: ValueKey('tv-podcast-${sub['id']}'),
+                tag: i == 0 ? tvEntry : '',
+                ui: ui,
+                loadNetworkImage: net,
+                onSelect: () {
+                  final fetch = ui.onFetchFeed;
+                  if (fetch != null) {
+                    unawaited(find('feed', () => fetch('${sub['url']}')));
+                  }
+                },
+              );
+            },
+          ),
+        (_) => TvShelf(
+          title: t('Topics'),
+          height: TvTopic.height,
+          count: _topics.length,
+          card: (_, i) {
+            final (topic, label) = _topics[i];
+            return TvTopic(
+              key: ValueKey('tv-podcast-topic-$topic'),
+              tag: i == 0 && ui.podcastSubscriptions.isEmpty ? tvEntry : '',
+              title: t(label),
+              color: TvTopic.colors[i % TvTopic.colors.length],
+              selected: opened == topic,
+              onSelect: () {
+                final browse = ui.onBrowseMode;
+                if (browse != null) {
+                  unawaited(
+                    find(topic, () => browse('$label podcast', 'podcasts')),
+                  );
+                }
+              },
+            );
+          },
+        ),
+      ],
+      if (loading || error != null)
+        (_) => TvStatus(loading: loading, error: error, onRetry: retry),
+    ];
+    return TvPageList(
+      key: const ValueKey('tv-podcasts'),
+      id: 'podcasts',
+      count: rows.length + episodes.length,
+      builder: (context, i) {
+        if (i < rows.length) return rows[i](context);
+        final episode = episodes[i - rows.length];
+        final at = ui.startPositionFor?.call(episode) ?? Duration.zero;
+        return TvInset(
+          child: TvSong(
+            key: ValueKey('tv-song-${episode.id}'),
+            track: episode,
+            among: episodes,
+            note: at < const Duration(seconds: 5)
+                ? null
+                : t('Resume at {time}', {'time': formatDuration(at.inSeconds)}),
+            loadNetworkImage: net,
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// The Quran: today's recitation, a reciter and every surah.
+class TvQuran extends StatefulWidget {
+  final bool loadNetworkImage;
+  const TvQuran({super.key, required this.loadNetworkImage});
+
+  @override
+  State<TvQuran> createState() => _TvQuranState();
+}
+
+class _TvQuranState extends State<TvQuran> with _Finder {
+  Surah? _surah;
+  BreezeTvShellState? _shell;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _shell = TvShellScope.of(context)..pageBack[BreezeRoute.quran] = close;
+  }
+
+  @override
+  void dispose() {
+    _shell?.pageBack.remove(BreezeRoute.quran);
+    super.dispose();
+  }
+
+  void _open(BreezeUiController ui, Surah surah, Reciter? reciter) {
+    final browse = ui.onBrowseMode;
+    if (browse == null) return;
+    _surah = surah;
+    unawaited(
+      find(
+        '${surah.number}',
+        () => browse(surahQuery(surah, reciter), 'quran'),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ui = BreezeScope.of(context), palette = ui.palette;
+    final reciter = reciterById(ui.quranReciter);
+    final daily = dailyRecitation(DateTime.now(), ui.quranReciter);
+    final surah = opened == null ? null : _surah;
+    final rows = <WidgetBuilder>[
+      (context) => _header(context, BreezeRoute.quran, 'Quran'),
+      if (surah != null) ...[
+        (_) => TvInset(
+          bottom: 14,
+          child: TvText(
+            '${surah.name} · ${surah.arabic}',
+            key: const ValueKey('tv-surah-title'),
+            size: 28,
+            weight: FontWeight.w800,
+          ),
+        ),
+        (_) => TvInset(
+          bottom: 14,
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: TvButton(
+              key: const ValueKey('tv-quran-back'),
+              tag: tvEntry,
+              label: t('All surahs'),
+              icon: Icons.arrow_back_rounded,
+              onSelect: close,
+            ),
+          ),
+        ),
+        if (loading || error != null)
+          (_) => TvStatus(loading: loading, error: error, onRetry: retry),
+      ] else ...[
+        (_) => TvInset(
+          child: TvTile(
+            key: const ValueKey('tv-quran-daily'),
+            tag: tvEntry,
+            icon: Icons.nightlight_outlined,
+            title: '${daily.surah.name} · ${daily.surah.arabic}',
+            subtitle: daily.reciter.name,
+            onSelect: () => _open(ui, daily.surah, daily.reciter),
+          ),
+        ),
+        (context) => TvInset(
+          bottom: 16,
+          child: TvTile(
+            key: const ValueKey('tv-quran-reciter'),
+            icon: Icons.record_voice_over_outlined,
+            title: t('Reciter'),
+            value: reciter?.name ?? t('Any reciter'),
+            onSelect: () => TvShellScope.of(context).choose(
+              TvChoice(t('Reciter'), [
+                (
+                  id: 'any',
+                  label: t('Any reciter'),
+                  selected: reciter == null,
+                  run: () => ui.setQuranReciter(''),
+                ),
+                for (final r in reciters)
+                  (
+                    id: r.id,
+                    label: r.name,
+                    selected: r.id == reciter?.id,
+                    run: () => ui.setQuranReciter(r.id),
+                  ),
+              ]),
+            ),
+          ),
+        ),
+      ],
+    ];
+    return TvPageList(
+      key: const ValueKey('tv-quran'),
+      id: surah == null ? 'quran' : 'surah-${surah.number}',
+      count: rows.length + (surah == null ? surahs.length : found.length),
+      builder: (context, i) {
+        if (i < rows.length) return rows[i](context);
+        i -= rows.length;
+        if (surah != null) {
+          return TvInset(
+            child: TvSong(
+              key: ValueKey('tv-song-${found[i].id}'),
+              track: found[i],
+              among: found,
+              loadNetworkImage: widget.loadNetworkImage,
+            ),
+          );
+        }
+        final s = surahs[i];
+        return TvInset(
+          child: TvTile(
+            key: ValueKey('tv-surah-${s.number}'),
+            leading: SizedBox(
+              width: 34,
+              child: TvText.small('${s.number}', size: 16),
+            ),
+            title: s.name,
+            subtitle: t('{count} verses', {'count': s.verses}),
+            value: s.arabic,
+            color: palette.ink,
+            onSelect: () => _open(ui, s, reciter),
+          ),
+        );
+      },
+    );
+  }
+}

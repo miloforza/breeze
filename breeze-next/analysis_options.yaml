@@ -1,0 +1,14 @@
+analyzer:
+  exclude:
+    - build/**
+    - linux/**
+    - windows/**
+    - android/**
+  language:
+    strict-casts: true
+linter:
+  rules:
+    - cancel_subscriptions
+    - unawaited_futures
+    - avoid_print
+    - use_rethrow_when_possible

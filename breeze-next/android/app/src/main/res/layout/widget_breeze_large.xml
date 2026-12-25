@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 0.6.29 Phase 3C: 4x2 home screen widget. RemoteViews-safe views only. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="horizontal" android:gravity="center_vertical" android:background="@drawable/bg_widget"
+    android:padding="12dp">
+    <FrameLayout android:layout_width="96dp" android:layout_height="96dp" android:background="@drawable/bg_widget_art" android:clipToOutline="true">
+        <ImageView android:id="@+id/widget_fallback" android:layout_width="36dp" android:layout_height="36dp" android:layout_gravity="center" android:src="@drawable/ic_lock_music" android:alpha="0.55" android:importantForAccessibility="no"/>
+        <ImageView android:id="@+id/widget_art" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="centerCrop" android:visibility="gone" android:importantForAccessibility="no"/>
+    </FrameLayout>
+    <LinearLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_marginStart="14dp" android:orientation="vertical" android:gravity="center_vertical">
+        <LinearLayout android:id="@+id/widget_wordmark" android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="bottom">
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="breeze" android:textColor="#B3F2F4F5" android:textSize="11sp" android:textStyle="bold" android:letterSpacing="0.02" android:includeFontPadding="false"/>
+                <ImageView android:id="@+id/widget_dot" android:layout_width="5dp" android:layout_height="5dp" android:layout_marginStart="1.5dp" android:layout_marginBottom="1.5dp" android:src="@drawable/ic_widget_dot" android:importantForAccessibility="no"/>
+            </LinearLayout>
+        <TextView android:id="@+id/widget_title" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:textColor="#FFF2F4F5" android:textSize="16sp" android:textStyle="bold" android:maxLines="1" android:ellipsize="end" android:text="@string/widget_idle_title"/>
+        <TextView android:id="@+id/widget_artist" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="1dp" android:textColor="#99F2F4F5" android:textSize="13sp" android:maxLines="1" android:ellipsize="end" android:text="@string/widget_idle_subtitle"/>
+        <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:orientation="horizontal">
+            <ImageButton android:id="@+id/widget_play_pause" android:layout_width="40dp" android:layout_height="40dp" android:background="@drawable/bg_widget_play" android:src="@drawable/ic_lock_play" android:scaleType="centerInside" android:padding="10dp" android:contentDescription="@string/lock_screen_play"/>
+        <ImageButton android:id="@+id/widget_next" android:layout_width="40dp" android:layout_height="40dp" android:layout_marginStart="8dp" android:background="@drawable/bg_widget_button" android:src="@drawable/ic_lock_next" android:scaleType="centerInside" android:padding="10dp" android:contentDescription="@string/lock_screen_next"/>
+        </LinearLayout>
+    </LinearLayout>
+</LinearLayout>

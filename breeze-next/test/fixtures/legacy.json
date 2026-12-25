@@ -1,0 +1,979 @@
+{
+  "captured": {
+    "version": 1,
+    "clock": 17,
+    "records": {
+      "history/abcdefghijk": {
+        "clock": [
+          17,
+          "dev"
+        ],
+        "value": true
+      },
+      "member/p/abcdefghijk": {
+        "clock": [
+          8,
+          "dev"
+        ],
+        "value": true
+      },
+      "order/p/abcdefghijk": {
+        "clock": [
+          9,
+          "dev"
+        ],
+        "value": 1
+      },
+      "playlist/p/color": {
+        "clock": [
+          6,
+          "dev"
+        ],
+        "value": 0
+      },
+      "playlist/p/description": {
+        "clock": [
+          5,
+          "dev"
+        ],
+        "value": ""
+      },
+      "playlist/p/exists": {
+        "clock": [
+          3,
+          "dev"
+        ],
+        "value": true
+      },
+      "playlist/p/name": {
+        "clock": [
+          4,
+          "dev"
+        ],
+        "value": "P"
+      },
+      "playlist/p/rank": {
+        "clock": [
+          7,
+          "dev"
+        ],
+        "value": 0
+      },
+      "preference/music/artists/B": {
+        "clock": [
+          11,
+          "dev"
+        ],
+        "value": true
+      },
+      "preference/music/genres/jazz": {
+        "clock": [
+          10,
+          "dev"
+        ],
+        "value": true
+      },
+      "reaction/abcdefghijk": {
+        "clock": [
+          2,
+          "dev"
+        ],
+        "value": "like"
+      },
+      "setting/allowRepeats": {
+        "clock": [
+          15,
+          "dev"
+        ],
+        "value": true
+      },
+      "setting/autoplay": {
+        "clock": [
+          13,
+          "dev"
+        ],
+        "value": false
+      },
+      "setting/discovery": {
+        "clock": [
+          14,
+          "dev"
+        ],
+        "value": "balanced"
+      },
+      "setting/personalization": {
+        "clock": [
+          12,
+          "dev"
+        ],
+        "value": true
+      },
+      "setting/quranReciter": {
+        "clock": [
+          16,
+          "dev"
+        ],
+        "value": ""
+      },
+      "track/abcdefghijk": {
+        "clock": [
+          1,
+          "dev"
+        ],
+        "value": {
+          "id": "abcdefghijk",
+          "title": "A",
+          "artist": "B",
+          "duration": 180,
+          "thumbnail": "",
+          "url": "https://www.youtube.com/watch?v=abcdefghijk",
+          "source": "youtube",
+          "kind": "music"
+        }
+      }
+    }
+  },
+  "state": {
+    "version": 1,
+    "playlists": [
+      {
+        "id": "p",
+        "name": "P",
+        "tracks": [
+          {
+            "id": "abcdefghijk",
+            "title": "A",
+            "artist": "B",
+            "duration": 180
+          },
+          {
+            "id": "abcdefghijk",
+            "title": "A",
+            "artist": "B",
+            "duration": 180
+          }
+        ]
+      }
+    ],
+    "settings": {
+      "theme": "oled",
+      "volume": 0.5,
+      "autoplay": false,
+      "musicRegion": "BR"
+    },
+    "reactions": {
+      "abcdefghijk": "like"
+    },
+    "history": [
+      {
+        "id": "abcdefghijk",
+        "title": "A",
+        "artist": "B",
+        "duration": 180
+      }
+    ],
+    "searchHistory": {
+      "music": [
+        "Jazz"
+      ]
+    },
+    "preferences": {
+      "music": {
+        "genres": [
+          "jazz"
+        ],
+        "artists": [
+          "B"
+        ]
+      }
+    },
+    "dismissedTracks": {
+      "12345678901": 5
+    }
+  },
+  "left": {
+    "schemaVersion": 1,
+    "playlists": [
+      {
+        "id": "p",
+        "name": "P",
+        "description": "",
+        "color": 0,
+        "tracks": [
+          {
+            "id": "abcdefghijk",
+            "title": "A",
+            "artist": "B",
+            "duration": 180,
+            "thumbnail": "",
+            "url": "https://www.youtube.com/watch?v=abcdefghijk",
+            "source": "youtube",
+            "kind": "music"
+          },
+          {
+            "id": "abcdefghijk",
+            "title": "A",
+            "artist": "B",
+            "duration": 180,
+            "thumbnail": "",
+            "url": "https://www.youtube.com/watch?v=abcdefghijk",
+            "source": "youtube",
+            "kind": "music"
+          }
+        ],
+        "updatedAt": 1000
+      }
+    ],
+    "reactions": {
+      "abcdefghijk": {
+        "value": "like",
+        "updatedAt": 1000
+      }
+    },
+    "dismissedTracks": {
+      "12345678901": {
+        "at": 5,
+        "updatedAt": 1000
+      }
+    },
+    "subscriptions": {},
+    "resume": {},
+    "completedEpisodes": {},
+    "preferences": {
+      "music": {
+        "genres": [
+          "jazz"
+        ],
+        "artists": [
+          "B"
+        ],
+        "updatedAt": 1000
+      },
+      "podcasts": {
+        "topics": [],
+        "shows": [],
+        "updatedAt": 1000
+      },
+      "quran": {
+        "reciters": [],
+        "reciter": "",
+        "surahs": [],
+        "updatedAt": 1000
+      }
+    },
+    "settings": {
+      "musicRegion": {
+        "value": "BR",
+        "updatedAt": 1000
+      },
+      "personalization": {
+        "value": true,
+        "updatedAt": 1000
+      },
+      "autoplay": {
+        "value": false,
+        "updatedAt": 1000
+      },
+      "discovery": {
+        "value": "balanced",
+        "updatedAt": 1000
+      },
+      "allowRepeats": {
+        "value": true,
+        "updatedAt": 1000
+      }
+    },
+    "history": {
+      "items": [
+        {
+          "id": "abcdefghijk",
+          "title": "A",
+          "artist": "B",
+          "duration": 180,
+          "thumbnail": "",
+          "url": "https://www.youtube.com/watch?v=abcdefghijk",
+          "source": "youtube",
+          "kind": "music"
+        }
+      ],
+      "clearedAt": 0,
+      "updatedAt": 1000
+    },
+    "searchHistory": {
+      "music": [
+        "Jazz"
+      ],
+      "podcasts": [],
+      "quran": [],
+      "clearedAt": 0,
+      "updatedAt": 1000
+    },
+    "listeningStats": {},
+    "knownTracks": {
+      "abcdefghijk": {
+        "id": "abcdefghijk",
+        "title": "A",
+        "artist": "B",
+        "duration": 180,
+        "thumbnail": "",
+        "url": "https://www.youtube.com/watch?v=abcdefghijk",
+        "source": "youtube",
+        "kind": "music"
+      }
+    }
+  },
+  "right": {
+    "schemaVersion": 1,
+    "playlists": [
+      {
+        "id": "p",
+        "name": "Both",
+        "description": "",
+        "color": 0,
+        "tracks": [
+          {
+            "id": "12345678901",
+            "title": "Second",
+            "artist": "B",
+            "duration": 180,
+            "thumbnail": "",
+            "url": "https://www.youtube.com/watch?v=12345678901",
+            "source": "youtube",
+            "kind": "music"
+          }
+        ],
+        "updatedAt": 2000
+      }
+    ],
+    "reactions": {
+      "abcdefghijk": {
+        "deletedAt": 2000,
+        "updatedAt": 2000
+      }
+    },
+    "dismissedTracks": {
+      "12345678901": {
+        "at": 5,
+        "updatedAt": 1000
+      }
+    },
+    "subscriptions": {},
+    "resume": {},
+    "completedEpisodes": {},
+    "preferences": {
+      "music": {
+        "genres": [
+          "jazz"
+        ],
+        "artists": [
+          "B"
+        ],
+        "updatedAt": 1000
+      },
+      "podcasts": {
+        "topics": [],
+        "shows": [],
+        "updatedAt": 1000
+      },
+      "quran": {
+        "reciters": [],
+        "reciter": "",
+        "surahs": [],
+        "updatedAt": 1000
+      }
+    },
+    "settings": {
+      "musicRegion": {
+        "value": "BR",
+        "updatedAt": 1000
+      },
+      "personalization": {
+        "value": true,
+        "updatedAt": 1000
+      },
+      "autoplay": {
+        "value": false,
+        "updatedAt": 1000
+      },
+      "discovery": {
+        "value": "balanced",
+        "updatedAt": 1000
+      },
+      "allowRepeats": {
+        "value": true,
+        "updatedAt": 1000
+      }
+    },
+    "history": {
+      "items": [],
+      "clearedAt": 2000,
+      "updatedAt": 2000
+    },
+    "searchHistory": {
+      "music": [],
+      "podcasts": [],
+      "quran": [],
+      "clearedAt": 2000,
+      "updatedAt": 2000
+    },
+    "listeningStats": {},
+    "knownTracks": {
+      "12345678901": {
+        "id": "12345678901",
+        "title": "Second",
+        "artist": "B",
+        "duration": 180,
+        "thumbnail": "",
+        "url": "https://www.youtube.com/watch?v=12345678901",
+        "source": "youtube",
+        "kind": "music"
+      }
+    }
+  },
+  "merged": {
+    "schemaVersion": 1,
+    "playlists": [
+      {
+        "id": "p",
+        "name": "Both",
+        "description": "",
+        "color": 0,
+        "tracks": [
+          {
+            "id": "12345678901",
+            "title": "Second",
+            "artist": "B",
+            "duration": 180,
+            "thumbnail": "",
+            "url": "https://www.youtube.com/watch?v=12345678901",
+            "source": "youtube",
+            "kind": "music"
+          },
+          {
+            "id": "abcdefghijk",
+            "title": "A",
+            "artist": "B",
+            "duration": 180,
+            "thumbnail": "",
+            "url": "https://www.youtube.com/watch?v=abcdefghijk",
+            "source": "youtube",
+            "kind": "music"
+          }
+        ],
+        "updatedAt": 2000
+      }
+    ],
+    "reactions": {
+      "abcdefghijk": {
+        "deletedAt": 2000,
+        "updatedAt": 2000
+      }
+    },
+    "dismissedTracks": {
+      "12345678901": {
+        "at": 5,
+        "updatedAt": 1000
+      }
+    },
+    "subscriptions": {},
+    "resume": {},
+    "completedEpisodes": {},
+    "preferences": {
+      "music": {
+        "genres": [
+          "jazz"
+        ],
+        "artists": [
+          "B"
+        ],
+        "updatedAt": 1000
+      },
+      "podcasts": {
+        "topics": [],
+        "shows": [],
+        "updatedAt": 1000
+      },
+      "quran": {
+        "reciters": [],
+        "reciter": "",
+        "surahs": [],
+        "updatedAt": 1000
+      }
+    },
+    "settings": {
+      "musicRegion": {
+        "value": "BR",
+        "updatedAt": 1000
+      },
+      "personalization": {
+        "value": true,
+        "updatedAt": 1000
+      },
+      "autoplay": {
+        "value": false,
+        "updatedAt": 1000
+      },
+      "discovery": {
+        "value": "balanced",
+        "updatedAt": 1000
+      },
+      "allowRepeats": {
+        "value": true,
+        "updatedAt": 1000
+      }
+    },
+    "history": {
+      "items": [],
+      "clearedAt": 2000,
+      "updatedAt": 2000
+    },
+    "searchHistory": {
+      "music": [],
+      "podcasts": [],
+      "quran": [],
+      "clearedAt": 2000,
+      "updatedAt": 2000
+    },
+    "listeningStats": {},
+    "knownTracks": {
+      "12345678901": {
+        "id": "12345678901",
+        "title": "Second",
+        "artist": "B",
+        "duration": 180,
+        "thumbnail": "",
+        "url": "https://www.youtube.com/watch?v=12345678901",
+        "source": "youtube",
+        "kind": "music"
+      },
+      "abcdefghijk": {
+        "id": "abcdefghijk",
+        "title": "A",
+        "artist": "B",
+        "duration": 180,
+        "thumbnail": "",
+        "url": "https://www.youtube.com/watch?v=abcdefghijk",
+        "source": "youtube",
+        "kind": "music"
+      }
+    }
+  },
+  "before": [
+    {
+      "queueId": "q0"
+    },
+    {
+      "queueId": "q1"
+    },
+    {
+      "queueId": "q2"
+    },
+    {
+      "queueId": "q3"
+    }
+  ],
+  "after": [
+    {
+      "queueId": "q0"
+    },
+    {
+      "queueId": "q3"
+    },
+    {
+      "queueId": "q1"
+    },
+    {
+      "queueId": "q2"
+    }
+  ],
+  "edit": {
+    "at": 1,
+    "remove": [
+      "q1",
+      "q2",
+      "q3"
+    ],
+    "items": [
+      {
+        "queueId": "q3"
+      },
+      {
+        "queueId": "q1"
+      },
+      {
+        "queueId": "q2"
+      }
+    ],
+    "beforeId": null
+  },
+  "playback": {
+    "playing": true,
+    "positionSec": 10,
+    "updatedAtServerMs": 1000
+  },
+  "position": 11.5,
+  "window": {
+    "queue": [
+      {
+        "queueId": "q25"
+      },
+      {
+        "queueId": "q26"
+      },
+      {
+        "queueId": "q27"
+      },
+      {
+        "queueId": "q28"
+      },
+      {
+        "queueId": "q29"
+      },
+      {
+        "queueId": "q30"
+      },
+      {
+        "queueId": "q31"
+      },
+      {
+        "queueId": "q32"
+      },
+      {
+        "queueId": "q33"
+      },
+      {
+        "queueId": "q34"
+      },
+      {
+        "queueId": "q35"
+      },
+      {
+        "queueId": "q36"
+      },
+      {
+        "queueId": "q37"
+      },
+      {
+        "queueId": "q38"
+      },
+      {
+        "queueId": "q39"
+      },
+      {
+        "queueId": "q40"
+      },
+      {
+        "queueId": "q41"
+      },
+      {
+        "queueId": "q42"
+      },
+      {
+        "queueId": "q43"
+      },
+      {
+        "queueId": "q44"
+      },
+      {
+        "queueId": "q45"
+      },
+      {
+        "queueId": "q46"
+      },
+      {
+        "queueId": "q47"
+      },
+      {
+        "queueId": "q48"
+      },
+      {
+        "queueId": "q49"
+      },
+      {
+        "queueId": "q50"
+      },
+      {
+        "queueId": "q51"
+      },
+      {
+        "queueId": "q52"
+      },
+      {
+        "queueId": "q53"
+      },
+      {
+        "queueId": "q54"
+      },
+      {
+        "queueId": "q55"
+      },
+      {
+        "queueId": "q56"
+      },
+      {
+        "queueId": "q57"
+      },
+      {
+        "queueId": "q58"
+      },
+      {
+        "queueId": "q59"
+      },
+      {
+        "queueId": "q60"
+      },
+      {
+        "queueId": "q61"
+      },
+      {
+        "queueId": "q62"
+      },
+      {
+        "queueId": "q63"
+      },
+      {
+        "queueId": "q64"
+      },
+      {
+        "queueId": "q65"
+      },
+      {
+        "queueId": "q66"
+      },
+      {
+        "queueId": "q67"
+      },
+      {
+        "queueId": "q68"
+      },
+      {
+        "queueId": "q69"
+      },
+      {
+        "queueId": "q70"
+      },
+      {
+        "queueId": "q71"
+      },
+      {
+        "queueId": "q72"
+      },
+      {
+        "queueId": "q73"
+      },
+      {
+        "queueId": "q74"
+      },
+      {
+        "queueId": "q75"
+      },
+      {
+        "queueId": "q76"
+      },
+      {
+        "queueId": "q77"
+      },
+      {
+        "queueId": "q78"
+      },
+      {
+        "queueId": "q79"
+      },
+      {
+        "queueId": "q80"
+      },
+      {
+        "queueId": "q81"
+      },
+      {
+        "queueId": "q82"
+      },
+      {
+        "queueId": "q83"
+      },
+      {
+        "queueId": "q84"
+      },
+      {
+        "queueId": "q85"
+      },
+      {
+        "queueId": "q86"
+      },
+      {
+        "queueId": "q87"
+      },
+      {
+        "queueId": "q88"
+      },
+      {
+        "queueId": "q89"
+      },
+      {
+        "queueId": "q90"
+      },
+      {
+        "queueId": "q91"
+      },
+      {
+        "queueId": "q92"
+      },
+      {
+        "queueId": "q93"
+      },
+      {
+        "queueId": "q94"
+      },
+      {
+        "queueId": "q95"
+      },
+      {
+        "queueId": "q96"
+      },
+      {
+        "queueId": "q97"
+      },
+      {
+        "queueId": "q98"
+      },
+      {
+        "queueId": "q99"
+      },
+      {
+        "queueId": "q100"
+      },
+      {
+        "queueId": "q101"
+      },
+      {
+        "queueId": "q102"
+      },
+      {
+        "queueId": "q103"
+      },
+      {
+        "queueId": "q104"
+      },
+      {
+        "queueId": "q105"
+      },
+      {
+        "queueId": "q106"
+      },
+      {
+        "queueId": "q107"
+      },
+      {
+        "queueId": "q108"
+      },
+      {
+        "queueId": "q109"
+      },
+      {
+        "queueId": "q110"
+      },
+      {
+        "queueId": "q111"
+      },
+      {
+        "queueId": "q112"
+      },
+      {
+        "queueId": "q113"
+      },
+      {
+        "queueId": "q114"
+      },
+      {
+        "queueId": "q115"
+      },
+      {
+        "queueId": "q116"
+      },
+      {
+        "queueId": "q117"
+      },
+      {
+        "queueId": "q118"
+      },
+      {
+        "queueId": "q119"
+      },
+      {
+        "queueId": "q120"
+      },
+      {
+        "queueId": "q121"
+      },
+      {
+        "queueId": "q122"
+      },
+      {
+        "queueId": "q123"
+      },
+      {
+        "queueId": "q124"
+      }
+    ],
+    "queueIndex": 20
+  },
+  "p": {
+    "version": 1,
+    "clock": 1,
+    "records": {
+      "reaction/abcdefghijk": {
+        "clock": [
+          1,
+          "a"
+        ],
+        "value": "like"
+      }
+    }
+  },
+  "q": {
+    "version": 1,
+    "clock": 1,
+    "records": {
+      "reaction/abcdefghijk": {
+        "clock": [
+          1,
+          "b"
+        ],
+        "value": null,
+        "deleted": true
+      }
+    }
+  },
+  "profile": {
+    "version": 1,
+    "clock": 1,
+    "records": {
+      "reaction/abcdefghijk": {
+        "clock": [
+          1,
+          "b"
+        ],
+        "value": null,
+        "deleted": true
+      }
+    }
+  },
+  "url": "https://radio.example/show.xml",
+  "feed": "feed-e463cda8cfd8c96fd2abef9c597d9ce0",
+  "episode": "pod-b4e4e9d010f507e366a69880fc88d8b4",
+  "lrc": "[offset:+250]\n[00:04.2][00:01:750] Chorus\n[00:02.50] Verse",
+  "lines": [
+    {
+      "time": 1.5,
+      "text": "Chorus"
+    },
+    {
+      "time": 2.25,
+      "text": "Verse"
+    },
+    {
+      "time": 3.95,
+      "text": "Chorus"
+    }
+  ]
+}

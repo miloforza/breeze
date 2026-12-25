@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Breeze mark on Breeze mint (the live app uses black), so the two icons differ at a glance. -->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@color/beta_icon_background" />
+    <foreground android:drawable="@drawable/ic_breeze_beta_foreground" />
+</adaptive-icon>

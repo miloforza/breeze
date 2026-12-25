@@ -8,7 +8,11 @@ android/local.properties
 node_modules/
 *.log
 
-/breeze-next/
+/breeze-next/build/
+/breeze-next/.dart_tool/
+/breeze-next/.idea/
+/breeze-next/*.iml
+*.zip
 /archive/
 /out/
 /qa/

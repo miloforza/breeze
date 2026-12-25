@@ -1,0 +1,168 @@
+name: Breeze Android beta
+
+# Ships only the side-by-side beta (app.melo.music.beta), always as a GitHub
+# prerelease and never as "latest". The live app's v* releases are elsewhere.
+on:
+  push:
+    tags: ['android-beta-v*']
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: bash
+        working-directory: breeze-next
+    env:
+      BREEZE_RUN_LIVE: '0'
+      FLUTTER_VERSION: '3.50.3'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check the tag matches the beta version
+        if: github.ref_type == 'tag'
+        run: |
+          set -euo pipefail
+          version=$(sed -nE 's/^versionName=(.*)$/\1/p' android/version.properties)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+-beta\.[0-9]+$ ]]
+          [[ "$GITHUB_REF" == "refs/tags/android-beta-v$version" ]]
+          git merge-base --is-ancestor HEAD origin/main
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407 # v3
+        with:
+          packages: 'platforms;android-36 build-tools;36.0.0'
+      - name: Install libraries the tests load
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libmpv-dev libsqlite3-dev xz-utils
+      - name: Install checksum-pinned Flutter SDK
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          curl --retry 3 -fsSL -o sdk \
+            "https://storage.googleapis.com/flutter_infra_release/releases/stable/linux/flutter_linux_${FLUTTER_VERSION}-stable.tar.xz"
+          echo '2e33e549e2dc61593bad95296ca55da2bae072c2d84e9c010d80a982037364ce  sdk' | sha256sum --check
+          tar -xJf sdk
+          rm sdk
+          echo "$PWD/flutter/bin" >> "$GITHUB_PATH"
+      - name: Resolve locked dependencies, analyze and test
+        run: |
+          flutter pub get --enforce-lockfile
+          dart analyze
+          flutter test --no-pub --reporter expanded
+      - name: Build the unsigned beta
+        env:
+          BREEZE_UNSIGNED: '1'
+        run: |
+          flutter build apk --release --flavor beta --no-pub \
+            --target-platform android-arm64,android-arm
+      - name: Test the Android code
+        run: android/gradlew -p android --no-daemon :app:testBetaDebugUnitTest
+      - name: Check id, label and version
+        run: tool/verify-android-beta.sh build/app/outputs/flutter-apk/app-beta-release.apk
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: breeze-beta-unsigned
+          path: breeze-next/build/app/outputs/flutter-apk/app-beta-release.apk
+          if-no-files-found: error
+          retention-days: 3
+
+  # Signs with Breeze's own key, which never leaves GitHub. The environment is the
+  # live app's, so its owner approves every run. The app id stays separate.
+  sign:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/android-beta-v')
+    runs-on: ubuntu-24.04
+    environment: breeze-android-signing
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407 # v3
+        with:
+          packages: 'build-tools;36.0.0'
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: breeze-beta-unsigned
+          path: in
+      - name: Sign with the Breeze key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.BREEZE_RELEASE_KEYSTORE_BASE64 }}
+          BREEZE_KS_PASS: ${{ secrets.BREEZE_RELEASE_STORE_PASSWORD }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -z "$KEYSTORE_BASE64" || -z "$BREEZE_KS_PASS" ]]; then
+            echo '::error::The breeze-android-signing environment has no signing key.'
+            exit 1
+          fi
+          umask 077
+          key=$(mktemp "$RUNNER_TEMP/breeze.XXXXXX")
+          trap 'rm -f -- "$key"' EXIT
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$key"
+          bt="$ANDROID_HOME/build-tools/36.0.0"
+          "$bt/zipalign" -P 16 -f 4 in/app-beta-release.apk in/aligned.apk
+          "$bt/apksigner" sign --ks "$key" --ks-type PKCS12 --ks-pass env:BREEZE_KS_PASS \
+            --out in/signed.apk in/aligned.apk
+      - name: Verify the signed beta and write its checksum
+        shell: bash
+        run: breeze-next/tool/verify-android-beta.sh in/signed.apk "$PWD/out"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: breeze-beta-signed
+          path: out/
+          if-no-files-found: error
+          retention-days: 3
+
+  publish:
+    needs: sign
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    concurrency:
+      group: breeze-android-beta-publish
+      cancel-in-progress: false
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: breeze-beta-signed
+          path: out
+      - name: Publish as a prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        working-directory: out
+        run: |
+          set -euo pipefail
+          sha256sum --check breeze-android-beta.apk.sha256
+          [[ "$GITHUB_REF_NAME" == "android-beta-v$(jq -er .versionName breeze-android-beta.json)" ]]
+          code=$(jq -er '.versionCode | select(type=="number" and . > 0 and . == floor)' breeze-android-beta.json)
+          tags=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq \
+            '.[] | select(.draft == false and any(.assets[]; .name == "breeze-android-beta.json")) | .tag_name')
+          while IFS= read -r tag; do
+            [[ -n "$tag" ]] || continue
+            previous=$(gh release download "$tag" --repo "$GITHUB_REPOSITORY" \
+              --pattern breeze-android-beta.json --output - | jq -er .versionCode)
+            (( code > previous )) || { echo "::error::versionCode must exceed $previous"; exit 1; }
+          done <<< "$tags"
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --prerelease --latest=false --title "Breeze Beta ${GITHUB_REF_NAME#android-beta-v}" \
+            --notes 'Test build. It installs next to Breeze and does not replace it.' \
+            breeze-android-beta.apk breeze-android-beta.apk.sha256 breeze-android-beta.json
+          [[ "$(gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --json isPrerelease --jq .isPrerelease)" == true ]]

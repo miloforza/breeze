@@ -1,0 +1,370 @@
+import 'dart:async';
+import 'dart:io' show File;
+import 'package:flutter/foundation.dart';
+import '../../src/blocks.dart';
+import '../../src/catalog.dart';
+import '../../src/json.dart';
+import '../../src/lyrics.dart';
+import '../../src/models.dart';
+import '../../src/playback.dart' show AudioStats;
+import '../../src/playlist_folders.dart';
+import '../../src/replay.dart';
+import '../../src/romanize.dart' show LyricExtras;
+import '../../src/scrobble.dart';
+import '../../src/smart_downloads.dart';
+import '../../src/song_details.dart';
+import '../components/moving_cover.dart' show MovingCoverView;
+
+/// Settings and data of the features beyond plain playback: better lyrics,
+/// segment skipping, blocking, Replay, Release Radar, playlist folders and
+/// the PC-only options. All of it stays on this device.
+mixin BreezeExtras on ChangeNotifier {
+  /// Saves the settings and redraws.
+  void saveExtras();
+  Library get library;
+
+  // ---- Lyrics ----
+  bool _wordLyrics = true, _lyricPeek = true;
+  bool _romanizeLyrics = false, _translateLyrics = false;
+  LyricExtras? _lyricExtras;
+  bool _lyricExtrasBusy = false, _lyricExtrasFailed = false;
+  int _lyricRequest = 0;
+
+  /// Asks for word-by-word timing where it exists.
+  bool get wordLyrics => _wordLyrics;
+
+  /// The current line under the title on Now Playing.
+  bool get lyricPeek => _lyricPeek;
+  bool get romanizeLyrics => _romanizeLyrics;
+  bool get translateLyrics => _translateLyrics;
+
+  /// What goes under the lines, for [lyrics] as they are now.
+  LyricExtras? get lyricExtras => _lyricExtras;
+  bool get lyricExtrasBusy => _lyricExtrasBusy;
+  bool get lyricExtrasFailed => _lyricExtrasFailed;
+  Lyrics? get lyrics;
+
+  /// Host: finds translations and romanizations for lines of text.
+  Future<LyricExtras> Function(
+    Lyrics lyrics, {
+    required bool translate,
+    required bool romanize,
+  })?
+  onLyricExtras;
+  void Function(bool enabled)? onWordLyricsChanged;
+
+  void setWordLyrics(bool value) {
+    _wordLyrics = value;
+    onWordLyricsChanged?.call(value);
+    saveExtras();
+  }
+
+  void setLyricPeek(bool value) {
+    _lyricPeek = value;
+    saveExtras();
+  }
+
+  void setRomanizeLyrics(bool value) {
+    _romanizeLyrics = value;
+    saveExtras();
+    refreshLyricExtras();
+  }
+
+  void setTranslateLyrics(bool value) {
+    _translateLyrics = value;
+    saveExtras();
+    refreshLyricExtras();
+  }
+
+  /// Looks them up again: other lyrics, another language or another choice.
+  void refreshLyricExtras() {
+    final request = ++_lyricRequest, words = lyrics, find = onLyricExtras;
+    _lyricExtras = null;
+    _lyricExtrasFailed = false;
+    _lyricExtrasBusy =
+        find != null &&
+        words != null &&
+        words.text.isNotEmpty &&
+        (_romanizeLyrics || _translateLyrics);
+    notifyListeners();
+    if (!_lyricExtrasBusy) return;
+    unawaited(
+      find!(words!, translate: _translateLyrics, romanize: _romanizeLyrics)
+          .then<LyricExtras?>((value) => value)
+          .catchError((Object _) => null)
+          .then((value) {
+            if (request != _lyricRequest) return;
+            _lyricExtras = value;
+            _lyricExtrasBusy = false;
+            _lyricExtrasFailed = value == null;
+            notifyListeners();
+          }),
+    );
+  }
+
+  // ---- Skipping and blocking ----
+  bool _skipSegments = true, _skipMore = false, _blockAi = false;
+  BlockList _blocks = BlockList();
+
+  /// Skips parts without music, and sponsors in podcasts (SponsorBlock).
+  bool get skipSegments => _skipSegments;
+
+  /// Skips intros, outros and reminders too.
+  bool get skipMore => _skipMore;
+  bool get blockAi => _blockAi;
+  BlockList get blocks => _blocks;
+
+  /// Host: the block list or the AI option changed, so what waits in the
+  /// queue may have to go.
+  void Function()? onBlocksChanged;
+  void Function()? onSkipChanged;
+
+  /// Host: recognises AI-made music from the saved list.
+  ({bool Function(Track) track, bool Function(String id) artist})? aiFilter;
+
+  void setSkipSegments(bool value) {
+    _skipSegments = value;
+    onSkipChanged?.call();
+    saveExtras();
+  }
+
+  void setSkipMore(bool value) {
+    _skipMore = value;
+    onSkipChanged?.call();
+    saveExtras();
+  }
+
+  void setBlockAi(bool value) {
+    _blockAi = value;
+    onBlocksChanged?.call();
+    saveExtras();
+  }
+
+  void setBlocks(BlockList value) {
+    _blocks = value;
+    onBlocksChanged?.call();
+    saveExtras();
+  }
+
+  // ---- Replay and Release Radar ----
+  ReplayLog replayLog = ReplayLog();
+  List<CatalogEntity> _releases = const [];
+  bool _releasesLoading = false;
+  List<CatalogEntity> get releases =>
+      [for (final e in _releases) if (!_blocks.blocksEntity(e)) e];
+  bool get releasesLoading => _releasesLoading;
+  Future<List<CatalogEntity>> Function({bool force})? onFindReleases;
+
+  Replay replay(ReplayRange range, {DateTime? from, DateTime? to, DateTime? now}) =>
+      replayLog.summary(
+        range,
+        now: now ?? DateTime.now(),
+        from: from,
+        to: to,
+        library: library,
+      );
+
+  Future<void> refreshReleases({bool force = false}) async {
+    final find = onFindReleases;
+    if (find == null || _releasesLoading) return;
+    _releasesLoading = true;
+    notifyListeners();
+    try {
+      _releases = await find(force: force);
+    } catch (_) {
+      // The ones shown stay.
+    }
+    _releasesLoading = false;
+    notifyListeners();
+  }
+
+  /// Whether the story of the Replay page is open.
+  bool get replayStory => _replayStory;
+  bool _replayStory = false;
+  void setReplayStory(bool value) {
+    _replayStory = value;
+    notifyListeners();
+  }
+
+  // ---- Playlist folders ----
+  /// What the folder sheet is about: a playlist to file, or a folder to edit.
+  String? sheetPlaylist, sheetFolder;
+  PlaylistFolders _folders = PlaylistFolders();
+  PlaylistFolders get folders => _folders;
+  void setFolders(PlaylistFolders value) {
+    _folders = value;
+    saveExtras();
+  }
+
+  void createFolder(String name, {String? playlist}) {
+    final id = 'pf-${DateTime.now().microsecondsSinceEpoch}';
+    var next = _folders.add(id, name);
+    if (playlist != null) next = next.move(playlist, id);
+    setFolders(next);
+  }
+
+  // ---- Smart Downloads ----
+  bool _smartDownloads = false;
+  int _smartCap = smartCaps[1].$1;
+  List<String> _smartRemoved = const [];
+
+  /// Keeps songs liked lately or played often offline, within [smartCap].
+  /// Off until switched on; never touches what the listener downloaded.
+  bool get smartDownloads => _smartDownloads;
+  int get smartCap => _smartCap;
+
+  /// Removed by hand, so not fetched again on Breeze's own account.
+  List<String> get smartRemoved => _smartRemoved;
+
+  /// Host: likes, plays or these settings changed. Null where there are no
+  /// Smart Downloads, as on a TV.
+  void Function()? onSmartChanged;
+
+  void setSmartDownloads(bool value) {
+    _smartDownloads = value;
+    onSmartChanged?.call();
+    saveExtras();
+  }
+
+  void setSmartCap(int bytes) {
+    _smartCap = bytes;
+    onSmartChanged?.call();
+    saveExtras();
+  }
+
+  void skipSmart(String id) {
+    if (_smartRemoved.contains(id)) return;
+    _smartRemoved = List.unmodifiable([id, ..._smartRemoved].take(500));
+    saveExtras();
+  }
+
+  // ---- Credits and chapters ----
+  List<Chapter> _chapters = const [];
+
+  /// Of the song playing on this device; empty for most.
+  List<Chapter> get chapters => _chapters;
+  void setChapters(List<Chapter> value) {
+    if (_chapters.isEmpty && value.isEmpty) return;
+    _chapters = value;
+    notifyListeners();
+  }
+
+  /// Host: who made a song, asked only when its details are opened.
+  Future<Credits> Function(Track track)? onFindCredits;
+
+  // ---- Moving covers ----
+  bool? _movingCovers;
+
+  /// What the listener chose; null until then.
+  bool? get movingCoversChoice => _movingCovers;
+
+  /// Host: how this system plays one. Null where it cannot.
+  MovingCoverView? movingCoverView;
+  Future<File?> Function(Track track)? onFindMovingCover;
+
+  /// Host: the one that is already here, to show it without waiting.
+  File? Function(Track track)? movingCoverKept;
+  void setMovingCovers(bool value) {
+    _movingCovers = value;
+    saveExtras();
+  }
+
+  // ---- Last.fm and ListenBrainz ----
+  /// Set by the host.
+  Scrobbler? scrobbler;
+
+  /// The one the sheet connects.
+  ScrobbleService scrobbleService = ScrobbleService.lastfm;
+  void scrobbleChanged() => notifyListeners();
+
+  /// Host: opens a page in the browser. False when there is none, as on a TV.
+  Future<bool> Function(String url)? onOpenLink;
+  Future<bool> openLink(String url) async => await onOpenLink?.call(url) ?? false;
+
+  // ---- PC only ----
+  String _downloadFolder = '';
+  List<String> _olderDownloadFolders = const [];
+  bool _discord = false;
+
+  /// Where downloads go when the listener chose a folder; empty otherwise.
+  String get downloadFolder => _downloadFolder;
+
+  /// Folders used before, which may still hold songs.
+  List<String> get olderDownloadFolders => _olderDownloadFolders;
+  bool get discordPresence => _discord;
+
+  /// The folder in use now, for Settings. Set by the host.
+  String activeDownloadFolder = '';
+
+  /// Host: asks for a folder. Null on phones.
+  Future<void> Function()? onChooseDownloadFolder;
+  Future<void> Function()? onResetDownloadFolder;
+  void Function()? onDiscordChanged;
+
+  void setDownloadFolder(String path, {required List<String> older}) {
+    _downloadFolder = path;
+    _olderDownloadFolders = List.unmodifiable(older);
+    saveExtras();
+  }
+
+  void setDiscordPresence(bool value) {
+    _discord = value;
+    onDiscordChanged?.call();
+    saveExtras();
+  }
+
+  // ---- Pictures and details ----
+  /// Host: keeps a picture and returns where, or null if cancelled.
+  Future<String?> Function(String name, Uint8List png)? onSaveImage;
+
+  /// Host: puts a picture on the clipboard, or opens the phone's share sheet.
+  /// False when the system has no way to.
+  Future<bool> Function(String name, Uint8List png)? onShareImage;
+  Future<AudioStats> Function()? onAudioStats;
+  Future<List<Track>> Function(Track track)? onFindVersions;
+
+  Json get extrasJson => {
+    'wordLyrics': _wordLyrics,
+    'lyricPeek': _lyricPeek,
+    'romanizeLyrics': _romanizeLyrics,
+    'translateLyrics': _translateLyrics,
+    'skipSegments': _skipSegments,
+    'skipMore': _skipMore,
+    'blockAi': _blockAi,
+    'blocks': _blocks.toJson(),
+    'playlistFolders': _folders.toJson(),
+    'downloadFolder': _downloadFolder,
+    'olderDownloadFolders': _olderDownloadFolders,
+    'discord': _discord,
+    'smartDownloads': _smartDownloads,
+    'movingCovers': ?_movingCovers,
+    'smartCap': _smartCap,
+    'smartRemoved': _smartRemoved,
+  };
+
+  void applyExtras(Json s) {
+    _wordLyrics = s['wordLyrics'] != false;
+    _lyricPeek = s['lyricPeek'] != false;
+    _romanizeLyrics = s['romanizeLyrics'] == true;
+    _translateLyrics = s['translateLyrics'] == true;
+    _skipSegments = s['skipSegments'] != false;
+    _skipMore = s['skipMore'] == true;
+    _blockAi = s['blockAi'] == true;
+    _blocks = BlockList.fromJson(object(s['blocks']));
+    _folders = PlaylistFolders.fromJson(s['playlistFolders']);
+    _downloadFolder = '${s['downloadFolder'] ?? ''}';
+    _olderDownloadFolders = [
+      for (final f in (s['olderDownloadFolders'] as List? ?? const []))
+        if (f is String && f.isNotEmpty) f,
+    ];
+    _discord = s['discord'] == true;
+    _smartDownloads = s['smartDownloads'] == true;
+    _movingCovers = s['movingCovers'] as bool?;
+    final cap = integer(s['smartCap']);
+    _smartCap = smartCaps.any((c) => c.$1 == cap) ? cap : smartCaps[1].$1;
+    _smartRemoved = [
+      for (final id in (s['smartRemoved'] as List? ?? const []))
+        if (id is String) id,
+    ];
+  }
+}
