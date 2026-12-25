@@ -3,9 +3,6 @@ const aboutPortuguese = <String, String>{
   'About': 'Sobre',
   "What's new": 'Novidades',
   'Happy Breeze!': 'Feliz Brisa!',
-  'New Breeze, who dis?': 'Breeze novo na área!',
-  "New Breeze, who dis? See what's new in Settings → About":
-      'Breeze novo na área! Veja as novidades em Configurações → Sobre',
   'We took the whole app apart and rebuilt it from scratch, so it can follow you to every screen you own.':
       'Desmontamos o app inteiro e refizemos do zero, para ele ir com você em todas as suas telas.',
   '{name} · Coming Soon™': '{name} · Em Breve™',

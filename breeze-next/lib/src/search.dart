@@ -1,4 +1,5 @@
 import 'dart:math';
+import 'catalog.dart' show CatalogEntity, EntityKind;
 import 'json.dart';
 import 'lyrics.dart' show foldAccents;
 import 'models.dart';
@@ -13,6 +14,12 @@ const searchRefused =
 final _plays = Expando<int>();
 int playsOf(Track track) => _plays[track] ?? 0;
 void setPlays(Track track, int plays) => _plays[track] = plays;
+
+/// Marked as explicit by the catalogue. Kept like the play counts.
+final _explicit = Expando<bool>();
+bool isExplicit(Track track) =>
+    _explicit[track] ?? track.catalog?['explicit'] == true;
+void setExplicit(Track track) => _explicit[track] = true;
 
 /// `31m plays`, `2.7bn plays`, `829k views` or `291 plays`.
 int parsePlays(String text) {
@@ -51,7 +58,8 @@ final _noise = RegExp(
   caseSensitive: false,
 );
 
-bool _isVideo(Track track) =>
+/// A clip or a filmed performance rather than the song itself.
+bool isMusicVideo(Track track) =>
     track.kind == 'music' && track.catalog?['recordingType'] == 'video';
 
 /// Puts the song someone looks for before its covers. YouTube Music mixes
@@ -78,7 +86,7 @@ List<Track> rankSongs(String query, List<Track> songs, {Track? top}) {
     return x.isNotEmpty && y.isNotEmpty && (x.containsAll(y) || y.containsAll(x));
   }
 
-  final video = top != null && _isVideo(top);
+  final video = top != null && isMusicVideo(top);
 
   final wantsVersion = all.any(_versions.contains);
   bool version(Track s) =>
@@ -107,7 +115,7 @@ List<Track> rankSongs(String query, List<Track> songs, {Track? top}) {
     final name = searchWords(top.title.replaceAll(_noise, '')).join(' ');
     final own = list.indexWhere(
       (s) =>
-          !_isVideo(s) &&
+          !isMusicVideo(s) &&
           sings(s, top) &&
           searchWords(s.title.replaceAll(_noise, '')).join(' ') == name,
     );
@@ -139,6 +147,14 @@ List<Track> rankSongs(String query, List<Track> songs, {Track? top}) {
   }
   return [...same, ...list.where((s) => !same.contains(s))];
 }
+
+/// One filter of the Search page: what was found so far.
+typedef SearchPage = ({
+  List<Object> items,
+  bool loading,
+  bool hasMore,
+  String? error,
+});
 
 /// Something to search for or open while a query is still being typed.
 class SearchSuggestion {
@@ -234,17 +250,22 @@ List<SearchSuggestion> parseSuggestions(Object? page) {
   return out;
 }
 
-/// Earlier searches first, then the catalogue's, without repeats.
+/// Artists first, with their photo; then a few completed words, the earlier
+/// searches among them; then albums and songs. [known] are artists opened
+/// before: they show at once, also without a connection.
 List<SearchSuggestion> mergeSuggestions(
   String query,
   Iterable<String> recent,
   List<SearchSuggestion> found, {
+  Iterable<CatalogEntity> known = const [],
   int max = 8,
 }) {
   final q = searchWords(query).join(' ');
   if (query.trim().isEmpty) {
     return [for (final r in recent.take(max)) SearchSuggestion(r, recent: true)];
   }
+  bool fits(String text) =>
+      q.isNotEmpty && ' ${searchWords(text).join(' ')}'.contains(' $q');
   final seen = {'$q|'};
   final out = <SearchSuggestion>[];
   void add(SearchSuggestion s) {
@@ -253,15 +274,96 @@ List<SearchSuggestion> mergeSuggestions(
     if (seen.add('${words.isEmpty ? s.text : words}|$by')) out.add(s);
   }
 
-  for (final r in recent) {
-    if (q.isNotEmpty && out.length < 2 && ' ${searchWords(r).join(' ')}'.contains(' $q')) {
-      add(SearchSuggestion(r, recent: true));
-    }
+  final artists = [
+    for (final a in known)
+      if (fits(a.title))
+        SearchSuggestion(
+          a.title,
+          kind: 'artist',
+          id: a.id,
+          thumbnail: a.thumbnail,
+        ),
+    ...found.where((s) => s.kind == 'artist' && fits(s.text)),
+  ];
+  // The whole name before a longer one that starts the same.
+  final whole = artists.where((s) => searchWords(s.text).join(' ') == q);
+  for (final s in [...whole, ...artists]) {
+    if (out.length < 3) add(s);
   }
-  // Room for both completed words and pictures.
+  final names = out.length;
+  for (final r in recent) {
+    if (out.length < names + 2 && fits(r)) add(SearchSuggestion(r, recent: true));
+  }
   final words = found.where((s) => s.kind.isEmpty && s.thumbnail.isEmpty);
-  words.take(5).forEach(add);
+  for (final s in words) {
+    if (out.length < names + 3) add(s);
+  }
+  // An artist left over is one whose name does not match, as after a typo.
   found.where((s) => s.kind.isNotEmpty || s.thumbnail.isNotEmpty).forEach(add);
-  words.skip(5).forEach(add);
+  words.forEach(add);
   return out.take(max).toList();
+}
+
+/// One list of songs, artists and albums, the best match first. [best] is the
+/// id of the artist or album the catalogue highlights, if it does. An artist
+/// is only listed when meant: channels that merely share a word are left out.
+List<Object> mixResults(
+  String query,
+  List<Track> tracks,
+  List<CatalogEntity> entities, {
+  String best = '',
+}) {
+  final asked = searchWords(query), all = asked.toSet(), q = asked.join(' ');
+  String name(String text) => searchWords(text).join(' ');
+  final singers = [for (final t in tracks.take(8)) ' ${name(t.artist)} '];
+  final artists = [
+    for (final e in entities)
+      if (e.kind == EntityKind.artist)
+        if (name(e.title) case final n
+            when e.id == best ||
+                n == q ||
+                n.isNotEmpty &&
+                    (searchWords(e.title).every(all.contains) ||
+                        singers.any((s) => s.contains(' $n '))))
+          e,
+  ];
+  final exact = artists.where((e) => name(e.title) == q).toList();
+  final albums = [
+    for (final e in entities)
+      if (e.kind == EntityKind.album)
+        if (searchWords(e.title) case final title
+            when e.id == best ||
+                title.isNotEmpty && title.every(all.contains) ||
+                all.isNotEmpty && all.every(title.contains) ||
+                exact.any((a) => ' ${name(e.subtitle)} '.contains(' ${name(a.title)} ')))
+          e,
+  ];
+  final pick =
+      artists.where((e) => e.id == best).firstOrNull ??
+      exact.firstOrNull ??
+      albums.where((e) => e.id == best).firstOrNull;
+  // A song called exactly that wins over an album the same name.
+  final song = tracks.firstOrNull;
+  final lead =
+      pick != null &&
+          pick.kind == EntityKind.album &&
+          song != null &&
+          name(song.title.replaceAll(_noise, '')) == q
+      ? null
+      : pick;
+  final others = artists.where((e) => e != lead).take(2).toList();
+  final named = albums.where((e) => name(e.title) == q);
+  final records = {
+    ...named,
+    ...albums,
+  }.where((e) => e != lead).take(4).toList();
+  return [
+    ?lead,
+    if (lead == null) ...tracks.take(1),
+    if (lead?.kind != EntityKind.artist) ...others,
+    ...tracks.skip(lead == null ? 1 : 0).take(lead == null ? 3 : 4),
+    ...records,
+    if (lead?.kind == EntityKind.artist) ...others,
+    ...tracks.skip(4),
+  ];
 }

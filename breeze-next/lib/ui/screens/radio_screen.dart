@@ -10,6 +10,7 @@ import '../components/context_menu.dart';
 import '../components/genre_card.dart';
 import '../components/phone_header.dart';
 import '../components/station_widgets.dart';
+import '../i18n/genre_names.dart';
 import '../i18n/i18n.dart';
 import '../state/breeze_scope.dart';
 import '../state/radio_state.dart';
@@ -184,7 +185,7 @@ class _BreezeRadioScreenState extends State<BreezeRadioScreen> {
     final title = name.isNotEmpty
         ? t('Stations named “{name}”', {'name': name})
         : tag != null
-        ? '${t(tag)} · $where'
+        ? '${genreName(tag)} · $where'
         : everywhere
         ? t('Top worldwide')
         : t('Top in {country}', {'country': where});
@@ -307,7 +308,7 @@ class _BreezeRadioScreenState extends State<BreezeRadioScreen> {
                 final (id, label) = radioTags[i];
                 return GenreTile(
                   id: 'radio-card-$id',
-                  title: t(label),
+                  title: genreName(label),
                   art: genreArt(label),
                   onTap: () => ui.setRadioTag(id),
                 );
@@ -343,7 +344,7 @@ class _BreezeRadioScreenState extends State<BreezeRadioScreen> {
     final title = name.isNotEmpty
         ? t('Stations named “{name}”', {'name': name})
         : tag != null
-        ? '${t(tag)} · $where'
+        ? '${genreName(tag)} · $where'
         : ui.radioCountry == BreezeRadio.world
         ? t('Top stations worldwide')
         : t('Top stations in {country}', {'country': where});

@@ -420,6 +420,23 @@ void main() {
         'G522 Gaming Headset',
       );
       expect(pulseOutput(const [], 's'), isNull);
+      Json port(String name, String availability) => {
+        'name': name,
+        'active_port': 'p',
+        'ports': [
+          {'name': 'other', 'availability': 'not available'},
+          {'name': 'p', 'availability': availability},
+        ],
+      };
+      expect(
+        unpluggedSinks([
+          port('hdmi', 'not available'),
+          port('speaker', 'availability unknown'),
+          port('tv', 'available'),
+          {'name': 'virtual', 'ports': <Object>[]},
+        ]),
+        {'hdmi'},
+      );
     });
 
     test('Windows', () {

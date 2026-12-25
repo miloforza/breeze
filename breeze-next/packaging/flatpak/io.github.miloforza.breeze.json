@@ -1,0 +1,36 @@
+{
+  "id": "io.github.miloforza.breeze",
+  "runtime": "org.gnome.Platform",
+  "runtime-version": "51",
+  "sdk": "org.gnome.Sdk",
+  "command": "breeze-desktop",
+  "finish-args": [
+    "--share=network",
+    "--share=ipc",
+    "--socket=wayland",
+    "--socket=fallback-x11",
+    "--socket=pulseaudio",
+    "--metadata=Context=devices=dri;input;",
+    "--filesystem=xdg-download",
+    "--filesystem=xdg-run/discord-ipc-0",
+    "--filesystem=xdg-run/app/com.discordapp.Discord",
+    "--own-name=org.mpris.MediaPlayer2.breeze",
+    "--talk-name=org.freedesktop.secrets"
+  ],
+  "modules": [
+    {
+      "name": "breeze",
+      "buildsystem": "simple",
+      "build-options": { "strip": false, "no-debuginfo": true },
+      "build-commands": [
+        "mkdir -p /app/breeze",
+        "cp -a app/. /app/breeze/",
+        "install -Dm755 start.sh /app/bin/breeze-desktop",
+        "install -Dm644 app.desktop /app/share/applications/io.github.miloforza.breeze.desktop",
+        "install -Dm644 app.png /app/share/icons/hicolor/512x512/apps/io.github.miloforza.breeze.png",
+        "install -Dm644 metainfo.xml /app/share/metainfo/io.github.miloforza.breeze.metainfo.xml"
+      ],
+      "sources": [{ "type": "dir", "path": "source" }]
+    }
+  ]
+}

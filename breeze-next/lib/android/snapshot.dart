@@ -1,4 +1,4 @@
-import '../src/catalog.dart' show largeArt;
+import '../src/catalog.dart' show largeArt, videoStill;
 import '../src/models.dart';
 import '../src/playback.dart';
 import '../ui/state/ui_controller.dart';
@@ -19,8 +19,11 @@ Map<String, Object?> hostSnapshot(BreezeUiController ui) {
     'title': track.title,
     'artist': ui.nowArtist,
     'album': album is Map ? '${album['title'] ?? ''}' : '',
-    // It fills the lock screen; widgets make it smaller themselves.
-    'artwork': largeArt(track.thumbnail, 1080),
+    // It fills the lock screen; widgets make it smaller themselves. A video's
+    // usual still is small and has black bars, so the sharp one is asked for.
+    'artwork':
+        videoStill(track.thumbnail, small: false) ??
+        largeArt(track.thumbnail, 1080),
     'podcast': podcast,
     'intent': state.playIntent,
     'playing': state.phase == Phase.playing,

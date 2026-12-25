@@ -6,6 +6,7 @@ import '../../src/lyrics.dart' show foldAccents;
 import '../../src/json.dart';
 import '../../src/models.dart';
 import '../../src/radio.dart';
+import '../i18n/genre_names.dart';
 import '../i18n/i18n.dart';
 import '../state/breeze_scope.dart';
 import '../state/radio_state.dart';
@@ -376,7 +377,7 @@ class StationGenreMenu extends StatelessWidget {
       options: [
         (value: '', label: t('All genres'), id: 'radio-genre-all'),
         for (final (id, name) in radioTags)
-          (value: id, label: t(name), id: 'radio-genre-$id'),
+          (value: id, label: genreName(name), id: 'radio-genre-$id'),
       ],
       selected: ui.radioTag,
       onSelected: ui.setRadioTag,

@@ -4,6 +4,7 @@ import '../../src/catalog.dart';
 import '../../src/models.dart';
 import '../components/catalog_widgets.dart';
 import '../components/genre_card.dart';
+import '../i18n/genre_names.dart';
 import '../i18n/i18n.dart';
 import '../state/breeze_scope.dart';
 import '../theme/tokens.dart';
@@ -175,7 +176,7 @@ class BreezeDetailScreen extends StatelessWidget {
       children.addAll([
         _Header(
           entity: view.entity,
-          title: view.entity.title,
+          title: genreName(view.entity.title),
           subtitle: t('Genres'),
           thumbnail: '',
           wide: wide,

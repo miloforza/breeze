@@ -256,6 +256,7 @@ void main() {
               },
               '/v1/devices/ticket' => {
                 'wsUrl': 'wss://relay.example/path?ticket=abc%2Bdef',
+                'deviceId': 'sign-in',
               },
               _ => {'code': 'ABC234'},
             },
@@ -280,6 +281,7 @@ void main() {
         (await cloud.ticket()).toString(),
         'wss://relay.example/path?ticket=abc%2Bdef',
       );
+      expect(cloud.relayId, 'sign-in');
       expect(calls.last.headers['Authorization'], 'Bearer a');
       expect(calls.last.data, {});
       await cloud.createRoom();

@@ -295,8 +295,16 @@ class BreezeSettingsScreen extends StatelessWidget {
           choice<String>(
             t('Audio output'),
             'settings-output',
-            [for (final d in ui.availableDevices) (d, d)],
-            ui.activeDeviceName,
+            [
+              for (final d in ui.outputChoices)
+                (
+                  d,
+                  d == 'This Device' && ui.systemDevice.isNotEmpty
+                      ? '${ui.systemDevice} · ${t('System default')}'
+                      : ui.outputName(d),
+                ),
+            ],
+            ui.chosenOutput,
             ui.selectDevice,
           ),
           option(
@@ -516,7 +524,7 @@ class BreezeSettingsScreen extends StatelessWidget {
         Center(
           child: Text(
             ui.phone == null
-                ? 'Breeze Next 0.1.14-beta.1'
+                ? 'Breeze Next 0.1.15-beta.1'
                 : '${ui.phone!.appName} ${ui.phone!.version}',
             style: TextStyle(color: palette.inkMuted, fontSize: 12),
           ),

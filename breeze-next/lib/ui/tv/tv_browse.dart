@@ -4,6 +4,7 @@ import '../../src/catalog.dart';
 import '../../src/models.dart';
 import '../components/artwork_box.dart';
 import '../components/genre_card.dart';
+import '../i18n/genre_names.dart';
 import '../i18n/i18n.dart';
 import '../shells/tv_shell.dart';
 import '../state/breeze_scope.dart';
@@ -262,7 +263,7 @@ class _TvHomeState extends State<TvHome> {
           count: ui.genres.length,
           card: (_, i) => TvTopic(
             key: ValueKey('tv-genre-${ui.genres[i].title}'),
-            title: ui.genres[i].title,
+            title: genreName(ui.genres[i].title),
             art: genreArt(ui.genres[i].title),
             color: topicColor(ui.genres[i], i),
             onSelect: () => ui.openEntity(ui.genres[i]),
@@ -370,6 +371,7 @@ class TvDetail extends StatelessWidget {
     var title = entity.title, subtitle = entity.subtitle;
     var thumbnail = entity.thumbnail, tracks = const <Track>[];
     var numbered = false, save = false;
+    if (entity.kind == EntityKind.genre) title = genreName(title);
     final anime = entity.id == animeGenre.id;
     CatalogEntity? artist;
     Iterable<CatalogSection> sections = const [];

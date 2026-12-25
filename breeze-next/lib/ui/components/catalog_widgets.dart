@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../src/catalog.dart';
 import '../../src/models.dart';
 import '../../src/search.dart' show searchRefused;
+import '../i18n/genre_names.dart';
 import '../i18n/i18n.dart';
 import '../state/breeze_scope.dart';
 import '../theme/ambient_tint.dart';
@@ -44,7 +45,7 @@ class EntityArtwork extends StatelessWidget {
       padding: EdgeInsets.all(size * 0.08),
       child: entity.kind == EntityKind.genre
           ? Text(
-              entity.title,
+              genreName(entity.title),
               maxLines: 2,
               style: TextStyle(
                 color: Colors.white,
@@ -54,12 +55,18 @@ class EntityArtwork extends StatelessWidget {
             )
           : null,
     );
-    final thumb = largeArt(entity.thumbnail);
+    // A row in a list needs no large picture.
+    final small = size <= 60;
+    final thumb = largeArt(entity.thumbnail, small ? 180 : 544);
     final visual = loadNetworkImage && thumb.startsWith('https://')
         ? Image.network(
             thumb,
             fit: BoxFit.cover,
+            cacheHeight: small ? 180 : null,
             filterQuality: FilterQuality.medium,
+            // Never an empty hole while it loads.
+            frameBuilder: (_, child, frame, _) =>
+                frame == null ? fallback : child,
             errorBuilder: (_, _, _) => fallback,
           )
         : fallback;

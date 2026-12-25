@@ -90,6 +90,8 @@ class OldAppImport {
       ..._names(old.web),
       if (_recent(saved) case final recent when recent.isNotEmpty)
         'recentSearches': recent,
+      if (_artists(old.web) case final known when known.isNotEmpty)
+        'knownArtists': known,
       // Someone who already used the new app keeps what they set there.
       ...chosen,
     };
@@ -290,6 +292,24 @@ class OldAppImport {
     return {
       if (name is String && name.trim().isNotEmpty) 'profileName': name.trim(),
     };
+  }
+
+  /// Artists opened before, which Search finds without a connection.
+  List<Json> _artists(Map<String, String> web) {
+    try {
+      final saved = jsonDecode(web['breeze.knownArtists.v1'] ?? '[]');
+      return [
+        for (final a in rows(saved).take(200))
+          if (a['id'] is String && a['title'] is String)
+            {
+              'id': a['id'],
+              'title': a['title'],
+              'thumbnail': '${a['thumbnail'] ?? ''}',
+            },
+      ];
+    } on FormatException {
+      return const [];
+    }
   }
 
   List<String> _recent(Json old) {

@@ -1445,10 +1445,14 @@ class _PlayOnSheetContent extends StatelessWidget {
               ],
             ),
           ),
-        for (final device in ui.availableDevices) ...[
+        for (final device in ui.outputChoices) ...[
           _DeviceVolumeRow(
             device: device,
-            active: ui.remote == null && ui.activeDeviceName == device,
+            name: ui.outputName(device),
+            note: device == 'This Device' && ui.systemDevice.isNotEmpty
+                ? t('System default')
+                : '',
+            active: ui.remote == null && ui.chosenOutput == device,
             volume: ui.localVolume,
             palette: palette,
             onSelect: () {
@@ -1671,7 +1675,7 @@ class _RemoteVolumeState extends State<_RemoteVolume> {
 }
 
 class _DeviceVolumeRow extends StatelessWidget {
-  final String device;
+  final String device, name, note;
   final bool active;
   final double volume;
   final BreezePalette palette;
@@ -1680,6 +1684,8 @@ class _DeviceVolumeRow extends StatelessWidget {
 
   const _DeviceVolumeRow({
     required this.device,
+    required this.name,
+    required this.note,
     required this.active,
     required this.volume,
     required this.palette,
@@ -1706,6 +1712,7 @@ class _DeviceVolumeRow extends StatelessWidget {
             borderRadius: BorderRadius.circular(14),
           ),
           child: Stack(
+            alignment: AlignmentDirectional.centerStart,
             children: [
               if (active)
                 FractionallySizedBox(
@@ -1720,14 +1727,16 @@ class _DeviceVolumeRow extends StatelessWidget {
                 child: Row(
                   children: [
                     Icon(
-                      _deviceIcon(device),
+                      _deviceIcon(name == t(device) ? device : name),
                       size: 19,
                       color: active ? palette.accent : palette.ink,
                     ),
                     const SizedBox(width: 10),
                     Expanded(
                       child: Text(
-                        t(device),
+                        name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           color: palette.ink,
                           fontSize: 13.5,
@@ -1735,6 +1744,17 @@ class _DeviceVolumeRow extends StatelessWidget {
                         ),
                       ),
                     ),
+                    if (note.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        child: Text(
+                          note,
+                          style: TextStyle(
+                            color: palette.inkMuted,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ),
                     if (active)
                       Icon(
                         Icons.check_rounded,

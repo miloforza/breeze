@@ -159,7 +159,7 @@ jobs:
           pattern: desktop-*
           path: in
 
-      - name: Verify all five release assets
+      - name: Verify all six release assets
         shell: bash
         run: |
           set -euo pipefail
@@ -168,6 +168,7 @@ jobs:
           mkdir out
           cp "in/desktop-linux/Breeze-$version-linux-x86_64."{tar.gz,AppImage} \
             "in/desktop-linux/breeze-desktop-$version-1.x86_64.rpm" \
+            "in/desktop-linux/breeze-desktop_${version}_amd64.deb" \
             "in/desktop-windows/Breeze-$version-windows-x64"{.zip,-setup.exe} out/
           cat in/desktop-{linux,windows}/SHA256SUMS.txt | sort > expected.txt
           cd out

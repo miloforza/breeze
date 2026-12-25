@@ -60,8 +60,11 @@ void _release(_Object o) {
 }
 
 /// The default playback device, or the one with [id], from Windows Core Audio.
-/// Null when there is none.
-AudioOutput? windowsOutput([String? id]) => using((arena) {
+/// Null when there is none. [named] gets its full name.
+AudioOutput? windowsOutput([
+  String? id,
+  void Function(String name)? named,
+]) => using((arena) {
   final ole = DynamicLibrary.open('ole32.dll');
   // Harmless when Flutter has already set COM up on this thread.
   ole.lookupFunction<
@@ -179,6 +182,7 @@ AudioOutput? windowsOutput([String? id]) => using((arena) {
             ? Pointer<Utf16>.fromAddress(v.value).toDartString()
             : null) ??
         '';
+    named?.call(name);
     return describeWindowsOutput(name, form);
   } finally {
     _release(store);

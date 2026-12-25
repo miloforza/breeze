@@ -58,6 +58,8 @@ class PlayOnRelay {
       ..onStopRemote = stop;
   }
 
+  bool _isMe(Object? id) => id == cloud.relayId || id == cloud.deviceId;
+
   static int get _now => DateTime.now().millisecondsSinceEpoch;
 
   Player get _player => container.read(playerProvider);
@@ -207,7 +209,7 @@ class PlayOnRelay {
         roster.receive(msg, _now);
         ui.setRemoteDevices([
           for (final d in roster.devices)
-            if (d['deviceId'] != cloud.deviceId && d['online'] != false) d,
+            if (!_isMe(d['deviceId']) && d['online'] != false) d,
         ]);
         if (_target.isEmpty) return;
         if (_device(_target) == null) return _disconnected();
@@ -224,7 +226,7 @@ class PlayOnRelay {
       case 'yield':
         // Another device took over: this one goes quiet and follows it.
         final to = '${msg['toDeviceId'] ?? ''}';
-        if (to == cloud.deviceId) return;
+        if (_isMe(to)) return;
         unawaited(_player.setPlaying(false));
         if (to.isEmpty || to == _target || ui.togetherActive) return;
         _follow(to);

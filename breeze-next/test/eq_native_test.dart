@@ -81,6 +81,7 @@ void main() {
     final dir = await Directory.systemTemp.createTemp('breeze-eq-');
     addTearDown(() => dir.delete(recursive: true));
     final tone = await File('${dir.path}/in.wav').writeAsBytes(_wav(2));
+    const settle = Duration(milliseconds: 500);
     const flat = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
 
     Future<List<double>> play(
@@ -107,6 +108,9 @@ void main() {
           .timeout(const Duration(seconds: 20));
       await player.open(mk.Media(tone.uri.toString()));
       await over;
+      // Closing in the very moment a song ends can cut what is still on its
+      // way out. Breeze keeps its players, so the test gives it a moment too.
+      await Future<void>.delayed(settle);
       await player.dispose();
       // The player closes the file a moment later; until then its end is
       // missing. A song must not lose its ending either: all of it has to come.

@@ -23,6 +23,29 @@ abstract class OutputWatcher {
   /// system's own choice.
   String? device;
 
+  /// What the system itself plays through: its id, or its full name, as
+  /// libmpv lists them. Empty while unknown.
+  String get systemId => _systemId;
+  String get systemName => _systemName;
+  String _systemId = '', _systemName = '';
+
+  /// Ids of outputs with nothing plugged in, such as an unused HDMI port.
+  Set<String> get unplugged => _unplugged;
+  Set<String> _unplugged = const {};
+
+  /// Called when any of these changed.
+  void Function()? onSystem;
+
+  void _system({String id = '', String name = '', Set<String> off = const {}}) {
+    if (id == _systemId && name == _systemName && setEquals(off, _unplugged)) {
+      return;
+    }
+    _systemId = id;
+    _systemName = name;
+    _unplugged = off;
+    onSystem?.call();
+  }
+
   Future<void> start();
 
   /// Looks again now, for example after [device] changed.
@@ -84,12 +107,15 @@ class PulseOutputWatcher extends OutputWatcher {
   Future<void> refresh() async {
     try {
       final sinks = await _pactl(['-f', 'json', 'list', 'sinks']);
+      final own = (await _pactl(['get-default-sink']))?.trim();
       final chosen = device;
       final name = chosen == null || !chosen.contains('/')
-          ? await _pactl(['get-default-sink'])
+          ? own
           : chosen.substring(chosen.indexOf('/') + 1);
-      if (_stopped || sinks == null || name == null) return;
-      onOutput(pulseOutput(jsonDecode(sinks), name.trim()));
+      if (_stopped || sinks == null) return;
+      final all = jsonDecode(sinks);
+      _system(id: own ?? '', off: unpluggedSinks(all));
+      if (name != null) onOutput(pulseOutput(all, name));
     } catch (_) {
       // Ask again at the next change.
     }
@@ -102,6 +128,18 @@ class PulseOutputWatcher extends OutputWatcher {
     _events?.kill();
   }
 }
+
+/// The sinks whose socket is empty. Many cannot tell; those count as plugged in.
+@visibleForTesting
+Set<String> unpluggedSinks(Object? sinks) => {
+  for (final sink in rows(sinks))
+    if (rows(sink['ports']).any(
+      (p) =>
+          p['name'] == sink['active_port'] &&
+          p['availability'] == 'not available',
+    ))
+      '${sink['name']}',
+};
 
 /// Reads `pactl -f json list sinks`.
 @visibleForTesting
@@ -153,12 +191,13 @@ class WindowsOutputWatcher extends OutputWatcher {
   Future<void> refresh() async {
     try {
       final chosen = device;
+      var name = '';
+      final own = windowsOutput(null, (n) => name = n);
+      _system(name: name);
       onOutput(
-        windowsOutput(
-          chosen != null && chosen.startsWith('wasapi/')
-              ? '{0.0.0.00000000}.${chosen.substring(7)}'
-              : null,
-        ),
+        chosen != null && chosen.startsWith('wasapi/')
+            ? windowsOutput('{0.0.0.00000000}.${chosen.substring(7)}')
+            : own,
       );
     } catch (_) {
       stop();

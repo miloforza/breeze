@@ -196,6 +196,12 @@ class BreezeUiController extends ChangeNotifier
   final Map<String, Download> _downloads = {};
   final Map<String, String> _downloadProblems = {};
   final List<String> _recentSearches = [];
+
+  /// Songs, artists, albums and playlists opened from Search, latest first.
+  final List<Object> _recentOpened = [];
+
+  /// Artists opened anywhere, latest first. Only on this device.
+  final List<CatalogEntity> _knownArtists = [];
   Lyrics? _lyrics;
   double _lyricsDelaySec = 0;
 
@@ -208,6 +214,9 @@ class BreezeUiController extends ChangeNotifier
   bool _homeLoading = false;
   String? _homeError;
   List<CatalogEntity> _searchEntities = const [];
+  String _searchBest = '', _resultsFor = '';
+  List<Object>? _mixed;
+  final Map<String, SearchPage> _filterPages = {};
   bool _searchLoading = false;
   String? _searchError;
   final List<DetailView> _details = [];
@@ -264,6 +273,9 @@ class BreezeUiController extends ChangeNotifier
 
   /// Optional external hooks wired by host apps (Desktop / Android / Tests).
   Future<void> Function(String query, Scope scope)? onCatalogSearch;
+
+  /// Fills [filterPage]; with `more` its next part.
+  Future<void> Function(String query, String filter, bool more)? onSearchFilter;
 
   /// Asks the catalogue what a half-typed search may become.
   Future<List<SearchSuggestion>> Function(String query, CancelToken token)?
@@ -614,6 +626,30 @@ class BreezeUiController extends ChangeNotifier
   bool get togetherActive => _togetherActive;
   int get togetherCount => _togetherCount;
   String get activeDeviceName => _activeDeviceName;
+
+  /// What `This Device`, the system's own choice, plays through right now.
+  /// Empty where the system does not tell.
+  String get systemDevice => _systemDevice;
+  String _systemDevice = '';
+
+  /// The outputs to choose from, each once: `This Device` stands for
+  /// [systemDevice].
+  List<String> get outputChoices => [
+    for (final d in _availableDevices)
+      if (_systemDevice.isEmpty || d != _systemDevice) d,
+  ];
+
+  /// The one of [outputChoices] in use.
+  String get chosenOutput =>
+      _systemDevice.isNotEmpty && _activeDeviceName == _systemDevice
+      ? 'This Device'
+      : _activeDeviceName;
+
+  /// How [device] is called on screen.
+  String outputName(String device) =>
+      device == 'This Device' && _systemDevice.isNotEmpty
+      ? _systemDevice
+      : i18n.t(device);
   List<String> get availableDevices => List.unmodifiable(_availableDevices);
 
   bool isDownloaded(String trackId) => _downloadedIds.contains(trackId);
@@ -821,7 +857,9 @@ class BreezeUiController extends ChangeNotifier
       // back from an album or Now Playing does not pass here.
       _searchVisits++;
       _searchWaits = true;
-      updateSearch(scroll: 0);
+      final idle = _searchOpen && searchState.query.trim().isEmpty;
+      _searchOpen = false;
+      updateSearch(scroll: 0, scope: idle ? Scope.catalog : null);
       if (_route == value) return notifyListeners();
     }
     if (_route == value) return;
@@ -874,6 +912,30 @@ class BreezeUiController extends ChangeNotifier
     notifyListeners();
   }
 
+  bool _searchOpen = false;
+
+  /// The bar was pressed: with nothing typed yet, the page offers what was
+  /// searched for before instead of the genres.
+  bool get searchOpen => _searchOpen;
+  void openSearchBar() {
+    if (_searchOpen) return;
+    _searchOpen = true;
+    notifyListeners();
+  }
+
+  /// Back to the genres, with an empty bar.
+  void closeSearchBar() {
+    _searchOpen = false;
+    clearSuggestions();
+    updateSearch(
+      query: '',
+      scope: Scope.catalog,
+      clearSelection: true,
+      scroll: 0,
+    );
+    notifyListeners();
+  }
+
   // ---- Search state preservation (zero-loss round trip) ----
   void updateSearch({
     String? query,
@@ -884,6 +946,11 @@ class BreezeUiController extends ChangeNotifier
     String? filter,
   }) {
     final current = searchState;
+    // Other words start at the top results again.
+    if (query != null && query.trim() != current.query.trim()) {
+      filter ??= '';
+      _filterPages.clear();
+    }
     container
         .read(searchProvider.notifier)
         .preserve(
@@ -934,8 +1001,83 @@ class BreezeUiController extends ChangeNotifier
       onSearchMore != null &&
       searchState.scope == Scope.catalog;
 
+  /// What [searchFilter] can be; empty for the top results.
+  static const searchFilters = [
+    '', 'songs', 'artists', 'albums', 'playlists', 'videos', //
+  ];
+  String get searchFilter =>
+      searchState.scope == Scope.catalog ? searchState.filter : '';
+
+  /// Songs are part of every search; the others are asked for when chosen.
+  static bool _ownPage(String filter) => filter.isNotEmpty && filter != 'songs';
+
+  SearchPage? filterPage(String filter) => _filterPages[filter];
+
+  void setSearchFilter(String filter) {
+    clearSuggestions();
+    updateSearch(filter: filter, scroll: 0);
+    final page = _filterPages[filter];
+    if (_ownPage(filter) && (page == null || page.error != null)) {
+      _askFilter(filter);
+    }
+  }
+
+  void _askFilter(String filter, {bool more = false}) {
+    final query = searchState.query.trim(), ask = onSearchFilter;
+    if (query.isEmpty || ask == null) return;
+    _filterPages[filter] = (
+      items: _filterPages[filter]?.items ?? const [],
+      loading: true,
+      hasMore: false,
+      error: null,
+    );
+    notifyListeners();
+    unawaited(ask(query, filter, more));
+  }
+
+  /// The answer to [onSearchFilter], unless something else is searched by now.
+  void setFilterResults(
+    String query,
+    String filter,
+    List<Object> items, {
+    bool hasMore = false,
+    String? error,
+  }) {
+    if (searchState.query.trim() != query) return;
+    _filterPages[filter] = (
+      items: items,
+      loading: false,
+      hasMore: hasMore,
+      error: error,
+    );
+    notifyListeners();
+  }
+
+  /// What the Search page lists: [Track]s and [CatalogEntity]s.
+  List<Object> searchItems() {
+    final filter = searchFilter;
+    if (searchState.scope == Scope.library || onCatalogSearch == null) {
+      return filteredSearchResults();
+    }
+    if (_ownPage(filter)) return _filterPages[filter]?.items ?? const [];
+    if (filter == 'songs') {
+      return [for (final t in _catalogTracks) if (!isMusicVideo(t)) t];
+    }
+    return _mixed ??= mixResults(
+      _resultsFor,
+      _catalogTracks,
+      _searchEntities,
+      best: _searchBest,
+    );
+  }
+
   /// Called near the end of the list, as often as it scrolls.
   void searchMore() {
+    final filter = searchFilter;
+    if (_ownPage(filter)) {
+      if (_filterPages[filter]?.hasMore ?? false) _askFilter(filter, more: true);
+      return;
+    }
     if (!searchHasMore || _searchingMore || _searchLoading) return;
     _searchingMore = true;
     unawaited(onSearchMore!().whenComplete(() => _searchingMore = false));
@@ -948,6 +1090,7 @@ class BreezeUiController extends ChangeNotifier
       for (final t in tracks)
         if (known.add(t.id)) t,
     ];
+    _mixed = null;
     _searchHasMore = hasMore;
     notifyListeners();
   }
@@ -959,17 +1102,20 @@ class BreezeUiController extends ChangeNotifier
   /// What the words being typed may become. Empty once something was chosen.
   List<SearchSuggestion> get suggestions => _suggestions;
 
-  /// Earlier searches answer at once, the catalogue a moment later. Nothing
-  /// typed yet: only the earlier searches.
+  /// Earlier searches and artists answer at once, the catalogue a moment
+  /// later. Nothing typed yet: the page itself shows what came before.
   void suggestFor(String query) {
     _suggestTimer?.cancel();
     _suggestToken.cancel();
     final asked = query.trim();
-    if (searchState.scope == Scope.library ||
+    if (asked.isEmpty ||
+        searchState.scope == Scope.library ||
         RegExp(r'^(?:https?://|www\.|youtu\.be/)').hasMatch(asked)) {
       return clearSuggestions();
     }
-    _suggestions = mergeSuggestions(asked, _recentSearches, const []);
+    List<SearchSuggestion> merged(List<SearchSuggestion> found) =>
+        mergeSuggestions(asked, _recentSearches, found, known: _knownArtists);
+    _suggestions = merged(const []);
     notifyListeners();
     final ask = onSuggest;
     if (ask == null || asked.length < 2) return;
@@ -978,7 +1124,7 @@ class BreezeUiController extends ChangeNotifier
       try {
         final found = await ask(asked, token);
         if (token.isCancelled) return;
-        _suggestions = mergeSuggestions(asked, _recentSearches, found);
+        _suggestions = merged(found);
         notifyListeners();
       } catch (_) {
         // Earlier searches stay; typing on asks again.
@@ -1036,8 +1182,65 @@ class BreezeUiController extends ChangeNotifier
     _settingsChanged();
   }
 
+  List<Object> get recentOpened => List.unmodifiable(_recentOpened);
+
+  static String _idOf(Object item) => switch (item) {
+    Track(:final id) => id,
+    CatalogEntity(:final id) => id,
+    _ => '',
+  };
+
+  /// A [Track] or [CatalogEntity] chosen on the Search page.
+  void recordOpened(Object item) {
+    final id = _idOf(item);
+    if (id.isEmpty || item is Track && item.live) return;
+    _recentOpened
+      ..removeWhere((o) => _idOf(o) == id)
+      ..insert(0, item);
+    if (_recentOpened.length > 20) _recentOpened.length = 20;
+    _settingsChanged();
+  }
+
+  void removeOpened(Object item) {
+    final id = _idOf(item);
+    _recentOpened.removeWhere((o) => _idOf(o) == id);
+    _settingsChanged();
+  }
+
+  static final _artistId = RegExp(r'^UC[\w-]{22}$');
+
+  /// Remembers an artist for the next time their name is typed.
+  void _rememberArtist(CatalogEntity artist) {
+    final id = artist.id, name = artist.title.trim();
+    if (!_artistId.hasMatch(id) || name.isEmpty) return;
+    final before = _knownArtists.where((a) => a.id == id).firstOrNull;
+    final picture = artist.thumbnail.isNotEmpty
+        ? artist.thumbnail
+        : before?.thumbnail ?? '';
+    if (before != null &&
+        before == _knownArtists.first &&
+        before.title == name &&
+        before.thumbnail == picture) {
+      return;
+    }
+    _knownArtists
+      ..remove(before)
+      ..insert(
+        0,
+        CatalogEntity(
+          id,
+          name,
+          thumbnail: picture,
+          kind: EntityKind.artist,
+        ),
+      );
+    if (_knownArtists.length > 200) _knownArtists.length = 200;
+    _settingsChanged();
+  }
+
   void clearRecentSearches() {
     _recentSearches.clear();
+    _recentOpened.clear();
     _suggestions = [
       for (final s in _suggestions)
         if (!s.recent) s,
@@ -2105,7 +2308,12 @@ class BreezeUiController extends ChangeNotifier
   }
 
   /// Backend → UI: local audio outputs (first entry is the system default).
-  void setAvailableDevices(List<String> devices, {String? active}) {
+  void setAvailableDevices(
+    List<String> devices, {
+    String? active,
+    String system = '',
+  }) {
+    _systemDevice = system;
     _availableDevices
       ..clear()
       ..addAll(devices);
@@ -2247,12 +2455,18 @@ class BreezeUiController extends ChangeNotifier
   void setSearchResults({
     List<Track>? tracks,
     List<CatalogEntity>? entities,
+    String best = '',
     bool loading = false,
     bool hasMore = false,
     String? error,
   }) {
     _searchHasMore = hasMore;
-    if (tracks != null) _catalogTracks = List<Track>.from(tracks);
+    if (tracks != null) {
+      _catalogTracks = List<Track>.from(tracks);
+      _searchBest = best;
+      _resultsFor = searchState.query;
+    }
+    _mixed = null;
     if (entities != null) _searchEntities = entities;
     _searchLoading = loading;
     _searchError = error;
@@ -2267,6 +2481,15 @@ class BreezeUiController extends ChangeNotifier
     final back = _route == BreezeRoute.detail
         ? (_details.lastOrNull?.returnRoute ?? BreezeRoute.home)
         : _route;
+    if (_route == BreezeRoute.search &&
+        const {
+          EntityKind.artist,
+          EntityKind.album,
+          EntityKind.playlist,
+        }.contains(entity.kind)) {
+      recordOpened(entity);
+    }
+    if (entity.kind == EntityKind.artist) _rememberArtist(entity);
     _details.add(DetailView(entity, returnRoute: back));
     _activeSheet = null;
     _contextMenuTrack = null;
@@ -2280,12 +2503,19 @@ class BreezeUiController extends ChangeNotifier
     }
   }
 
-  void showDetail(CatalogEntity entity, Object page) =>
-      _replaceDetail(entity, (d) => DetailView(
-        d.entity,
-        page: page,
-        returnRoute: d.returnRoute,
-      ));
+  void showDetail(CatalogEntity entity, Object page) {
+    // Its photo, where only the name was known.
+    if (page is ArtistPage) {
+      _rememberArtist(
+        CatalogEntity(entity.id, page.name, thumbnail: page.thumbnail),
+      );
+    }
+    _replaceDetail(entity, (d) => DetailView(
+      d.entity,
+      page: page,
+      returnRoute: d.returnRoute,
+    ));
+  }
 
   void failDetail(CatalogEntity entity, Object error) =>
       _replaceDetail(entity, (d) => DetailView(
@@ -2442,7 +2672,7 @@ class BreezeUiController extends ChangeNotifier
   /// Where "Support Breeze" leads.
   String supportPage = breezeSupportPage;
 
-  /// Points to "What's new" once, after the opening, and never again.
+  /// Opens "What's new" by itself once, after the opening, and never again.
   void offerNews() {
     if (_newsSeen >= news) return;
     _newsWaiting = true;
@@ -2451,24 +2681,10 @@ class BreezeUiController extends ChangeNotifier
 
   void _announceNews() {
     _newsTimer?.cancel();
-    _newsTimer = Timer(const Duration(seconds: 2), () {
-      // Not over something else that is said or open.
-      if (_toast != null || _activeSheet != null || _bigPlayerOpen) {
-        return _announceNews();
-      }
-      _newsWaiting = false;
-      _newsSeen = news;
-      showToast(
-        // A remote cannot reach the button.
-        i18n.t(
-          isTv
-              ? "New Breeze, who dis? See what's new in Settings → About"
-              : 'New Breeze, who dis?',
-        ),
-        stays: const Duration(seconds: 8),
-        action: isTv ? null : (label: i18n.t("What's new"), run: openNews),
-      );
-      _settingsChanged();
+    _newsTimer = Timer(const Duration(milliseconds: 600), () {
+      // Not over something else that is open.
+      if (_activeSheet != null || _bigPlayerOpen) return _announceNews();
+      openNews();
     });
   }
 
@@ -2477,6 +2693,22 @@ class BreezeUiController extends ChangeNotifier
     _newsWaiting = false;
     _newsSeen = news;
     openSheet(BreezeSheetType.whatsNew);
+    _settingsChanged();
+  }
+
+  /// Search cards the listener put away, by genre name, or `radio` and
+  /// `anime` for those two.
+  Set<String> get hiddenCards => _hiddenCards;
+  final _hiddenCards = <String>{};
+
+  void setCardHidden(String card, bool hidden) {
+    if (hidden ? _hiddenCards.add(card) : _hiddenCards.remove(card)) {
+      _settingsChanged();
+    }
+  }
+
+  void showHiddenCards() {
+    _hiddenCards.clear();
     _settingsChanged();
   }
 
@@ -2627,7 +2859,11 @@ class BreezeUiController extends ChangeNotifier
         now: DateTime.now().millisecondsSinceEpoch,
       ),
     );
-    if (searches) clearRecentSearches();
+    if (searches) {
+      _knownArtists.clear();
+      clearRecentSearches();
+    }
+    if (interests) showHiddenCards();
     // The queue of a room or another device is not this one's to clear.
     if (listening && _remote == null && (!_togetherActive || _togetherHost)) {
       clearHistory();
@@ -2757,6 +2993,7 @@ class BreezeUiController extends ChangeNotifier
     'musicRegion': _musicRegion,
     'modesChosen': _modesChosen,
     'modes': _enabledModes.toList(),
+    'hiddenCards': _hiddenCards.toList(),
     'likeToDownload': _likeToDownload,
     'wifiOnlyDownloads': _wifiOnlyDownloads,
     'normalizeVolume': _normalizeVolume,
@@ -2767,6 +3004,17 @@ class BreezeUiController extends ChangeNotifier
     'lastOpening': _lastOpening,
     'news': _newsSeen,
     'recentSearches': _recentSearches,
+    'recentOpened': [
+      for (final o in _recentOpened)
+        if (o is Track)
+          {'track': o.toJson()}
+        else if (o is CatalogEntity)
+          {'entity': o.toJson()},
+    ],
+    'knownArtists': [
+      for (final a in _knownArtists)
+        {'id': a.id, 'title': a.title, 'thumbnail': a.thumbnail},
+    ],
     'songSort': _songSort.name,
     'device': _activeDeviceName,
     'profileName': _profileName,
@@ -2877,6 +3125,11 @@ class BreezeUiController extends ChangeNotifier
     i18n.setLanguage(_language, _systemLanguage);
     // Betas kept Categories unlocked for good instead.
     _modesChosen = s['modesChosen'] == true || s['categoriesUnlocked'] == true;
+    if (s['hiddenCards'] case final List cards) {
+      _hiddenCards
+        ..clear()
+        ..addAll(cards.whereType<String>());
+    }
     final modes = s['modes'];
     if (modes is List && modes.isNotEmpty) {
       _enabledModes
@@ -2910,6 +3163,29 @@ class BreezeUiController extends ChangeNotifier
       _recentSearches
         ..clear()
         ..addAll(recent.whereType<String>().take(20));
+    }
+    if (s['recentOpened'] is List) {
+      _recentOpened.clear();
+      for (final o in rows(s['recentOpened']).take(20)) {
+        try {
+          _recentOpened.add(
+            o['track'] is Json
+                ? Track.fromJson(o['track'] as Json)
+                : CatalogEntity.fromJson(object(o['entity'])),
+          );
+        } catch (_) {
+          // One bad entry does not take the others along.
+        }
+      }
+    }
+    if (s['knownArtists'] is List) {
+      _knownArtists
+        ..clear()
+        ..addAll([
+          for (final a in rows(s['knownArtists']).take(200))
+            if (_artistId.hasMatch('${a['id']}') && '${a['title'] ?? ''}' != '')
+              CatalogEntity.fromJson({...a, 'kind': 'artist'}),
+        ]);
     }
     if (s['device'] is String) _activeDeviceName = s['device'] as String;
     if (s['profileName'] is String) {
@@ -3022,6 +3298,12 @@ class BreezeUiController extends ChangeNotifier
     }
     if (_route == BreezeRoute.detail) {
       closeDetail();
+      return true;
+    }
+    if (_route == BreezeRoute.search &&
+        _searchOpen &&
+        searchState.query.isEmpty) {
+      closeSearchBar();
       return true;
     }
     return false;

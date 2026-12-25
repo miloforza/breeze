@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.miloforza.breeze</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>LicenseRef-proprietary=https://github.com/miloforza/breeze</project_license>
+  <name>Breeze</name>
+  <summary>Music player</summary>
+  <developer id="io.github.miloforza"><name>miloforza</name></developer>
+  <description>
+    <p>Breeze plays music, podcasts and live radio, with lyrics, an equalizer and downloads.</p>
+  </description>
+  <launchable type="desktop-id">io.github.miloforza.breeze.desktop</launchable>
+  <url type="homepage">https://github.com/miloforza/breeze</url>
+  <content_rating type="oars-1.1"/>
+  <releases><release version="@VERSION@" date="@DATE@"/></releases>
+</component>

@@ -19,6 +19,9 @@ const filters = {
   'albums': 'Eg-KAQwIABAAGAEgACgAMABqChAEEAUQAxAKEAk%3D',
   'podcasts': 'EgWKAQJQAWoMEA4QChADEAQQCRAF',
   'episodes': 'EgWKAQJIAWoMEA4QChADEAQQCRAF',
+  // By YouTube Music, and by listeners.
+  'playlists': 'EgeKAQQoADgBagwQDhAKEAMQBBAJEAU%3D',
+  'listener playlists': 'Eg-KAQwIABAAGAAgACgBMABqChAEEAUQAxAKEAk%3D',
 };
 
 Iterable<Json> _walk(Object? node, [int depth = 0]) sync* {
@@ -95,7 +98,16 @@ CatalogPage parseCatalog(Json page, String filter, {String? seed}) {
           _find(identity, 'pageType') == 'MUSIC_PAGE_TYPE_USER_CHANNEL')
         continue;
       if (browse.isNotEmpty && seen.add(browse))
-        entities.add({'id': browse, 'title': title, 'thumbnail': image});
+        entities.add({
+          'id': browse,
+          'title': title,
+          'thumbnail': image,
+          // `Album • Artist • 2024`, `Playlist • Someone • 1m views`.
+          'subtitle': [
+            for (final m in [...flex.skip(1), r['subtitle']])
+              if (_text(m).trim() case final about when about.isNotEmpty) about,
+          ].join(' • '),
+        });
       continue;
     }
     if (seen.contains(id)) continue;
@@ -176,6 +188,12 @@ CatalogPage parseCatalog(Json page, String filter, {String? seed}) {
     tracks.add(t);
     final plays = parsePlays(meta.map(_text).join(' • '));
     if (plays > 0) setPlays(t, plays);
+    if (_walk([
+      r['badges'],
+      r['subtitleBadges'],
+    ]).any((j) => j['iconType'] == 'MUSIC_EXPLICIT_BADGE')) {
+      setExplicit(t);
+    }
     if (seed != null && tracks.length >= 50) break;
   }
   return (tracks: tracks, entities: entities, continuation: next);
@@ -554,9 +572,20 @@ class PlaylistPage {
   });
 }
 
-typedef SearchOverview = ({Track? top, List<Json> artists, List<Json> albums});
+/// `best` is the id of the artist or album shown as the top result.
+typedef SearchOverview = ({
+  Track? top,
+  String best,
+  List<Json> artists,
+  List<Json> albums,
+});
 
-const SearchOverview emptyOverview = (top: null, artists: [], albums: []);
+const SearchOverview emptyOverview = (
+  top: null,
+  best: '',
+  artists: [],
+  albums: [],
+);
 
 SearchOverview parseOverview(Json page) {
   final card = parseCatalog(page, 'top');
@@ -576,6 +605,7 @@ SearchOverview parseOverview(Json page) {
   final top = card.tracks.firstOrNull;
   return (
     top: top?.kind == 'music' ? top : null,
+    best: '${first?['id'] ?? ''}',
     artists: of('UC'),
     albums: of('MPRE'),
   );
@@ -724,9 +754,8 @@ Track _withArt(Track t, String art, {Json? album, String? artist}) {
   return Track.fromJson(j);
 }
 
-// Search filters: playlists by YouTube Music, and by listeners.
-const _ownPlaylists = 'EgeKAQQoADgBagwQDhAKEAMQBBAJEAU%3D',
-    _listenerPlaylists = 'Eg-KAQwIABAAGAAgACgBMABqChAEEAUQAxAKEAk%3D';
+final _ownPlaylists = filters['playlists']!,
+    _listenerPlaylists = filters['listener playlists']!;
 
 RegExp _word(String words) =>
     RegExp('\\b(?:$words)\\b', caseSensitive: false);

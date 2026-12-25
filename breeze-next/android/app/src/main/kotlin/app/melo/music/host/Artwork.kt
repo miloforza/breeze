@@ -26,9 +26,17 @@ object Artwork {
         val key = "$maxPx|$source"
         cache.get(key)?.let { return done(it) }
         io.execute {
-            val bitmap = try { decode(read(source), maxPx) } catch (_: Exception) { null }
+            val bitmap = try { decode(readSharpest(source), maxPx) } catch (_: Exception) { null }
             main.post { if (bitmap != null) cache.put(key, bitmap); done(bitmap) }
         }
+    }
+
+    /** Some old videos have no 720p still. */
+    private fun readSharpest(source: String): ByteArray = try {
+        read(source)
+    } catch (e: Exception) {
+        if (!source.contains("/hq720.jpg")) throw e
+        read(source.replace("/hq720.jpg", "/hqdefault.jpg"))
     }
 
     private fun read(source: String): ByteArray {

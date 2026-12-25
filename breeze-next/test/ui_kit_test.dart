@@ -492,6 +492,8 @@ void main() {
     expect(find.byKey(const ValueKey('search-category-tiles')), findsOneWidget);
 
     // Switch scope to Library and search
+    await tester.tap(find.byKey(const ValueKey('search-input')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('search-scope-library')));
     await tester.enterText(find.byKey(const ValueKey('search-input')), 'Remind');
     await tester.pump(const Duration(milliseconds: 50));

@@ -4,6 +4,7 @@ import '../../src/catalog.dart';
 import '../../src/models.dart';
 import '../../src/search.dart';
 import '../components/genre_card.dart';
+import '../i18n/genre_names.dart';
 import '../i18n/i18n.dart';
 import '../shells/tv_shell.dart';
 import '../state/breeze_scope.dart';
@@ -157,7 +158,7 @@ class _TvSearchState extends State<TvSearch> {
       for (final (i, genre) in ui.genres.indexed)
         TvTopic(
           key: ValueKey('tv-search-genre-${genre.title}'),
-          title: genre.title,
+          title: genreName(genre.title),
           art: genreArt(genre.title),
           color: topicColor(genre, i),
           onSelect: () => ui.openEntity(genre),

@@ -5,6 +5,7 @@ import '../../src/models.dart';
 import '../../src/radio.dart';
 import '../components/genre_card.dart';
 import '../components/station_widgets.dart';
+import '../i18n/genre_names.dart';
 import '../i18n/i18n.dart';
 import '../shells/tv_shell.dart';
 import '../state/breeze_scope.dart';
@@ -154,7 +155,7 @@ class _TvRadioState extends State<TvRadio> {
             final (id, label) = radioTags[i];
             return TvTopic(
               key: ValueKey('tv-radio-tag-$id'),
-              title: t(label),
+              title: genreName(label),
               art: genreArt(label),
               color: TvTopic.colors[i % TvTopic.colors.length],
               selected: ui.radioTag == id,
@@ -168,7 +169,7 @@ class _TvRadioState extends State<TvRadio> {
           name.isNotEmpty
               ? t('Stations named “{name}”', {'name': name})
               : tag != null
-              ? '${t(tag)} · $where'
+              ? '${genreName(tag)} · $where'
               : ui.radioCountry == BreezeRadio.world
               ? t('Top stations worldwide')
               : t('Top stations in {country}', {'country': where}),

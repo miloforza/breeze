@@ -7,23 +7,58 @@ import '../../src/lyrics.dart' show foldAccents;
 /// The pictures of `assets/genres` and the colour each one is tinted for.
 /// `design/genre-cards/export.py` reads this list.
 const genreColors = <String, int>{
-  'radio': 0xE8364A, 'chill': 0x7A5AD6, 'christmas': 0xC23A3F,
-  'commute': 0x3F7FC4, 'energize': 0xD98A1E, 'feelgood': 0xC99A14,
-  'focus': 0x2F8F8A, 'gaming': 0x6C5CE0, 'party': 0xD9488F,
-  'romance': 0xD8405F, 'sad': 0x4A78B0, 'sleep': 0x4B51A8,
-  'workout': 0xD85A34, 'african': 0xB9702C, 'arabic': 0x1F8C86,
-  'axe': 0xD07A22, 'blues': 0x2B7A9E, 'indian': 0xC2538A,
-  'funk': 0x3E9A54, 'brpop': 0xDB4F9E, 'brrap': 0x8557C8,
-  'brrock': 0xCB4A3C, 'gospel': 0x8E6A3A, 'classical': 0xA8323E,
-  'country': 0xB0623A, 'dance': 0x7A5CF0, 'decades': 0x2E8FA3,
-  'family': 0xC98436, 'folk': 0x7C8A3A, 'forro': 0xC7452F,
-  'hiphop': 0x5B7FE8, 'indie': 0x5C8F4E, 'jpop': 0xD6577A,
-  'jazz': 0x3F62B8, 'kpop': 0xB056D6, 'latin': 0xD9623B,
-  'metal': 0x5F6B7C, 'mpb': 0x2F9C74, 'pop': 0xE0508C,
-  'soul': 0x9A4FB0, 'reggae': 0x3C9A4A, 'rock': 0xDD6A3C,
-  'samba': 0x2FA36B, 'seasonal': 0xB8434F, 'sertanejo': 0xCF8A2E,
-  'soundtracks': 0x4E68B8, 'synth': 0x2C88C9, 'sports': 0x3B9B5E,
-  'news': 0x4C7396, 'talk': 0x2E9490, 'cd': 0x9058C4, 'hits': 0xD2952A,
+  'radio': 0xE8364A,
+  'chill': 0x7A5AD6,
+  'christmas': 0xC23A3F,
+  'commute': 0x3F7FC4,
+  'energize': 0xD98A1E,
+  'feelgood': 0xC99A14,
+  'focus': 0x2F8F8A,
+  'gaming': 0x6C5CE0,
+  'party': 0xD9488F,
+  'romance': 0xD8405F,
+  'sad': 0x4A78B0,
+  'sleep': 0x4B51A8,
+  'workout': 0xD85A34,
+  'african': 0xB9702C,
+  'arabic': 0x1F8C86,
+  'axe': 0xD07A22,
+  'blues': 0x2B7A9E,
+  'indian': 0xC2538A,
+  'funk': 0x3E9A54,
+  'brpop': 0xDB4F9E,
+  'brrap': 0x8557C8,
+  'brrock': 0xCB4A3C,
+  'gospel': 0x8E6A3A,
+  'classical': 0xA8323E,
+  'country': 0xB0623A,
+  'dance': 0x7A5CF0,
+  'decades': 0x2E8FA3,
+  'family': 0xC98436,
+  'folk': 0x7C8A3A,
+  'forro': 0xC7452F,
+  'hiphop': 0x5B7FE8,
+  'indie': 0x5C8F4E,
+  'jpop': 0xD6577A,
+  'jazz': 0x3F62B8,
+  'kpop': 0xB056D6,
+  'latin': 0xD9623B,
+  'metal': 0x5F6B7C,
+  'mpb': 0x2F9C74,
+  'pop': 0xE0508C,
+  'soul': 0x9A4FB0,
+  'reggae': 0x3C9A4A,
+  'rock': 0xDD6A3C,
+  'samba': 0x2FA36B,
+  'seasonal': 0xB8434F,
+  'sertanejo': 0xCF8A2E,
+  'soundtracks': 0x4E68B8,
+  'synth': 0x2C88C9,
+  'sports': 0x3B9B5E,
+  'news': 0x4C7396,
+  'talk': 0x2E9490,
+  'cd': 0x9058C4,
+  'hits': 0xD2952A,
   'anime': 0xDA447A,
 };
 
@@ -134,7 +169,9 @@ class GenreCard extends StatelessWidget {
       other == null
           ? AssetImage('assets/genres/$usual.webp')
           : MemoryImage(other) as ImageProvider,
-      height: pixels.isFinite ? ((pixels / 60).ceil() * 60).clamp(60, 360) : 360,
+      height: pixels.isFinite
+          ? ((pixels / 60).ceil() * 60).clamp(60, 360)
+          : 360,
     );
   }
 
@@ -204,6 +241,10 @@ class GenreTile extends StatelessWidget {
 
   /// After [hold], much longer than a usual long press.
   final VoidCallback? onHold;
+
+  /// A long press or right-click, with where it happened. Gives way to
+  /// [onHold] for a long press.
+  final ValueChanged<Offset>? onMenu;
   static const hold = Duration(seconds: 5);
   const GenreTile({
     super.key,
@@ -212,6 +253,7 @@ class GenreTile extends StatelessWidget {
     required this.art,
     required this.onTap,
     this.onHold,
+    this.onMenu,
     this.color = const Color(0xFF4A5FC1),
   });
 
@@ -224,22 +266,36 @@ class GenreTile extends StatelessWidget {
         type: MaterialType.transparency,
         child: RawGestureDetector(
           gestures: {
+            // Two types, so that one does not keep the other's duration.
             if (onHold != null)
+              _Hold: GestureRecognizerFactoryWithHandlers<_Hold>(
+                () => _Hold(duration: hold),
+                (it) => it.onLongPress = onHold,
+              )
+            else if (onMenu != null)
               LongPressGestureRecognizer:
                   GestureRecognizerFactoryWithHandlers<
                     LongPressGestureRecognizer
                   >(
-                    () => LongPressGestureRecognizer(duration: hold),
-                    (it) => it.onLongPress = onHold,
+                    LongPressGestureRecognizer.new,
+                    (it) =>
+                        it.onLongPressStart = (d) => onMenu!(d.globalPosition),
                   ),
           },
           child: InkWell(
             key: ValueKey(id),
             onTap: onTap,
+            onSecondaryTapUp: onMenu == null
+                ? null
+                : (d) => onMenu!(d.globalPosition),
             borderRadius: BorderRadius.circular(14),
           ),
         ),
       ),
     ],
   );
+}
+
+class _Hold extends LongPressGestureRecognizer {
+  _Hold({super.duration});
 }

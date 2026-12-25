@@ -72,8 +72,11 @@ mkdir "$work/unpacked"
 diff -qr --no-dereference "$bundle" "$work/unpacked/opt/breeze" --exclude='breeze-desktop*' --exclude=README.txt
 echo 'RPM payload verified'
 
+packaging/linux/deb.sh "$version" "$work/$name.tar.gz" "$work"
+debfile="breeze-desktop_${version}_amd64.deb"
+
 cd "$work"
-files=("$name.tar.gz" "$name.AppImage" "$rpmfile")
+files=("$name.tar.gz" "$name.AppImage" "$rpmfile" "$debfile")
 sha256sum "${files[@]}" > SHA256SUMS.txt
 sha256sum --check --strict SHA256SUMS.txt
 mv "${files[@]}" SHA256SUMS.txt "$out/"

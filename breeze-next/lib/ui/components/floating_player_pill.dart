@@ -449,7 +449,7 @@ class _FloatingPlayerPillState extends State<FloatingPlayerPill> {
                         size: 19,
                         color:
                             ui.remote != null ||
-                                ui.activeDeviceName != 'This Device'
+                                ui.chosenOutput != 'This Device'
                             ? palette.accent
                             : palette.ink,
                       ),

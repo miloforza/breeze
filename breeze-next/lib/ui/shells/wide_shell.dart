@@ -80,7 +80,9 @@ class _BreezeWideShellState extends State<BreezeWideShell> {
   }
 
   void _openSearch() {
-    BreezeScope.of(context).setRoute(BreezeRoute.search);
+    BreezeScope.of(context)
+      ..setRoute(BreezeRoute.search)
+      ..openSearchBar();
     _searchQuiet.value = false;
     _searchFocus.requestFocus();
   }

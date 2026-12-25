@@ -17,6 +17,8 @@ class _Relay implements Cloud {
   @override
   String get deviceId => 'me';
   @override
+  String get relayId => 'my-sign-in';
+  @override
   Future<SocketSession> playOn() => SocketSession.connect(uri);
   @override
   dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
@@ -116,7 +118,7 @@ class _Rig {
     'type': 'devices',
     'activeDeviceId': 'tv',
     'devices': [
-      {'deviceId': 'me', 'deviceName': 'This one', 'online': true},
+      {'deviceId': 'my-sign-in', 'deviceName': 'This one', 'online': true},
       {
         'deviceId': 'tv',
         'deviceName': 'Living room',
@@ -135,6 +137,7 @@ class _Rig {
   Future<void> control() async {
     devices(_playback(2, queue: [1, 2, 3]));
     await until(() => ui.remoteDevices.isNotEmpty);
+    expect(ui.remoteDevices.map((d) => d['deviceId']), ['tv']);
     ui.startRemote('tv');
     expect(ui.remote, isNotNull);
   }
@@ -155,6 +158,8 @@ class _Rooms implements Cloud {
   _Rooms(this.relay);
   @override
   String get deviceId => 'me';
+  @override
+  String get relayId => 'my-sign-in';
   @override
   dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
   @override
@@ -610,6 +615,43 @@ void main() {
       await tester.pumpAndSettle();
       expect(log.skip(1), ['output Galaxy Buds', 'take']);
       expect(ui.remote, isNull);
+    });
+
+    testWidgets('Play On names the system output once', (tester) async {
+      final (ui, log) = await app(tester, const Size(1280, 820));
+      ui
+        ..setAvailableDevices([
+          'This Device',
+          'Speaker',
+          'G522 LIGHTSPEED',
+        ], system: 'G522 LIGHTSPEED')
+        ..openSheet(BreezeSheetType.playOn);
+      await tester.pumpAndSettle();
+      Finder row(String d) => key('playon-device-$d');
+      Finder within(String d, String text) =>
+          find.descendant(of: row(d), matching: find.text(text));
+      expect(row('G522 LIGHTSPEED'), findsNothing);
+      expect(within('This Device', 'G522 LIGHTSPEED'), findsOneWidget);
+      expect(within('This Device', 'System default'), findsOneWidget);
+      expect(
+        tester.getCenter(within('Speaker', 'Speaker')).dy,
+        closeTo(tester.getCenter(row('Speaker')).dy, 1),
+      );
+      // Picked by name before: it is the same output, so the same row.
+      ui.selectDevice('G522 LIGHTSPEED');
+      expect(ui.chosenOutput, 'This Device');
+      // The system moves on, Breeze stays on what was picked.
+      ui.setAvailableDevices([
+        'This Device',
+        'Speaker',
+        'G522 LIGHTSPEED',
+      ], system: 'Speaker');
+      expect(ui.chosenOutput, 'G522 LIGHTSPEED');
+      expect(ui.outputChoices, ['This Device', 'G522 LIGHTSPEED']);
+      await tester.pumpAndSettle();
+      await tester.tap(row('This Device'));
+      await tester.pumpAndSettle();
+      expect(log, contains('output This Device'));
     });
 
     testWidgets('the banner reads well in every theme, glass and language', (tester) async {

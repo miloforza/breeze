@@ -1,134 +1,172 @@
-<p align="center"><img src="readme-media/soundwave.gif" width="210" alt="Soundwave opening animation with two waves forming the Breeze logo"></p>
+<p align="center"><img src="readme-media/banner.webp" width="100%" alt="breeze. One more song. Then maybe the whole discography."></p>
 
-<h1 align="center">Breeze</h1>
+<p align="center"><b>English</b> · <a href="README.pt-BR.md">Português (Brasil)</a> · More languages coming soon™</p>
 
 **“One more song” is a perfectly good name for a three-hour playlist.** 🎧
 
-Breeze is an Android-first music and podcast player for anyone who goes looking for one song and comes back with the entire discography. Bring your playlists, take your favourites offline and listen without an account.
+Breeze is a music, podcast and radio player for anyone who goes looking for one song and comes back with the entire discography. Phone, TV, computer or Steam Deck: bring your playlists, take your favourites offline and listen without an account.
 
-[Download Android](https://github.com/miloforza/breeze/releases/latest) · [Install or update](#install-or-update) · [Recover your account](#recover-your-account)
+🔒 **Privacy first.** No account needed, no ads, no analytics trackers. Without an account, your library and listening history stay on your device. [The fine print](#accounts-and-privacy).
+
+[Download Breeze](https://github.com/miloforza/breeze/releases) · [Install or update](#install-or-update) · [Recover your account](#recover-your-account) · [Buy Breeze a coffee ☕](https://ko-fi.com/milo42)
 
 ## Where it runs
 
 | Platform | Status |
 | --- | --- |
-| Android phones | Main platform. The features below describe version 0.6.89. |
-| Android TV | Available in the same APK. Still experimental. Use the TV remote without an account. Phone control requires the same Breeze account on both devices. |
-| Windows | Development is paused and will resume later. |
+| Android phones | Home sweet home. |
+| Android TV | Same APK, made for the remote. |
+| iPhone | Yes, really. 🍎 |
+| Windows | Back from its nap. |
+| Linux | Penguins welcome. 🐧 |
+| Steam Deck | Game Mode included. Your backlog can wait. |
+| Mac | Coming Soon™ (the soonest of soons) |
 
 ## Install or update
 
-1. Open [GitHub Releases](https://github.com/miloforza/breeze/releases/latest). Under **Assets**, download **Breeze-Android.apk**.
-2. Open the APK on your Android device. If prompted, allow that browser or file manager to install unknown apps. You can turn this permission off afterward.
-3. Choose **Install** or **Update**. To keep your library, settings and downloads, install over the existing app. If Android rejects the update, leave the old app installed. Uninstalling or clearing storage can erase local data.
+Everything lives on [GitHub Releases](https://github.com/miloforza/breeze/releases), under **Assets**. Android and iPhone are in the newest **Breeze** release; Windows, Linux and Steam Deck are in the newest **Breeze Desktop** one.
 
-### Enable updates in Breeze
+**Android and Android TV.** Download **Breeze-Android.apk** and open it. If asked, allow that browser or file manager to install unknown apps. Updating? Install over the existing app and your library comes along. Uninstalling can erase local data, so don’t.
 
-1. Open **Settings → Updates → Enable in-app updates**. If Breeze asks during setup, you can start there instead.
-2. Tap **Open Android settings**, enable **Allow from this source** for Breeze, then return to the app.
-3. Breeze checks for new versions. You can also tap **Check for updates now**. When offered an update, tap **Update now**, then **Install update** if shown. Confirm the installation in Android.
+**Windows.** Download the Windows setup (`.exe`) and run it. Prefer no installer? Grab the ZIP, extract all of it and run Breeze.
 
-Prefer to update manually? Choose **Manual updates** or use **Manual update on GitHub** under **Settings → Updates**. Download the latest APK and install it over your existing copy.
+**Linux.** Download the AppImage, make it executable and run it. Prefer a package? There’s also a **.deb**, an **.rpm** and a **Flatpak** file (the Flatpak doesn’t update itself yet).
+
+**Steam Deck.** Get the same AppImage in Desktop Mode, add it to Steam as a non-Steam game, then launch it from Game Mode.
+
+**iPhone.** Download the **IPA** and sideload it with a tool such as AltStore, SideStore or Sideloadly. With a free Apple ID the signature lasts 7 days, so refresh it in the same tool before it runs out. Apple likes to check in.
+
+On Android, Breeze can check for new versions itself: **Settings → Help & updates → Check for updates**.
 
 ## A little window shopping
 
-Same Home screen, three different moods. From left to right, **Light with Breeze**, **Dark with Orchid** and **OLED black with Teal**. Pick yours in **Settings → Appearance**.
+Same Home screen, three different moods. From left to right: **Light**, **Dark** and **OLED black with Teal**. Pick yours in **Settings → Appearance**.
 
 <p>
-  <img src="readme-media/light.png" width="31%" alt="Light Home with blue accents and album covers">
-  <img src="readme-media/dark.png" width="31%" alt="Dark Home with a pink Orchid accent">
-  <img src="readme-media/oled.png" width="31%" alt="OLED Home with a black background and Teal accent">
+  <img src="readme-media/home-light.png" width="31%" alt="Home in the light theme">
+  <img src="readme-media/home-dark.png" width="31%" alt="Home in the dark theme">
+  <img src="readme-media/home-oled.png" width="31%" alt="Home in the OLED theme with a Teal accent">
 </p>
+
+The big player, lyrics that keep up, something to browse and everything you saved.
+
+<p>
+  <img src="readme-media/player.png" width="24%" alt="The big player">
+  <img src="readme-media/lyrics.png" width="24%" alt="Synced lyrics">
+  <img src="readme-media/search.png" width="24%" alt="Search with genre and mood cards">
+  <img src="readme-media/library.png" width="24%" alt="The library">
+</p>
+
+**On a computer**, with the player, queue and lyrics by your side.
+
+<p><img src="readme-media/desktop.png" width="100%" alt="Breeze on a computer"></p>
+
+**On the TV**, made for the remote and the couch.
+
+<p><img src="readme-media/tv.png" width="100%" alt="Breeze on a television"></p>
+
+<sub>The songs and covers in these shots are made up. Your taste is safe with us.</sub>
 
 <details>
 <summary>See Breeze in motion</summary>
 
-The animation at the top is **Soundwave**, the default. Here’s **Morphing**, another opening you can preview in **Settings → Appearance**.
+**Soundwave**, the default opening.
+
+<img src="readme-media/soundwave.gif" width="210" alt="Soundwave opening animation with two waves forming the Breeze logo">
+
+And **Morphing**, another one you can preview in **Settings → Appearance**.
 
 <img src="readme-media/morphing.gif" width="240" alt="Two ribbons curl into the Breeze logo">
-
-Tap the **round icon** in the top-left corner of Home to open the menu and switch listening modes.
-
-<img src="readme-media/menu.gif" width="240" alt="The side menu slides open to reveal Music, Podcasts and Settings">
 
 </details>
 
 ## What’s playing?
 
-- **Get sidetracked.** Browse Home by genre, search for a song, paste a public YouTube video link, or open an artist page and work through an album in order.
-- **Teach Breeze your taste.** Like tracks, build playlists and hide songs you’re tired of hearing. Explore recommendations or let related autoplay keep going when the queue runs out.
-- **Take a cue from your queue.** Play a track next, rearrange or remove upcoming tracks, shuffle, repeat and follow lyrics when available.
-- **Love at first byte.** 💜 On Android phones, liking a YouTube song also queues it for download. Breeze respects your Wi-Fi-only setting. Removing the like leaves the download in place.
-- **Go off the grid. Stay on track.** You can also choose **Download audio** without liking a track. Once the download finishes, you can play it without a connection.
+- **Get sidetracked.** Browse by genre and mood, search for a song, paste a public YouTube video link, or open an artist page and work through an album in order.
+- **Not your vibe?** Hold a genre or mood card (or right-click it) to hide it, and pull up past the bottom of Search to get it back. Breaking up with polka has never been easier.
+- **Video never killed the radio star.** 📻 Live stations from all over the world, by country and genre.
+- **Sing it like you wrote it.** Lyrics can light up word by word, with a translation if you need one. Turn your favourite line into a card to share.
+- **Do judge an album by its cover.** Some covers come alive in the big player.
+- **Mind the gap? What gap?** One song runs right into the next, the way the album meant it. Crossfade is there too.
+- **We kept the receipts.** 🏆 Replay shows your top songs, artists and albums. Release Radar finds what those artists put out next.
+- **I, human.** Block a song, an artist or all the AI music you never asked for.
+- **Teach Breeze your taste.** Like tracks, build playlists, pick your interests and decide how adventurous suggestions get.
+- **Take a cue from your queue.** Play a track next, drag songs around, shuffle, repeat or let autoplay keep going.
+- **All about that bass?** A ten-band equalizer, bass boost and spatial audio, right beside Next.
+- **Ears looking at you, kid.** 🎧 Breeze knows many headphones by name and tunes its sound to them.
+- **Airplane mode? Bring it on.** ✈️ Switch on Smart Downloads and the songs you love are there when the internet isn’t.
+- **Doze responsibly.** 💤 Set a sleep timer. You can fall asleep halfway through a podcast without waking up three seasons older.
+- **Hello darkness, my OLED friend.** Pick a theme, try OLED or preview an opening animation.
+- **Feed your curiosity.** Browse podcasts by topic, follow a show or add its RSS feed, adjust speed and pick up where you left off.
 
-- **Doze responsibly.** 💤 Keep listening in the background, use notification and lock-screen controls, or set a sleep timer. You can fall asleep halfway through a podcast without waking up three seasons older.
-- **All about that bass?** Open **Settings → Your listening → Equalizer** for ten bands, 19 presets and 40 built-in AutoEq headphone profiles. Music crossfade is off by default. Choose 2, 4 or 6 seconds for compatible transitions.
-- **Hello darkness, my OLED friend.** Pick a theme, try OLED or preview an opening animation. Soundwave is the default. Choose **Random** for variety or **Off** to skip it.
-- **Feed your curiosity.** Browse by topic, follow a show or add its RSS feed, adjust playback speed and resume an episode where you left off.
+And there might be an easter egg in there. I’m not saying where. I’m not saying what. Happy hunting C:
 
 ## 👀 Hidden feature! Have it your way
 
 Don’t like podcasts? Hide them! Only here for podcasts? Give Music the day off.
 
-Want to listen to the Quran? Turn on **Quran recitations**, choose a reciter and pick up where you left off. You can even hide both Music and Podcasts and keep Breeze just for the Quran.
+Want to listen to the Quran? Turn on **Quran**, choose a reciter and pick up where you left off. You can even hide both Music and Podcasts and keep Breeze just for the Quran.
 
-On your phone, look at the top-left corner of **Home**. Those two neighbours have very different jobs.
+On your phone, look at the top of **Home**. That little word does more than sit there.
 
-<img src="readme-media/home-controls.png" width="200" alt="Home header with a round menu icon on the left and the word breeze. on the right">
+<img src="readme-media/home-header.png" width="320" alt="The top of Home with the word breeze. on the left">
 
-1. Tap the **word `breeze.`** on the top left, next to the logo, **11 times in a row**. Wait for the message that Categories is unlocked.
-2. Tap the **round icon** on the left **once** to open the menu.
-3. Open **Settings → Categories**. Switch Music, Podcasts and Quran on or off. Keep at least one enabled.
+1. Tap the **word `breeze.`** on the top left **11 times in a row**, until Breeze says Categories are unlocked.
+2. Tap your **profile picture** on the top right, then **Settings**.
+3. Find **Categories** and switch things on or off. Keep at least one enabled.
+
+The Categories section hides again the next time you open Breeze. Your choices stay, so it’s 11 more taps if you change your mind.
 
 ## Import a YouTube playlist
 
-**The playlist must be public on YouTube for Breeze to read it.** You don’t need a Google or Breeze account. If the playlist is private, sharing its link with Breeze won’t grant access.
+**The playlist must be public on YouTube for Breeze to read it.** You don’t need a Google or Breeze account.
 
-1. In **Music**, open **Search**. Paste the playlist link and run the search. Use the playlist’s own share link (`youtube.com/playlist?list=…`). A link to a video in the playlist can open just that song.
-2. Tap **Add to playlist** above the results. Choose **Create a new playlist**, give it a name and save it. You can also add the tracks to an existing playlist.
-3. Open your library to edit the copy. Rearrange the tracks, rename the playlist or finally cut that eight-minute live intro. Later changes on either side stay separate.
+1. In **Music**, open **Search**. Paste the playlist’s own share link (`youtube.com/playlist?list=…`) and run the search.
+2. Tap **Add to playlist** above the results, choose **Create a new playlist**, name it and save.
+3. Open your library to make it yours. Rearrange the tracks, rename it or finally cut that eight-minute live intro. Later changes on either side stay separate.
 
-Android reads up to **500 tracks** per playlist. Unavailable tracks may be missing.
+Breeze reads up to **500 tracks** per playlist. Unavailable tracks may be missing.
 
 ## Play on or listen Together
 
-**Play on** turns your phone into a remote. Sign in to the **same Breeze account** on both devices. Open Breeze on the other Android phone or Android TV, then select it under **Play on** on your phone. The sound comes from the selected device. Windows support is planned for later (Coming Soon™).
+**Play on** turns one device into a remote for another. Sign in to the **same Breeze account** on both, then pick the other one under **Play on**. Couch: conquered.
 
-**Breeze Together** is for listening in sync on separate devices. A room holds up to four listeners including the host. Nobody needs an account. Start a room and share its joining code. Each listener plays audio on their own device. The host can let guests control playback too. Finally, a group project where everyone is on the same track.
+**Breeze Together** is for listening in sync on separate devices. A room holds up to four listeners including the host. Nobody needs an account. Start a room and share its joining code. The host can let guests control playback too. Finally, a group project where everyone is on the same track.
 
 ## Known issues 🐛
 
-I haven’t tested every feature yet, so you may run into bugs. If something goes wrong, open **Report a problem** and tell me what you tried, what you expected and what happened instead. That helps me reproduce the bug and fix it. Please leave out personal details and passwords.
-
-The Downloads manager isn’t working reliably in this release. A fix is planned soon.
+I haven’t tested every feature yet, so you may run into bugs. If something goes wrong, open **Report a problem** and tell me what you tried, what you expected and what happened instead. Please leave out personal details and passwords.
 
 ## Accounts and privacy
 
-A Breeze account is optional. New accounts need an invitation, and invitations are limited. Sign in on supported Android devices to sync your library and use **Play on**.
+A Breeze account is optional. New accounts need an invitation, and invitations are limited. Sign in to sync your library and use **Play on**.
 
 - **Without an account**, your library and listening history stay on your device. Breeze doesn’t create a cloud profile or sync them. Online features still make requests.
 - **With an account**, Breeze stores your email, username, invitation and recovery records, and session details for sign-in, access and recovery.
-- **We can’t look up your password.** When you sign in, the Breeze server checks the password you enter. It stores only a salted, one-way hash, never a readable copy of your password. That’s why recovery lets you set a new password but can’t show you the old one.
+- **We can’t look up your password.** The Breeze server stores only a salted, one-way hash. That’s why recovery lets you set a new password but can’t show you the old one.
 - **Play on** uses device availability and playback state so you can find and control your own signed-in devices.
-- **Sync** stores playlists, likes, dislikes, hidden tracks, listening and search history, followed feeds, finished episodes and resume positions. Interests, discovery settings and autoplay preferences sync too.
+- **Sync** stores playlists, likes, dislikes, hidden tracks, listening and search history, followed feeds, finished episodes, resume positions, interests and discovery and autoplay preferences.
 - **On each device**, downloads, themes, EQ, volume, playback speed and crossfade stay local.
 - **Together** shares room and playback information through Breeze to keep listeners in time, even when signed out.
-
-- **Online listening.** Searches, discovery, artwork, lyrics and streaming can contact outside providers such as YouTube and podcast hosts. Those services receive the requests and can see your IP address, even without a Breeze account.
-- **Report a problem** sends your description, app version, platform, device details and recent Breeze logs when you tap **Send report**. If signed in, the report can be linked to your account and display name. Logs are filtered for sensitive information but can still contain listening details. Leave passwords and recovery codes out of your description. Breeze schedules reports for deletion after 30 days.
+- **Online listening.** Searches, discovery, artwork, lyrics, radio and streaming can contact outside providers such as YouTube, radio stations and podcast hosts. They receive the requests and can see your IP address.
+- **Report a problem** sends your description, app version, platform, device details and recent Breeze logs when you tap **Send report**. If signed in, the report can be linked to your account and display name. Logs are filtered for sensitive information but can still contain listening details. Breeze schedules reports for deletion after 30 days.
 
 ## Recover your account
 
 Breeze doesn’t send verification or password reset emails.
 
-**Save your backup codes** when you sign up. You can also open **Account → Backup codes** on your phone. Keep them somewhere you can reach if you lose the device, such as a password manager.
+**Save your backup codes** when you sign up, or find them later under **Account → Backup codes**. Keep them somewhere you can reach if you lose the device, such as a password manager.
 
-**Forgot your password?** On your phone, open **Sign in → Forgot password?** Enter your account email, one unused backup code and a new password. Each code works once. Generate a fresh set before you run out and replace your saved copy.
+**Forgot your password?** Open **Sign in → Forgot password?** Enter your account email, one unused backup code and a new password. Each code works once, so generate a fresh set before you run out.
+
+## A little honesty
+
+**Yes, AI helped.** 🤖 I’m not a designer or a UI expert, so I built Breeze with help from AI. It’s partly for my studies, so I get to learn things I never would have without Claudia, GPT-chan and Gemini-chan C:
 
 ## 💿 Credits and licenses
 
 <img src="public/breeze-icon.png" width="52" alt="Breeze logo">
 
-Breeze uses YouTube’s **InnerTube** interface for music discovery, **NewPipeExtractor** for YouTube playback links and **AndroidX Media3** to play the audio. Thanks to **LRCLIB** for lyrics and **AutoEq** for the headphone profiles.
+Breeze uses YouTube’s **InnerTube** interface for music discovery, **NewPipeExtractor** and **AndroidX Media3** for playback on Android, and **mpv** with **FFmpeg** on computers and iPhone (LGPL; the iPhone sound filters are [built by this script](breeze-next/ios/SoundFilters/build.sh)). The iPhone and desktop app also lean on **media_kit** and **youtube_explode_dart**. Thanks to **LRCLIB** for lyrics and **AutoEq** for the headphone profiles.
 
 See the [Android notices](android/NOTICE.md), [GPL license](android/LICENSE.GPL-3.0.txt) and [QR code library license](public/vendor/qrcode-LICENSE.txt).

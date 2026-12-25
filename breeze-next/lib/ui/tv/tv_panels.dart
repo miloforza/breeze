@@ -892,14 +892,19 @@ class _PlayOn extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        for (final device in ui.availableDevices)
+        for (final device in ui.outputChoices)
           TvTile(
             key: ValueKey('tv-playon-$device'),
             icon: device == 'This Device'
                 ? Icons.tv_rounded
                 : Icons.speaker_rounded,
-            title: device == 'This Device' ? t('This TV') : device,
-            selected: ui.remote == null && ui.activeDeviceName == device,
+            title: device == 'This Device' && ui.systemDevice.isEmpty
+                ? t('This TV')
+                : ui.outputName(device),
+            subtitle: device == 'This Device' && ui.systemDevice.isNotEmpty
+                ? t('System default')
+                : null,
+            selected: ui.remote == null && ui.chosenOutput == device,
             onSelect: () {
               ui
                 ..selectDevice(device)

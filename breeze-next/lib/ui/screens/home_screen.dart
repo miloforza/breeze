@@ -8,6 +8,7 @@ import '../components/catalog_widgets.dart';
 import '../components/editorial_cover.dart';
 import '../components/glass_menu.dart';
 import '../components/phone_header.dart';
+import '../i18n/genre_names.dart';
 import '../i18n/i18n.dart';
 import '../state/breeze_scope.dart';
 import '../theme/tokens.dart';
@@ -374,7 +375,7 @@ class _GenreChip extends StatelessWidget {
         ),
         alignment: Alignment.centerLeft,
         child: Text(
-          genre.title,
+          genreName(genre.title),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: TextStyle(

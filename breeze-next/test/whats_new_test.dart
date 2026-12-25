@@ -52,29 +52,25 @@ void main() {
     await tester.pump(const Duration(seconds: 10));
   }
 
-  final pill = find.descendant(
-    of: find.byKey(const ValueKey('breeze-toast')),
-    matching: find.text('New Breeze, who dis?'),
-  );
+  final sheet = find.byKey(const ValueKey('whats-new'));
 
-  testWidgets('it is told once, and goes away by itself', (tester) async {
+  testWidgets('it opens by itself, once', (tester) async {
     final ui = _controller();
     await show(tester, ui);
     ui.offerNews();
-    await tester.pump(const Duration(seconds: 1));
-    expect(pill, findsNothing);
-    await tester.pump(const Duration(milliseconds: 1100));
-    expect(pill, findsOneWidget);
-    expect(ui.activeSheet, isNull, reason: 'nothing opens by itself');
-    await tester.pump(const Duration(seconds: 9));
-    expect(pill, findsNothing);
+    await tester.pump(const Duration(milliseconds: 700));
+    await settle(tester);
+    expect(ui.activeSheet, BreezeSheetType.whatsNew);
+    expect(sheet, findsOneWidget);
+    ui.closeSheet();
+    await settle(tester);
 
     // The next start knows.
     final again = _controller()..applySettings(ui.settingsJson);
     await show(tester, again);
     again.offerNews();
     await tester.pump(const Duration(seconds: 5));
-    expect(pill, findsNothing);
+    expect(again.activeSheet, isNull);
     await close(tester);
   });
 
@@ -84,25 +80,24 @@ void main() {
       ..playOpening()
       ..offerNews();
     await tester.pump(const Duration(seconds: 10));
-    expect(ui.toast, isNull);
+    expect(ui.activeSheet, isNull);
     expect(ui.settingsJson['news'], 0, reason: 'not told yet');
     ui
       ..openSheet(BreezeSheetType.timer)
       ..openingDone();
     await tester.pump(const Duration(seconds: 5));
-    expect(ui.toast, isNull);
+    expect(ui.activeSheet, BreezeSheetType.timer);
     ui.closeSheet();
-    await tester.pump(const Duration(seconds: 3));
-    expect(ui.toast, 'New Breeze, who dis?');
+    await tester.pump(const Duration(seconds: 1));
+    expect(ui.activeSheet, BreezeSheetType.whatsNew);
     await tester.pump(const Duration(seconds: 10));
   });
 
-  testWidgets('the pill opens it, and so does About', (tester) async {
+  testWidgets('About opens it again', (tester) async {
     final ui = _controller();
     await show(tester, ui);
     ui.offerNews();
-    await tester.pump(const Duration(milliseconds: 2100));
-    await tester.tap(find.byKey(const ValueKey('toast-action')));
+    await tester.pump(const Duration(milliseconds: 700));
     await settle(tester);
     expect(ui.activeSheet, BreezeSheetType.whatsNew);
     expect(find.byKey(const ValueKey('whats-new')), findsOneWidget);
@@ -157,7 +152,7 @@ void main() {
     );
   });
 
-  testWidgets('a television points to Settings and shows a code', (
+  testWidgets('a television opens it too, and shows a code', (
     tester,
   ) async {
     final ui = _controller()
@@ -165,10 +160,7 @@ void main() {
       ..supportPage = 'https://example.org/breeze';
     await show(tester, ui, size: const Size(960, 540));
     ui.offerNews();
-    await tester.pump(const Duration(milliseconds: 2100));
-    expect(find.text("New Breeze, who dis? See what's new in Settings → About"), findsOneWidget);
-    expect(ui.toastAction, isNull);
-    ui.openNews();
+    await tester.pump(const Duration(milliseconds: 700));
     await settle(tester);
     expect(find.byKey(const ValueKey('whats-new')), findsOneWidget);
     expect(tester.takeException(), isNull);
@@ -202,9 +194,7 @@ void main() {
     final texts = [
       'About',
       "What's new",
-      "New Breeze, who dis? See what's new in Settings → About",
       'Happy Breeze!',
-      'New Breeze, who dis?',
       '{name} · Coming Soon™',
       'The greatest hits',
       'Where did my buttons go?',

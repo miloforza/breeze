@@ -118,25 +118,6 @@ class SearchSuggestions extends StatelessWidget {
                           ),
                         ),
                       ),
-                    if (list.every((s) => s.recent) && list.length > 1)
-                      InkWell(
-                        key: const ValueKey('search-clear-recent'),
-                        onTap: ui.clearRecentSearches,
-                        child: SizedBox(
-                          width: double.infinity,
-                          height: 42,
-                          child: Center(
-                            child: Text(
-                              t('Clear recent searches'),
-                              style: TextStyle(
-                                color: palette.likePink,
-                                fontSize: 13,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
                   ],
                 ),
                 ),

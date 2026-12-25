@@ -342,7 +342,8 @@ class DesktopBreeze {
     _wireHooks();
     await extras.start();
     if (e is MediaKitAudioEngine) {
-      _outputs = OutputWatcher.forPlatform(ui.outputChanged);
+      _outputs = OutputWatcher.forPlatform(ui.outputChanged)
+        ?..onSystem = () => _publishDevices(e);
       unawaited(_outputs?.start());
     }
     await _restoreQueue();
@@ -390,10 +391,27 @@ class DesktopBreeze {
       ..addEntries([
         for (final entry in cleaned) MapEntry(entry.label, entry.device),
       ]);
+    final now = _outputs;
+    String id(mk.AudioDevice d) => d.name.substring(d.name.indexOf('/') + 1);
+    final system = now == null
+        ? null
+        : cleaned
+              .where(
+                (c) => now.systemId.isNotEmpty
+                    ? id(c.device) == now.systemId
+                    : now.systemName.isNotEmpty &&
+                          c.device.description == now.systemName,
+              )
+              .firstOrNull;
     ui.setAvailableDevices([
       'This Device',
-      for (final entry in cleaned) entry.label,
-    ]);
+      for (final entry in cleaned)
+        // The chosen one stays, or Breeze would show another as playing.
+        if (entry.label == ui.activeDeviceName ||
+            entry.label == system?.label ||
+            !(now?.unplugged.contains(id(entry.device)) ?? false))
+          entry.label,
+    ], system: system?.label ?? '');
   }
 
   // ---- Hooks: UI → core ----
@@ -401,6 +419,7 @@ class DesktopBreeze {
     ui
       ..onCatalogSearch = _search
       ..onSearchMore = _searchMore
+      ..onSearchFilter = _searchFilter
       ..onSuggest = ((query, token) => catalog.suggest(query, token: token))
       ..onRefreshHome = _refreshHome
       ..onOpenEntity = _openEntity
@@ -528,6 +547,7 @@ class DesktopBreeze {
         hasMore: known.next != null,
         tracks: known.tracks,
         entities: known.entities,
+        best: known.best,
       );
     }
     // YouTube said no a moment ago: only the listener's own "try again" asks
@@ -593,6 +613,7 @@ class DesktopBreeze {
           _searched[query] = (
             tracks: merged,
             entities: entities,
+            best: found.best,
             next: _searchNext,
           );
         }
@@ -600,6 +621,7 @@ class DesktopBreeze {
           hasMore: _searchNext != null,
           tracks: merged,
           entities: entities,
+          best: found.best,
         );
       } catch (e) {
         if (gen == _searchGeneration && !token.isCancelled) {
@@ -633,8 +655,83 @@ class DesktopBreeze {
   final _searched =
       <
         String,
-        ({List<Track> tracks, List<CatalogEntity> entities, String? next})
+        ({
+          List<Track> tracks,
+          List<CatalogEntity> entities,
+          String best,
+          String? next,
+        })
       >{};
+
+  /// Where each filter of the search on the screen goes on.
+  final _filterNext = <String, String?>{};
+  CancelToken _filterToken = CancelToken();
+  String _filteredFor = '';
+
+  /// Artists, albums, playlists or videos only: asked when the filter is
+  /// chosen, never while typing.
+  Future<void> _searchFilter(String query, String filter, bool more) async {
+    if (query != _filteredFor) {
+      _filterToken.cancel();
+      _filterToken = CancelToken();
+      _filteredFor = query;
+    }
+    final token = _filterToken;
+    final before = more
+        ? ui.filterPage(filter)?.items ?? const <Object>[]
+        : const <Object>[];
+    try {
+      final pages = await Future.wait([
+        catalog.search(
+          query,
+          filter: filter,
+          continuation: more ? _filterNext[filter] : null,
+          token: token,
+        ),
+        // YouTube Music's own are few, and no reason to show nothing.
+        if (filter == 'playlists' && !more)
+          catalog
+              .search(query, filter: 'listener playlists', token: token)
+              .catchError((Object _) => _emptyPage),
+      ]);
+      if (token.isCancelled) return;
+      final seen = {
+        for (final o in before) o is Track ? o.id : (o as CatalogEntity).id,
+      };
+      final found = <Object>[
+        for (final page in pages) ...[
+          if (filter == 'videos')
+            for (final t in page.tracks)
+              if (seen.add(t.id)) t,
+          if (filter != 'videos')
+            for (final e in page.entities)
+              if (seen.add('${e['id']}'))
+                CatalogEntity.fromJson({
+                  ...e,
+                  'kind': filter.substring(0, filter.length - 1),
+                }),
+        ],
+      ];
+      final next = _filterNext[filter] = pages.last.continuation;
+      ui.setFilterResults(
+        query,
+        filter,
+        [...before, ...found],
+        hasMore: next != null && found.isNotEmpty,
+      );
+    } catch (e) {
+      if (token.isCancelled) return;
+      final refused =
+          e is DioException && const [403, 429].contains(e.response?.statusCode);
+      ui.setFilterResults(
+        query,
+        filter,
+        before,
+        // What is there stays; scrolling does not ask forever.
+        error: before.isNotEmpty ? null : (refused ? searchRefused : '$e'),
+      );
+    }
+  }
 
   /// The next songs of the search on the screen.
   Future<void> _searchMore() async {

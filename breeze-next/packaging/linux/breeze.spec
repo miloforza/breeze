@@ -18,6 +18,9 @@ Requires: gtk3
 Requires: libsecret
 Requires: mpv-libs
 Requires: sqlite-libs
+# Flutter opens these two itself, so no other check finds them missing.
+Requires: libglvnd-egl
+Requires: libglvnd-gles
 Requires: libXi
 Requires: libX11
 # pactl, to notice which headphones are connected

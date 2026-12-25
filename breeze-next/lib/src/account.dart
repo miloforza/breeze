@@ -257,11 +257,16 @@ class Cloud {
   Future<Json> renameDevice(String id, String name) =>
       _auth('PATCH', 'devices/${_id(id)}', body: {'deviceName': name});
   Future<Json> removeDevice(String id) => _auth('DELETE', 'devices/${_id(id)}');
+  /// What the server calls this device in Play On: by its sign-in, not by
+  /// [deviceId]. Known once a [ticket] was issued.
+  String relayId = '';
+
   Future<Uri> ticket() async {
     final res = await _auth('POST', 'devices/ticket', body: {});
     final url = Uri.parse(res['wsUrl'] as String);
     if (!['ws', 'wss'].contains(url.scheme) || url.host.isEmpty)
       throw const FormatException('Invalid relay ticket');
+    relayId = '${res['deviceId'] ?? ''}';
     return url;
   }
 

@@ -9,6 +9,7 @@ import android.content.IntentFilter
 import android.os.Bundle
 import android.util.Log
 import androidx.core.content.ContextCompat
+import androidx.media3.session.CacheBitmapLoader
 import androidx.media3.session.CommandButton
 import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.MediaSession
@@ -45,7 +46,8 @@ class PlaybackService : MediaSessionService() {
                 .setChannelName(R.string.playback_channel).build().apply { setSmallIcon(R.drawable.ic_breeze_notification) },
         )
         val open = PendingIntent.getActivity(this, 0, HomeWidgets.openAppIntent(this), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        session = MediaSession.Builder(this, player).setId("breeze-beta").setSessionActivity(open).setCallback(Callback()).build()
+        session = MediaSession.Builder(this, player).setId("breeze-beta").setSessionActivity(open).setCallback(Callback())
+            .setBitmapLoader(CacheBitmapLoader(SessionArtwork())).build()
             .also { addSession(it) }
         PlaybackHub.listen(update)
         ContextCompat.registerReceiver(

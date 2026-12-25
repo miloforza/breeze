@@ -101,6 +101,7 @@ const Map<String, String> desktopPortuguese = {
 
   // ---- Play On / audio output ----
   'This Device': 'Este dispositivo',
+  'Speaker': 'Alto-falante',
   'Living Room TV': 'TV da sala',
   'Other devices': 'Outros dispositivos',
   'Sign in to Breeze Cloud to control your other devices.':
@@ -154,6 +155,14 @@ const Map<String, String> desktopPortuguese = {
       'Nenhum resultado em {scope} para "{query}".',
   '{scope} Results ({count})': 'Resultados em {scope} ({count})',
   'Song · {artist}': 'Música · {artist}',
+  'Music video · {artist}': 'Clipe · {artist}',
+  'Top Results': 'Principais',
+  'Videos': 'Clipes',
+  'Playlist': 'Playlist',
+  'Explicit': 'Explícito',
+  'in Library': 'na Biblioteca',
+  'Search the catalog': 'Buscar no catálogo',
+  'Close search': 'Fechar busca',
   'Could not import that link.': 'Não foi possível importar esse link.',
 
   // ---- Podcasts ----
@@ -440,4 +449,7 @@ const Map<String, String> desktopPortuguese = {
       'Todos entram no que você está ouvindo agora.',
   'Starts empty. Its songs stay out of your history and recommendations.':
       'Começa vazia. As músicas não entram no seu histórico nem nas recomendações.',
+  'Hide card': 'Ocultar cartão',
+  'Card hidden.': 'Cartão ocultado.',
+  'Show hidden cards ({count})': 'Mostrar cartões ocultos ({count})',
 };

@@ -140,6 +140,8 @@ class _Relay implements Cloud {
   @override
   String get deviceId => 'me';
   @override
+  String get relayId => '';
+  @override
   Future<SocketSession> playOn() => SocketSession.connect(uri);
   @override
   dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
