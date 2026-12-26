@@ -262,7 +262,7 @@ mixin BreezeExtras on ChangeNotifier {
   // ---- Replay and Release Radar ----
   ReplayLog replayLog = ReplayLog();
   List<CatalogEntity> _releases = const [];
-  bool _releasesLoading = false;
+  bool _releasesLoading = false, _releasesAgain = false;
   List<CatalogEntity> get releases =>
       [for (final e in _releases) if (!_blocks.blocksEntity(e)) e];
   bool get releasesLoading => _releasesLoading;
@@ -279,14 +279,23 @@ mixin BreezeExtras on ChangeNotifier {
 
   Future<void> refreshReleases({bool force = false}) async {
     final find = onFindReleases;
-    if (find == null || _releasesLoading) return;
+    if (find == null) return;
+    if (_releasesLoading) {
+      // Someone may have been followed since it began.
+      _releasesAgain = true;
+      return;
+    }
     _releasesLoading = true;
     notifyListeners();
-    try {
-      _releases = await find(force: force);
-    } catch (_) {
-      // The ones shown stay.
-    }
+    do {
+      _releasesAgain = false;
+      try {
+        _releases = await find(force: force);
+      } catch (_) {
+        // The ones shown stay.
+      }
+      force = false;
+    } while (_releasesAgain);
     _releasesLoading = false;
     notifyListeners();
   }

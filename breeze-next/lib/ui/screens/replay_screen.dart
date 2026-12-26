@@ -659,7 +659,7 @@ class _ReplayStoryState extends State<ReplayStory> {
   }
 }
 
-/// New albums and singles from the artists someone plays most.
+/// New albums and singles from the artists someone follows and plays most.
 class BreezeReleasesScreen extends StatefulWidget {
   final bool wide, loadNetworkImage;
   final double bottomInset;
@@ -728,13 +728,13 @@ class _BreezeReleasesScreenState extends State<BreezeReleasesScreen> {
         ),
         const SizedBox(height: 4),
         Text(
-          t('New music from the artists you play most.'),
+          t('New music from the artists you follow and play most.'),
           style: TextStyle(color: palette.inkMuted, fontSize: 13),
         ),
         const SizedBox(height: 16),
         if (releases.isEmpty && !ui.releasesLoading)
           Text(
-            t('No new releases yet. Listen to a few artists and look again.'),
+            t('No new releases yet. Follow or listen to a few artists and look again.'),
             key: const ValueKey('releases-empty'),
             style: TextStyle(color: palette.inkMuted, fontSize: 14),
           )

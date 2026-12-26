@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io' show File;
 import 'dart:typed_data';
 import 'package:breeze_next/ui/state/cloud_actions.dart';
@@ -726,6 +727,68 @@ void main() {
       a.ui.setRoute(BreezeRoute.home);
       await _settle(tester);
       expect(_key('home-releases'), findsOneWidget);
+    });
+
+    for (final size in const [Size(360, 720), Size(1440, 900)]) {
+      testWidgets('an artist is followed at ${size.width.round()} wide', (tester) async {
+        final a = await _start(tester, size: size);
+        a.ui.setLanguage('pt-BR');
+        addTearDown(() => i18n.setLanguage('en'));
+        final asked = <List<String>>[];
+        a.ui.onFindReleases = ({bool force = false}) async {
+          asked.add([for (final x in a.ui.library.followedArtists) x.name]);
+          return const [];
+        };
+        void open(String id, {List<Track> songs = const []}) {
+          final artist = CatalogEntity(id, 'Ana', kind: EntityKind.artist);
+          a.ui
+            ..openEntity(artist)
+            ..showDetail(artist, ArtistPage(id: id, name: 'Ana', topSongs: songs));
+        }
+
+        open('UC1', songs: [song(1)]);
+        await _settle(tester);
+        expect(find.text('Seguir'), findsOneWidget);
+        await _tap(tester, 'detail-follow');
+        expect(find.text('Seguindo'), findsOneWidget);
+        expect(a.ui.library.follows('UC1'), isTrue);
+        await _tap(tester, 'detail-follow');
+        expect(find.text('Seguir'), findsOneWidget);
+        expect(a.ui.library.follows('UC1'), isFalse);
+        expect(asked, [['Ana'], <String>[]], reason: 'the radar looks at once');
+
+        // Nothing to play is no reason not to follow.
+        open('UC2');
+        await _settle(tester);
+        expect(_key('detail-play'), findsNothing);
+        expect(_key('detail-follow'), findsOneWidget);
+        // Not an artist's own page.
+        open('FEmusic_1', songs: [song(1)]);
+        await _settle(tester);
+        expect(_key('detail-play'), findsOneWidget);
+        expect(_key('detail-follow'), findsNothing);
+        expect(tester.takeException(), isNull);
+      });
+    }
+
+    testWidgets('someone followed while the radar looks is not missed', (tester) async {
+      final a = await _start(tester);
+      final waits = <Completer<List<CatalogEntity>>>[];
+      a.ui.onFindReleases = ({bool force = false}) {
+        waits.add(Completer());
+        return waits.last.future;
+      };
+      a.ui
+        ..refreshReleases().ignore()
+        ..toggleFollow('UC1', 'Ana');
+      expect(waits, hasLength(1));
+      waits[0].complete(const []);
+      await _settle(tester);
+      expect(waits, hasLength(2));
+      waits[1].complete(const []);
+      await _settle(tester);
+      expect(waits, hasLength(2));
+      expect(a.ui.releasesLoading, isFalse);
     });
   });
 

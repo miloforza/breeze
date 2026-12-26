@@ -175,6 +175,34 @@ void main() {
       await app.dispose();
     });
 
+    test('a followed artist is on the radar, also after a restart', () async {
+      const artist = CatalogEntity(
+        'UCzVb0SIXp9q9PeKCcFjsBtA',
+        'Nickelback',
+        kind: EntityKind.artist,
+      );
+      var app = await _boot(dir, Engine());
+      app.ui.openEntity(artist);
+      await _until(() => app.ui.detail?.page is ArtistPage, 'artist page');
+      app.ui.toggleFollow(artist.id, artist.title);
+      await _until(() => !app.ui.releasesLoading, 'the radar');
+      expect(object((await app.db.state('releases'))?['by']).keys, [artist.id]);
+      await Future<void>.delayed(const Duration(milliseconds: 400));
+      await app.dispose();
+
+      app = await _boot(dir, Engine());
+      expect(app.ui.library.followedArtists.single.name, 'Nickelback');
+      // Blocked wins over followed.
+      app.ui.setBlocks(BlockList(artists: [(id: artist.id, name: artist.title)]));
+      await app.ui.refreshReleases();
+      expect(app.ui.releases, isEmpty);
+      app.ui.setBlocks(BlockList());
+      app.ui.toggleFollow(artist.id, artist.title);
+      expect(app.ui.library.followedArtists, isEmpty);
+      await _until(() => !app.ui.releasesLoading, 'the radar');
+      await app.dispose();
+    });
+
     test('searches are remembered, and stop while YouTube refuses them', () async {
       final log = <String>[];
       var refuse = false;

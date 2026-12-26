@@ -456,6 +456,20 @@ class TvDetail extends StatelessWidget {
               icon: Icons.person_rounded,
               onSelect: () => ui.openEntity(a),
             ),
+          if (page is ArtistPage &&
+              Library.canFollow(page.id) &&
+              title.isNotEmpty)
+            TvButton(
+              key: const ValueKey('tv-detail-follow'),
+              tag: tracks.isEmpty ? tvEntry : '',
+              label: ui.library.follows(page.id)
+                  ? t('Following')
+                  : t('Follow'),
+              icon: ui.library.follows(page.id)
+                  ? Icons.check_rounded
+                  : Icons.person_add_alt_1_rounded,
+              onSelect: () => ui.toggleFollow(page.id, title),
+            ),
           if (save && tracks.isNotEmpty)
             TvButton(
               key: const ValueKey('tv-detail-save'),

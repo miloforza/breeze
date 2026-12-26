@@ -448,10 +448,12 @@ const Map<String, String> desktopPortuguese = {
   'Replay Story': 'História do Replay',
   'You listened for': 'Você ouviu por',
   'Your top song': 'Sua música favorita',
-  'New music from the artists you play most.':
-      'Novidades dos artistas que você mais ouve.',
-  'No new releases yet. Listen to a few artists and look again.':
-      'Nenhum lançamento ainda. Ouça alguns artistas e volte depois.',
+  'Follow': 'Seguir',
+  'Following': 'Seguindo',
+  'New music from the artists you follow and play most.':
+      'Novidades dos artistas que você segue e mais ouve.',
+  'No new releases yet. Follow or listen to a few artists and look again.':
+      'Nenhum lançamento ainda. Siga ou ouça alguns artistas e volte depois.',
   'Skip parts without music': 'Pular trechos sem música',
   'Also sponsors in podcasts from YouTube. Uses SponsorBlock.':
       'Também patrocínios em podcasts do YouTube. Usa o SponsorBlock.',

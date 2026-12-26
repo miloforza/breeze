@@ -488,6 +488,96 @@ void main() {
     });
   });
 
+  group('Following artists', () {
+    List<({String id, String name})> some(String of, int count) => [
+      for (var i = 0; i < count; i++) (id: 'UC$of$i', name: '$of$i'),
+    ];
+
+    test('the radar takes everyone followed, then the most played', () {
+      final played = some('p', 20);
+      expect(ReleaseRadar.pick(const [], played), played.take(12));
+      final both = ReleaseRadar.pick([...some('f', 2), played[1]], played);
+      expect(both, hasLength(12));
+      expect(both.take(4).map((a) => a.id), ['UCf0', 'UCf1', 'UCp1', 'UCp0']);
+      expect(ReleaseRadar.pick(some('f', 30), played), some('f', 30));
+      expect(
+        ReleaseRadar.pick(some('f', 90), played),
+        hasLength(ReleaseRadar.maxFollowed),
+      );
+      expect(ReleaseRadar.pick([(id: '', name: 'Unknown')], const []), isEmpty);
+    });
+
+    test('one more to follow is one more question', () async {
+      Json? saved;
+      final asked = <String>[];
+      final radar = ReleaseRadar(
+        artist: (id) async {
+          asked.add(id);
+          return ArtistPage(id: id, name: id, sections: [
+            CatalogSection('Albums', const [], [
+              CatalogEntity('MPREb_$id', 'New', subtitle: 'Album • 2026', kind: EntityKind.album),
+            ]),
+          ]);
+        },
+        load: () async => saved,
+        save: (j) async => saved = decodeObject(jsonEncode(j)),
+        pause: Duration.zero,
+        now: () => DateTime(2026, 12, 24).millisecondsSinceEpoch,
+      );
+      final played = some('p', 2);
+      await radar.releases(played);
+      final found = await radar.releases(played, followed: some('f', 1));
+      expect(found.map((e) => e.id), ['MPREb_UCf0', 'MPREb_UCp0', 'MPREb_UCp1']);
+      expect(asked, ['UCp0', 'UCp1', 'UCf0']);
+      final without = await radar.releases(played);
+      expect(without.map((e) => e.id), ['MPREb_UCp0', 'MPREb_UCp1']);
+      expect(asked, hasLength(3));
+      await radar.releases(played, force: true);
+      expect(asked, hasLength(5));
+    });
+
+    test('are kept with the library, latest first', () {
+      var l = Library.empty();
+      expect(l.followedArtists, isEmpty);
+      l = l.follow('UC1', ' Ana ').follow('UC2', 'Bia').follow('UC1', 'Ana');
+      expect(l.followedArtists, [(id: 'UC1', name: 'Ana'), (id: 'UC2', name: 'Bia')]);
+      expect(l.follow('MPRE1', 'An album').follows('MPRE1'), isFalse);
+      l = Library.fromJson(decodeObject(jsonEncode(l.toJson())));
+      expect(l.follows('UC2'), isTrue);
+      l = l.unfollow('UC2');
+      expect(l.follows('UC2'), isFalse);
+      expect(l.followedArtists.single.name, 'Ana');
+    });
+
+    test('a library from before opens, and damage does no harm', () {
+      final before = Library.fromJson(object(legacy['state'])).toJson()
+        ..remove('followedArtists');
+      final now = Library.fromJson(before);
+      expect(now.followedArtists, isEmpty);
+      expect(now.playlists, hasLength((before['playlists'] as List).length));
+      expect({...now.toJson()}..remove('followedArtists'), before);
+      final damaged = Library.fromJson({
+        ...before,
+        'followedArtists': [
+          {'id': 'UC1', 'name': 'Ana'},
+          {'id': 7, 'name': 'x'},
+          {'id': 'UC2'},
+          'nonsense',
+          {'id': 'UC1', 'name': 'Twice'},
+        ],
+      });
+      expect(damaged.followedArtists, [(id: 'UC1', name: 'Ana')]);
+    });
+
+    test('a sync leaves them on this device', () {
+      final l = Library.empty().follow('UC1', 'Ana');
+      final cloud = cloudDocument(l, 10);
+      expect(jsonEncode(cloud), isNot(contains('followedArtists')));
+      expect(applyCloud(l, cloud).follows('UC1'), isTrue);
+      expect(Profile.empty().capture(l, 'dev').apply(l).follows('UC1'), isTrue);
+    });
+  });
+
   group('Playlist folders', () {
     final a = Playlist('a', 'A'), b = Playlist('b', 'B'), c = Playlist('c', 'C');
 

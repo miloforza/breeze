@@ -487,6 +487,12 @@ class ExtrasHost {
     return radar.releases([
       for (final a in top.where((a) => a.id.isNotEmpty))
         if (!ui.blocks.blocks(a.track)) (id: a.id, name: a.name),
+    ], followed: [
+      for (final a in ui.library.followedArtists)
+        if (!ui.blocks.blocksEntity(
+          CatalogEntity(a.id, a.name, kind: EntityKind.artist),
+        ))
+          a,
     ], force: force);
   }
 
