@@ -99,7 +99,9 @@ void main() {
 
   setUp(() async {
     github = _GitHub();
-    dir = await Directory.systemTemp.createTemp('breeze-updates');
+    // By its real name: a Mac's temporary folder is a link.
+    final made = await Directory.systemTemp.createTemp('breeze-updates');
+    dir = Directory(await made.resolveSymbolicLinks());
     remembered = null;
     playing = false;
     quits = 0;
