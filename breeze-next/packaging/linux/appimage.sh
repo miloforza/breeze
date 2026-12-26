@@ -30,6 +30,12 @@ done | sort -u | while read -r soname path; do
 done
 test -s "$app/carried/libmpv.so.2"
 test -s "$app/carried/libSDL2-2.0.so.0"
+# Newer systems have an SDL2 that only passes everything on to SDL3, and Breeze
+# would close at once where that is missing.
+if grep -aq libSDL3 "$app/carried/libSDL2-2.0.so.0"; then
+  echo "The SDL2 here needs SDL3. Make the AppImage on Ubuntu 24.04." >&2
+  exit 1
+fi
 cat > "$app/AppRun" <<'RUN'
 #!/bin/bash
 here=$(dirname "$(readlink -f "$0")")
