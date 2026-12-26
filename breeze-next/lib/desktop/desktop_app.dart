@@ -1350,7 +1350,7 @@ class DesktopBreeze {
     ui.signedOut(message: message);
     if (picture != null &&
         File(picture).parent.path == dataDir.path &&
-        picture.split(Platform.pathSeparator).last.startsWith('avatar-')) {
+        File(picture).uri.pathSegments.last.startsWith('avatar-')) {
       unawaited(File(picture).delete().then((_) {}, onError: (Object _) {}));
     }
   }

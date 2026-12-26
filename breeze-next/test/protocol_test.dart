@@ -62,8 +62,8 @@ void main() {
     await cloud.devices();
     expect(said, {'login': null, 'devices': 'linux/$desktopVersion'});
     expect(
-      File('pubspec.yaml').readAsStringSync(),
-      contains('\nversion: $desktopVersion\n'),
+      File('pubspec.yaml').readAsLinesSync(),
+      contains('version: $desktopVersion'),
     );
   });
   test(
