@@ -10,30 +10,35 @@ const _mark = 'X-Breeze-AppImage=true';
 /// which app the window belongs to: KDE then leaves the player's buttons out of
 /// the taskbar preview. Packages bring their own entry, and one that somebody
 /// else wrote stays as it is. Returns whether anything was written.
+///
+/// The desktop prefers a user's own entry to a package's. So once there is a
+/// package, the entry of an AppImage used before has to go, or the menu would
+/// open that old one for ever.
 Future<bool> addToAppMenu({Map<String, String>? environment}) async {
   final env = environment ?? Platform.environment;
   final image = env['APPIMAGE'] ?? '', mounted = env['APPDIR'] ?? '';
   final home = env['HOME'] ?? '';
-  if (image.isEmpty || mounted.isEmpty || home.isEmpty) return false;
-  if (image.contains(RegExp(r'[\x00-\x1f]'))) return false;
+  if (home.isEmpty) return false;
   try {
     final system = (env['XDG_DATA_DIRS'] ?? '').isEmpty
         ? '/usr/local/share:/usr/share'
         : env['XDG_DATA_DIRS']!;
-    for (final dir in system.split(':')) {
-      if (File('$dir/applications/$desktopEntryId.desktop').existsSync()) {
-        return false;
-      }
-    }
     final own = env['XDG_DATA_HOME'] ?? '';
     final data = own.startsWith('/') ? own : '$home/.local/share';
     final entry = File('$data/applications/$desktopEntryId.desktop');
     final before = await entry.exists() ? await entry.readAsString() : null;
     if (before != null && !before.contains(_mark)) return false;
+    for (final dir in system.split(':')) {
+      final packaged = File('$dir/applications/$desktopEntryId.desktop');
+      if (packaged.path != entry.path && packaged.existsSync()) {
+        if (before != null) await entry.delete();
+        return false;
+      }
+    }
+    if (image.isEmpty || mounted.isEmpty) return false;
+    if (image.contains(RegExp(r'[\x00-\x1f]'))) return false;
 
-    final icon = File(
-      '$data/icons/hicolor/512x512/apps/$desktopEntryId.png',
-    );
+    final icon = File('$data/icons/hicolor/512x512/apps/$desktopEntryId.png');
     final picture = File('$mounted/$desktopEntryId.png');
     if (!await icon.exists() && await picture.exists()) {
       await icon.parent.create(recursive: true);

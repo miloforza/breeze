@@ -48,7 +48,10 @@ void main() {
   });
 
   test('packages, other builds and entries by hand are left alone', () async {
-    expect(await addToAppMenu(environment: {...env}..remove('APPIMAGE')), isFalse);
+    expect(
+      await addToAppMenu(environment: {...env}..remove('APPIMAGE')),
+      isFalse,
+    );
     final packaged = File(
       '${home.path}/system/applications/$desktopEntryId.desktop',
     )..createSync(recursive: true);
@@ -58,6 +61,23 @@ void main() {
       ..createSync(recursive: true)
       ..writeAsStringSync('mine');
     expect(await addToAppMenu(environment: env), isFalse);
+    expect(entry().readAsStringSync(), 'mine');
+  });
+
+  test('a package takes over from the AppImage used before', () async {
+    await addToAppMenu(environment: env);
+    expect(entry().existsSync(), isTrue);
+    File(
+      '${home.path}/system/applications/$desktopEntryId.desktop',
+    ).createSync(recursive: true);
+    final package = {...env}
+      ..remove('APPIMAGE')
+      ..remove('APPDIR');
+    expect(await addToAppMenu(environment: package), isFalse);
+    expect(entry().existsSync(), isFalse);
+    // Only its own: never one made by hand.
+    entry().writeAsStringSync('mine');
+    await addToAppMenu(environment: package);
     expect(entry().readAsStringSync(), 'mine');
   });
 
@@ -73,6 +93,9 @@ void main() {
       File('packaging/linux/breeze-desktop.desktop').readAsStringSync(),
       contains(line),
     );
-    expect(desktopEntry(r'/a $b 5%', icon: '/i'), contains(r'Exec="/a \\$b 5%%"'));
+    expect(
+      desktopEntry(r'/a $b 5%', icon: '/i'),
+      contains(r'Exec="/a \\$b 5%%"'),
+    );
   });
 }

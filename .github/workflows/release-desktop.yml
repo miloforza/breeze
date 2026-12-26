@@ -241,17 +241,17 @@ jobs:
         shell: pwsh
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
-          # The first public version for PC is what people update from.
+          # A public version, as people have it installed.
           $old = "$env:RUNNER_TEMP\old-setup.exe"
-          curl.exe --retry 3 -fsSL -o $old "https://github.com/miloforza/breeze/releases/download/desktop-v0.8.0/Breeze-0.8.0-windows-x64-setup.exe"
+          curl.exe --retry 3 -fsSL -o $old "https://github.com/miloforza/breeze/releases/download/desktop-v0.8.2/Breeze-0.8.2-windows-x64-setup.exe"
           $hash = (Get-FileHash $old -Algorithm SHA256).Hash.ToLowerInvariant()
-          if ($hash -ne '69c39051b722eefd353a52daa488a6c3419cbcd41512d0a1e2130e5b3afe244e') { throw 'Not the public 0.8.0 installer' }
+          if ($hash -ne '9e8d8236110b16f0665c3985afd8557b59d2b1de5d2f1e94712b8184f9802161') { throw 'Not the public 0.8.2 installer' }
           Start-Process $old '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -Wait
           $app = "$env:LOCALAPPDATA\Programs\Breeze Desktop"
           if (!(Test-Path "$app\unins000.exe")) { throw 'The updater looks for unins000.exe here' }
           $running = Start-Process "$app\Breeze.exe" -PassThru
           Start-Sleep 5
-          if ($running.HasExited) { throw 'Breeze 0.8.0 did not stay open' }
+          if ($running.HasExited) { throw 'Breeze 0.8.2 did not stay open' }
           $setup = "$PWD\build\dist\windows\Breeze-$env:DESKTOP_VERSION-windows-x64-setup.exe"
           $update = Start-Process $setup '/SILENT','/SUPPRESSMSGBOXES','/NORESTART',"/waitpid=$($running.Id)",'/relaunch=1' -PassThru
           Start-Sleep 5
@@ -267,7 +267,7 @@ jobs:
             if ($a -ne $b) { throw "$file is still the old one" }
           }
           $new | Stop-Process
-          "Updated from 0.8.0 to $env:DESKTOP_VERSION and opened again"
+          "Updated from 0.8.2 to $env:DESKTOP_VERSION and opened again"
 
       - name: Verify platform checksums
         working-directory: breeze-next/build/dist/${{ matrix.platform }}
@@ -321,6 +321,6 @@ jobs:
         run: |
           set -euo pipefail
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
-            --verify-tag --latest=false --title "Breeze Desktop ${GITHUB_REF_NAME#desktop-}" \
+            --verify-tag --latest=false --title "Breeze ${GITHUB_REF_NAME#desktop-v} for Windows, Linux and Steam Deck" \
             --notes "Windows 10/11 x64 and Linux x86-64. Not sure which Linux file? Take the AppImage: it runs on the Steam Deck too. Make it executable before launching. Fedora can use the .rpm, Ubuntu 24.04 and Debian 13 or newer the .deb. The Flatpak uses the GNOME runtime from Flathub. The .tar.gz needs GTK 3, libsecret, libmpv.so.2 and SQLite 3 on your system." \
             ./*
