@@ -129,6 +129,7 @@ Dio _youtube(List<String> asked, {bool charts = true}) => stub((o) {
 });
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   tearDown(() => setLanguage('en'));
 
   test('Every country has a name, once, in both languages', () {

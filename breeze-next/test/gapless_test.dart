@@ -38,6 +38,7 @@ Track video(int i) => Track.fromJson({
 });
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   late Directory dir;
   late _Gapless engine;
   late DesktopBreeze app;

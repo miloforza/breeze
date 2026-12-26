@@ -45,6 +45,7 @@ class _SignedIn extends Vault {
 }
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   group('Listening counts', () {
     test('match v0.6.89: fields, limits and the personalization switch', () {
       var l = Library.empty().recordListening(song(1), started: true, now: 10);
