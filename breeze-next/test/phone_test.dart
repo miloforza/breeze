@@ -458,8 +458,6 @@ void main() {
       };
       await tester.tap(key('mode-podcasts').first);
       await tester.pumpAndSettle();
-      await tester.tap(key('podcast-topics'));
-      await tester.pumpAndSettle();
       await tester.tap(key('podcast-topic-history'));
       await tester.pumpAndSettle();
       expect(asked, 'podcasts History podcast');

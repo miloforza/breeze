@@ -13,6 +13,7 @@ import 'artwork_box.dart';
 import 'chapter_widgets.dart';
 import 'mode_button.dart';
 import 'output_button.dart';
+import 'speed_button.dart';
 import 'remote_banner.dart';
 import 'station_widgets.dart';
 import 'synced_lyrics_view.dart';
@@ -144,6 +145,10 @@ class BreezeBigPlayer extends StatelessWidget {
                 style: TextStyle(color: palette.inkMuted, fontSize: 12),
               ),
             ),
+            if (ui.hasSpeed) ...[
+              const SizedBox(width: 10),
+              SpeedLabel(key: const ValueKey('big-player-speed'), ui: ui),
+            ],
             if (downloaded) ...[
               const SizedBox(width: 10),
               Icon(
@@ -234,7 +239,7 @@ class BreezeBigPlayer extends StatelessWidget {
               ),
               tooltip: t('Previous'),
             ),
-            Material(
+            SpeedHold(ui: ui, child: Material(
               key: const ValueKey('big-player-play-pause'),
               color: palette.accent,
               shape: const CircleBorder(),
@@ -267,7 +272,7 @@ class BreezeBigPlayer extends StatelessWidget {
                   ),
                 ),
               ),
-            ),
+            )),
             IconButton(
               key: const ValueKey('big-player-next'),
               onPressed: () => unawaited(ui.nextTrack()),

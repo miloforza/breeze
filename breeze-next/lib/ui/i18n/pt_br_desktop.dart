@@ -250,7 +250,12 @@ const Map<String, String> desktopPortuguese = {
   'Any reciter': 'Qualquer recitador',
   'All surahs': 'Todas as suratas',
   'Remove from playlist': 'Remover da playlist',
-  'Search podcasts or paste an RSS link': 'Busque podcasts ou cole um link RSS',
+  'Search podcasts or paste a link': 'Busque podcasts ou cole um link',
+  'Because you listen to {name}': 'Porque você ouve {name}',
+  'Learns from your likes and listening, without an account. To find similar podcasts, the names of your favorite ones are looked up on Apple Podcasts.':
+      'Aprende com suas curtidas e o que você ouve, sem precisar de conta. Para achar podcasts parecidos, os nomes dos seus favoritos são buscados no Apple Podcasts.',
+  'Popular shows': 'Programas em alta',
+  'Popular episodes': 'Episódios em alta',
   'Its songs stay in your likes and downloads.': 'As músicas continuam nas suas curtidas e downloads.',
   'Phone': 'Celular',
   'Help & updates': 'Ajuda e atualizações',

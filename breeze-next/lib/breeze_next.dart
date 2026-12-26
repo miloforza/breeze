@@ -32,6 +32,7 @@ export 'src/romanize.dart';
 export 'src/sponsorblock.dart';
 export 'src/storage.dart';
 export 'src/sync.dart';
+export 'src/taste.dart';
 export 'src/wire.dart';
 export 'src/youtube_extractor.dart';
 export 'ui/breeze_ui.dart';

@@ -30,11 +30,13 @@ import '../src/providers.dart';
 import '../src/queue.dart';
 import '../src/quran_text.dart';
 import '../src/region.dart';
+import '../src/taste.dart';
 import '../src/server_address.dart';
 import '../src/search.dart';
 import '../src/storage.dart';
 import '../src/sync.dart';
 import '../src/youtube_extractor.dart';
+import '../ui/state/radio_state.dart';
 import '../ui/components/artwork_box.dart';
 import '../ui/i18n/i18n.dart';
 import '../ui/state/cloud_actions.dart';
@@ -552,7 +554,15 @@ class DesktopBreeze {
       ..onRemoveDownload = downloads.remove
       ..onPauseDownload = downloads.pause
       ..onBrowseMode = _browseMode
+      ..onPodcastPage = _podcastPage
+      ..onFindShows = ((query) async => [
+        for (final e in (await catalog.search(query, filter: 'podcasts')).entities)
+          if ('${e['id']}'.startsWith('MPSP')) CatalogEntity.fromJson(e),
+      ])
       ..onFetchFeed = ((url) async {
+        if (youtubeShowOf(url) case final show?) {
+          return youtubeShow(catalog, show);
+        }
         final feed = await podcasts.fetch(url);
         extras.keepChapters(feed);
         return feed;
@@ -572,7 +582,7 @@ class DesktopBreeze {
       ..onBringHere = ((id) => _playOn?.bringHere(id))
       ..onPickAvatar = _pickAvatar
       ..onKeepAvatar = _keepAvatar
-      ..onAvatarChanged = (() => unawaited(syncAvatar()))
+      ..onAvatarChanged = (() => unawaited(_accountChanged()))
       ..onAccountShown = checkAccount
       ..onAccountChanged = (() => unawaited(_accountChanged()))
       ..startPositionFor = _startPosition
@@ -846,7 +856,7 @@ class DesktopBreeze {
     final now = DateTime.now();
     final queries = interestQueries(
       library,
-      day: DateTime.utc(now.year, now.month, now.day).difference(DateTime.utc(2024)).inDays,
+      day: tasteDay(now),
     );
     final lists = await Future.wait([
       for (final q in queries)
@@ -865,26 +875,69 @@ class DesktopBreeze {
     ], library);
   }
 
+  late final _similarShows = SimilarShows(
+    http,
+    country: () {
+      final region = ui.musicRegion;
+      final here = (region == autoRegion ? BreezeRadio.homeCountry() : region)
+          .toLowerCase();
+      return RegExp(r'^[a-z]{2}$').hasMatch(here) ? here : 'us';
+    },
+  );
+
+  /// What YouTube Music suggests to everyone, below what fits this listener.
+  Future<List<CatalogSection>> _podcastPage() async {
+    final now = DateTime.now(), library = ui.library;
+    final known = tasteShows(library, now: now.millisecondsSinceEpoch);
+    final turns = tasteTurns(known, tasteDay(now));
+    Object? failed;
+    final everyone = catalog.podcasts().catchError((Object e) {
+      failed = e;
+      return <CatalogSection>[];
+    });
+    final similar = await Future.wait([
+      for (final show in turns)
+        _similarShows.like(show).catchError((Object _) => <CatalogEntity>[]),
+    ]);
+    final page = await everyone, shown = <String>{};
+    final mine = [
+      for (final (i, shows) in similar.indexed)
+        if ([
+              for (final s in shows)
+                if (!tasteKnows(known, s.title) && shown.add(s.id)) s,
+            ].take(20).toList()
+            case final list when list.length > 3)
+          CatalogSection(
+            t('Because you listen to {name}', {'name': turns[i]}),
+            const [],
+            list,
+          ),
+    ];
+    if (failed != null && mine.isEmpty) throw failed!;
+    return [...mine, ...page];
+  }
+
   Future<void> _refreshHome() async {
-    final history = rows(ui.library.toJson()['history']);
-    final seed = history
-        .map(Track.fromJson)
-        .where((t) => t.source == 'youtube' && t.kind == 'music')
-        .firstOrNull;
-    final library = ui.library;
+    final library = ui.library, now = DateTime.now(), day = tasteDay(now);
+    final artists = tasteArtists(library, now: now.millisecondsSinceEpoch);
+    final turns = tasteTurns(artists, day);
+    final radios = <String, Future<List<Track>>>{};
+    Future<List<Track>> like(Track song) =>
+        radios[song.id] ??= _radio(song).catchError((Object _) => <Track>[]);
     final region = ui.musicRegion, chosen = region != autoRegion;
     catalog.region = chosen ? region : 'US';
     final results = await Future.wait<Object?>([
-      seed == null
-          ? Future.value(null)
-          : _radio(seed).catchError((Object _) => <Track>[]),
+      Future.wait([
+        for (final song in tasteSeeds(artists, day)) like(song),
+      ]),
       catalog.home().catchError((Object _) => <CatalogSection>[]),
       catalog.genres().catchError((Object _) => <CatalogEntity>[]),
       _interestSongs(library).catchError((Object _) => <Track>[]),
+      Future.wait([for (final a in turns) like(tasteSong(a, day + 1))]),
       if (chosen) catalog.charts(region).then<Object?>((c) => c).catchError((Object _) => null),
     ]);
-    final charts = results.length > 4
-        ? results[4] as ({List<Track> songs, List<CatalogEntity> artists})?
+    final charts = results.length > 5
+        ? results[5] as ({List<Track> songs, List<CatalogEntity> artists})?
         : null;
     final country = t(
       musicCountries.where((c) => c.$1 == region).firstOrNull?.$2 ?? '',
@@ -893,14 +946,31 @@ class DesktopBreeze {
       for (final t in charts?.songs ?? const <Track>[])
         if (!library.excluded(t.id)) t,
     ];
-    final radio = (results[0] as List<Track>?) ?? const [];
+    final radio = tasteMix(results[0] as List<List<Track>>, library);
     final home = results[1] as List<CatalogSection>;
     final genres = results[2] as List<CatalogEntity>;
     final forYou = suggestionOrder(
       radio.where((t) => !library.excluded(t.id)),
       library,
     );
-    final known = {for (final t in forYou) t.id};
+    final shown = {for (final t in forYou.take(20)) t.id};
+    final because = <CatalogSection>[];
+    for (final (i, list) in (results[4] as List<List<Track>>).indexed) {
+      final songs = suggestionOrder(
+        tasteOthers(list, turns[i].name, library, shown),
+        library,
+      ).take(25).toList();
+      if (songs.length < 4) continue;
+      shown.addAll(songs.map((t) => t.id));
+      because.add(
+        CatalogSection(
+          t('Because you listen to {name}', {'name': turns[i].name}),
+          songs,
+          const [],
+        ),
+      );
+    }
+    final known = {...shown, for (final t in forYou) t.id};
     final picked = [
       for (final t in results[3] as List<Track>)
         if (known.add(t.id)) t,
@@ -911,6 +981,7 @@ class DesktopBreeze {
     ui.setHome(
       sections: [
         if (forYou.isNotEmpty) CatalogSection(t('For you'), forYou, const []),
+        ...because,
         if (picked.isNotEmpty)
           CatalogSection(t('Your interests'), picked, const []),
         if (popular.isNotEmpty)
@@ -1066,8 +1137,8 @@ class DesktopBreeze {
 
   Future<void>? _avatarSync;
 
-  /// Sends the picture chosen here to the account, or brings the one chosen on
-  /// another device. What fails is tried again at the next start.
+  /// Sends the name and picture chosen here to the account, or brings those
+  /// chosen on another device. What fails is tried again at the next start.
   Future<void> syncAvatar() => _avatarSync ??= _syncAvatar()
       .catchError((Object _) {})
       .whenComplete(() => _avatarSync = null);
@@ -1088,6 +1159,34 @@ class DesktopBreeze {
       return '${user['avatarUrl'] ?? ''}';
     }
 
+    while (ui.namePending) {
+      final name = ui.profileName;
+      final Json reply;
+      try {
+        reply = await cloud.username('$id', name);
+      } on CloudError catch (e) {
+        // Not one the account can have. Anything else is tried again.
+        if (e.status != 400 && e.status != 422) rethrow;
+        if (ui.profileName != name) continue;
+        ui
+          ..setSyncedName(here: true)
+          ..showToast(t('Your account could not take this name.'));
+        break;
+      }
+      if (ui.cloudUser?['id'] != id) return;
+      // Another one may have been chosen meanwhile.
+      if (ui.profileName != name) continue;
+      if (reply['cooldown'] == true) {
+        ui
+          ..setSyncedName(here: true)
+          ..showToast(
+            t('Your account name can change once every 30 days. For now, the new one shows only on this device.'),
+          );
+        break;
+      }
+      if (address(reply) == null) return;
+      ui.setSyncedName();
+    }
     while (ui.avatarPending) {
       final path = ui.profileAvatarPath;
       final url = address(

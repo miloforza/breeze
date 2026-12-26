@@ -215,8 +215,6 @@ const extrasPortuguese = <String, String>{
   'The genres and artists you picked.': 'Os gêneros e artistas que você escolheu.',
   'Genres and artists to hear more of.':
       'Gêneros e artistas que você quer ouvir mais.',
-  'Learns from your likes and listening.':
-      'Aprende com suas curtidas e o que você ouve.',
   'Off: suggestions are songs you have not played yet.':
       'Desativado: as sugestões são músicas que você ainda não tocou.',
   'Bossa nova': 'Bossa nova',
@@ -342,6 +340,12 @@ const extrasPortuguese = <String, String>{
       'O YouTube não deixa o Breeze tocar esta. Tente outra versão.',
   'App icon': 'Ícone do app',
   'Glass': 'Vidro',
+  'No results': 'Nenhum resultado',
+  'Shown on all your devices and in Breeze Together. You can change it once every 30 days.':
+      'Aparece em todos os seus dispositivos e no Breeze Together. Você pode mudar uma vez a cada 30 dias.',
+  'Your account could not take this name.': 'Sua conta não aceitou este nome.',
+  'Your account name can change once every 30 days. For now, the new one shows only on this device.':
+      'O nome da conta só pode mudar uma vez a cada 30 dias. Por enquanto, o novo aparece só neste dispositivo.',
   'Classic': 'Clássico',
   'Night': 'Noite',
   'With dark Home Screen icons, iOS shows a darker version of the one you pick.': 'Com os ícones escuros na Tela de Início, o iOS mostra uma versão mais escura do ícone escolhido.',

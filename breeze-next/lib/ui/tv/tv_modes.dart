@@ -6,7 +6,7 @@ import '../../src/podcasts.dart';
 import '../../src/quran.dart';
 import '../components/catalog_widgets.dart' show formatDuration;
 import '../i18n/i18n.dart';
-import '../screens/podcasts_screen.dart' show subscriptionOf;
+import '../screens/podcasts_screen.dart' show podcastTopics, showOfSubscription, subscriptionOf;
 import '../screens/quran_screen.dart' show quranStopNote, quranStopTitle;
 import '../shells/tv_shell.dart';
 import '../state/breeze_scope.dart';
@@ -87,23 +87,17 @@ class TvPodcasts extends StatefulWidget {
 }
 
 class _TvPodcastsState extends State<TvPodcasts> with _Finder {
-  static const _topics = [
-    ('science', 'Science'),
-    ('history', 'History'),
-    ('technology', 'Technology'),
-    ('comedy', 'Comedy'),
-    ('culture', 'Arts & culture'),
-    ('interviews', 'Interviews'),
-    ('business', 'Business'),
-    ('mindfulness', 'Mindfulness'),
-    ('stories', 'Stories'),
-    ('education', 'Learning'),
-  ];
   BreezeTvShellState? _shell;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    if (_shell == null) {
+      final ui = BreezeScope.of(context);
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => unawaited(ui.loadPodcasts()),
+      );
+    }
     _shell = TvShellScope.of(context)..pageBack[BreezeRoute.podcasts] = close;
   }
 
@@ -112,6 +106,23 @@ class _TvPodcastsState extends State<TvPodcasts> with _Finder {
     _shell?.pageBack.remove(BreezeRoute.podcasts);
     super.dispose();
   }
+
+  Widget _show(
+    BreezeUiController ui,
+    CatalogEntity show,
+    String url, {
+    bool entry = false,
+  }) => TvCard.entity(
+    show,
+    key: ValueKey('tv-podcast-${show.id}'),
+    tag: entry ? tvEntry : '',
+    ui: ui,
+    loadNetworkImage: widget.loadNetworkImage,
+    onSelect: () {
+      final fetch = ui.onFetchFeed;
+      if (fetch != null) unawaited(find('feed', () => fetch(url)));
+    },
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -164,33 +175,20 @@ class _TvPodcastsState extends State<TvPodcasts> with _Finder {
             count: ui.podcastSubscriptions.length,
             card: (_, i) {
               final sub = ui.podcastSubscriptions[i];
-              return TvCard.entity(
-                CatalogEntity(
-                  '${sub['id']}',
-                  '${sub['title'] ?? ''}',
-                  subtitle: '${sub['author'] ?? ''}',
-                  thumbnail: '${sub['image'] ?? ''}',
-                  kind: EntityKind.playlist,
-                ),
-                key: ValueKey('tv-podcast-${sub['id']}'),
-                tag: i == 0 && !again ? tvEntry : '',
-                ui: ui,
-                loadNetworkImage: net,
-                onSelect: () {
-                  final fetch = ui.onFetchFeed;
-                  if (fetch != null) {
-                    unawaited(find('feed', () => fetch('${sub['url']}')));
-                  }
-                },
+              return _show(
+                ui,
+                showOfSubscription(sub),
+                '${sub['url']}',
+                entry: i == 0 && !again,
               );
             },
           ),
         (_) => TvShelf(
           title: t('Topics'),
           height: TvTopic.height,
-          count: _topics.length,
+          count: podcastTopics.length,
           card: (_, i) {
-            final (topic, label) = _topics[i];
+            final (topic, label) = podcastTopics[i];
             return TvTopic(
               key: ValueKey('tv-podcast-topic-$topic'),
               tag: i == 0 && !again && ui.podcastSubscriptions.isEmpty
@@ -210,6 +208,19 @@ class _TvPodcastsState extends State<TvPodcasts> with _Finder {
             );
           },
         ),
+        if (opened == null)
+          for (final s in ui.podcastPage) ...[
+            if (s.entities.where((e) => showAddress(e) != null).toList()
+                case final shows when shows.isNotEmpty)
+              (_) => TvShelf(
+                title: t(s.title),
+                count: shows.length,
+                card: (_, i) =>
+                    _show(ui, shows[i], showAddress(shows[i])!),
+              ),
+            if (s.tracks.isNotEmpty)
+              (_) => tvTracks(ui, t(s.title), s.tracks, net),
+          ],
       ],
       if (loading || error != null)
         (_) => TvStatus(loading: loading, error: error, onRetry: retry),

@@ -437,7 +437,9 @@ class BreezeSettingsScreen extends StatelessWidget {
             option(
               'settings-personalized',
               t('Personalized suggestions'),
-              t('Learns from your likes and listening.'),
+              t(
+                'Learns from your likes and listening, without an account. To find similar podcasts, the names of your favorite ones are looked up on Apple Podcasts.',
+              ),
               ui.library.personalized,
               ui.setPersonalized,
             ),

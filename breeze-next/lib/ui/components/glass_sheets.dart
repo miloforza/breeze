@@ -1928,7 +1928,9 @@ class _ProfileSheetContentState extends State<_ProfileSheetContent> {
               Align(
                 alignment: Alignment.centerLeft,
                 child: Text(
-                  t('Shown in the sidebar and when joining Breeze Together.'),
+                  signedIn
+                      ? t('Shown on all your devices and in Breeze Together. You can change it once every 30 days.')
+                      : t('Shown in the sidebar and when joining Breeze Together.'),
                   style: TextStyle(color: palette.inkMuted, fontSize: 11.5),
                 ),
               ),
