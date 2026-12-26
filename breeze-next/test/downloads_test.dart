@@ -117,7 +117,12 @@ class _Rig {
     maxAttempts: 3,
     backoff: (_) => Duration.zero,
     onState: (entry, {progress, problem = '', removed = false}) =>
-        ui.setDownload(entry, progress: progress, problem: problem, removed: removed),
+        ui.setDownload(
+          entry,
+          progress: progress,
+          problem: problem,
+          removed: removed,
+        ),
   );
 
   /// Waits until the queue has stayed idle for a while.
@@ -177,6 +182,13 @@ void main() {
     r.manager.enqueue(video(1));
     r.manager.enqueue(video(2));
     await r.settle();
+    // Covers follow after their songs, without the queue waiting for them.
+    for (var i = 0; i < 400; i++) {
+      if ([1, 2].every((n) => r.files.artworkFor(song(n).id).existsSync())) {
+        break;
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 25));
+    }
     expect(saved(1), sharp.length);
     expect(saved(2), small.length, reason: 'an old video has no other cover');
     expect(r.ui.downloads.map((d) => d.bytes), everyElement(2500));
@@ -353,31 +365,34 @@ void main() {
       expect(have.fold(0, (s, d) => s + d.bytes), lessThanOrEqualTo(13 << 20));
     });
 
-    test('the manager only lets go of its own; keeping makes it yours', () async {
-      await r.manager.enqueueSmart(song(1));
-      r.ui.toggleDownload(song(2));
-      await r.settle();
-      expect(r.ui.isSmartDownload(song(1).id), isTrue);
-      expect(r.ui.isSmartDownload(song(2).id), isFalse);
-      expect(r.ui.savedTracks.map((t) => t.id), isNot(contains(song(1).id)));
+    test(
+      'the manager only lets go of its own; keeping makes it yours',
+      () async {
+        await r.manager.enqueueSmart(song(1));
+        r.ui.toggleDownload(song(2));
+        await r.settle();
+        expect(r.ui.isSmartDownload(song(1).id), isTrue);
+        expect(r.ui.isSmartDownload(song(2).id), isFalse);
+        expect(r.ui.savedTracks.map((t) => t.id), isNot(contains(song(1).id)));
 
-      await r.manager.evict(song(2));
-      expect(r.ui.isDownloaded(song(2).id), isTrue);
-      await r.manager.enqueueSmart(song(2));
-      expect((await r.db.download(song(2).id))!.saved, isTrue);
+        await r.manager.evict(song(2));
+        expect(r.ui.isDownloaded(song(2).id), isTrue);
+        await r.manager.enqueueSmart(song(2));
+        expect((await r.db.download(song(2).id))!.saved, isTrue);
 
-      r.ui.toggleDownload(song(1));
-      await r.settle();
-      expect(r.ui.isSmartDownload(song(1).id), isFalse, reason: 'kept');
-      await r.manager.evict(song(1));
-      expect(r.ui.isDownloaded(song(1).id), isTrue);
+        r.ui.toggleDownload(song(1));
+        await r.settle();
+        expect(r.ui.isSmartDownload(song(1).id), isFalse, reason: 'kept');
+        await r.manager.evict(song(1));
+        expect(r.ui.isDownloaded(song(1).id), isTrue);
 
-      await r.manager.enqueueSmart(song(3));
-      await r.settle();
-      await r.manager.evict(song(3));
-      expect(r.files.fileFor(song(3).id).existsSync(), isFalse);
-      expect(r.ui.isDownloaded(song(3).id), isFalse);
-    });
+        await r.manager.enqueueSmart(song(3));
+        await r.settle();
+        await r.manager.evict(song(3));
+        expect(r.files.fileFor(song(3).id).existsSync(), isFalse);
+        expect(r.ui.isDownloaded(song(3).id), isFalse);
+      },
+    );
 
     test('after a restart it still knows whose is whose', () async {
       await r.manager.enqueueSmart(song(1));
@@ -447,25 +462,38 @@ void main() {
     expect(r.ui.isAvailableOffline(_track(1).id), isTrue);
   });
 
-  test('offline songs play from the file; a missing file goes online', () async {
-    r.ui.toggleDownload(_track(1));
-    await r.settle();
-    final before = r.links.calls;
-    final offline = OfflineFirst(r.files, r.db, r.links);
-    final source = await offline.resolve(_track(1), Quality.high, CancelToken());
-    expect(source.uri.isScheme('file'), isTrue);
-    expect(source.loudness, 6.12, reason: 'kept with the download');
-    expect(r.links.calls, before);
+  test(
+    'offline songs play from the file; a missing file goes online',
+    () async {
+      r.ui.toggleDownload(_track(1));
+      await r.settle();
+      final before = r.links.calls;
+      final offline = OfflineFirst(r.files, r.db, r.links);
+      final source = await offline.resolve(
+        _track(1),
+        Quality.high,
+        CancelToken(),
+      );
+      expect(source.uri.isScheme('file'), isTrue);
+      expect(source.loudness, 6.12, reason: 'kept with the download');
+      expect(r.links.calls, before);
 
-    await r.files.fileFor(_track(1).id).delete();
-    final online = await offline.resolve(_track(1), Quality.high, CancelToken());
-    expect(online.uri.isScheme('https'), isTrue);
-    r.ui.removeDownload(_track(1));
-    await r.settle();
-    expect(await r.db.loudness(_track(1).id), isNull);
-  });
+      await r.files.fileFor(_track(1).id).delete();
+      final online = await offline.resolve(
+        _track(1),
+        Quality.high,
+        CancelToken(),
+      );
+      expect(online.uri.isScheme('https'), isTrue);
+      r.ui.removeDownload(_track(1));
+      await r.settle();
+      expect(await r.db.loudness(_track(1).id), isNull);
+    },
+  );
 
-  testWidgets('Available offline removes one song or a selection', (tester) async {
+  testWidgets('Available offline removes one song or a selection', (
+    tester,
+  ) async {
     await tester.binding.setSurfaceSize(const Size(400, 900));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     for (var n = 1; n <= 4; n++) {
