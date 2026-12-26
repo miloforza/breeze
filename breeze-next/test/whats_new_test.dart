@@ -217,7 +217,8 @@ void main() {
     expect(opened, isEmpty);
     ui.supportPage = 'https://example.org/breeze';
     supportBreeze(ui);
-    expect(opened, ['https://example.org/breeze']);
+    openWebsite(ui);
+    expect(opened, ['https://example.org/breeze', breezeWebsite]);
     await tester.pump(const Duration(seconds: 5));
     // Only a safe address is ever opened.
     expect(
@@ -261,6 +262,11 @@ void main() {
     supportBreeze(ui);
     await settle(tester);
     expect(find.byType(BreezeQrCode), findsOneWidget);
+    openWebsite(ui);
+    await settle(tester);
+    expect(find.text('Scan with your phone to open the website.'), findsOneWidget);
+    expect(find.byType(BreezeQrCode), findsOneWidget);
+    expect(tester.takeException(), isNull);
     await close(tester);
   });
 
@@ -274,6 +280,8 @@ void main() {
       'Where did my buttons go?',
       'No pressure, no treble',
       'Support Breeze',
+      'Breeze website',
+      'Scan with your phone to open the website.',
       'Breeze is free. A coffee on Ko-fi keeps it blowing.',
       'The Ko-fi page is Coming Soon™. Hold on to that coffee!',
       'Scan with your phone to support Breeze.',

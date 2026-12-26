@@ -587,6 +587,12 @@ class BreezeSettingsScreen extends StatelessWidget {
                   label: Text(t("What's new")),
                 ),
                 TextButton.icon(
+                  key: const ValueKey('settings-website'),
+                  onPressed: () => openWebsite(ui),
+                  icon: const Icon(Icons.public_rounded, size: 18),
+                  label: Text(t('Breeze website')),
+                ),
+                TextButton.icon(
                   key: const ValueKey('settings-support'),
                   onPressed: () => supportBreeze(ui),
                   icon: const Icon(Icons.local_cafe_rounded, size: 18),

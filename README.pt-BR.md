@@ -28,9 +28,9 @@ Está tudo nas [Releases do GitHub](https://github.com/miloforza/breeze/releases
 
 **Android e Android TV.** Baixe o **Breeze-Android.apk** e abra. Se pedir, permita que o navegador ou gerenciador de arquivos instale apps desconhecidos. Vai atualizar? Instale por cima do app que já existe e sua biblioteca vem junto. Desinstalar pode apagar os dados locais, então não faça isso.
 
-**Windows.** Baixe o instalador do Windows (`.exe`) e execute. Prefere sem instalar? Pegue o ZIP, extraia tudo e abra o Breeze.
+**Windows.** Baixe o instalador do Windows (`.exe`) e execute. Prefere sem instalar? Pegue o ZIP, extraia tudo e abra o Breeze. Saiu versão nova? Baixe o instalador de novo e execute por cima da antiga.
 
-**Linux.** Baixe o AppImage, marque como executável e abra. Prefere um pacote? Também tem **.deb**, **.rpm** e um arquivo **Flatpak** (o Flatpak ainda não se atualiza sozinho).
+**Linux.** Baixe o AppImage, marque como executável e abra. Prefere um pacote? Também tem **.deb**, **.rpm** e um arquivo **Flatpak**. Saiu versão nova? É só baixar de novo; sua biblioteca continua no lugar.
 
 **Steam Deck.** Baixe o mesmo AppImage no Modo Desktop, adicione à Steam como jogo não Steam e abra pelo Modo Jogo.
 
@@ -176,6 +176,7 @@ A conta Breeze é opcional. Contas novas precisam de convite, e os convites são
 - **A sincronização** guarda playlists, curtidas, não curtidas, faixas ocultas, histórico de reprodução e de busca, feeds seguidos, episódios concluídos, posições para continuar, interesses e preferências de descoberta e autoplay.
 - **Em cada aparelho**, downloads, temas, equalizador, volume, velocidade e crossfade ficam locais.
 - **O Brisar Juntos** compartilha informações da sala e da reprodução pelo Breeze pra manter todo mundo no tempo, mesmo sem login.
+- **As sugestões** são calculadas no seu aparelho, a partir do que você curte e ouve. Pra achar podcasts parecidos, o Breeze procura os nomes dos seus favoritos no Apple Podcasts. Desative **Sugestões personalizadas** nas Configurações pra parar os dois.
 - **Ouvindo online.** Buscas, descoberta, capas, letras, rádio e streaming podem falar com serviços externos, como o YouTube, rádios e hosts de podcast. Eles recebem as requisições e podem ver seu endereço IP.
 - **Relatar um problema** envia sua descrição, versão do app, plataforma, detalhes do aparelho e registros recentes do Breeze quando você toca em **Enviar relato**. Se você estiver conectado, o relato pode ser ligado à sua conta e nome de exibição. Os registros são filtrados contra informações sensíveis, mas ainda podem conter detalhes do que você ouviu. O Breeze agenda a exclusão dos relatos depois de 30 dias.
 

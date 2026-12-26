@@ -924,7 +924,7 @@ class DesktopBreeze {
       now: now.millisecondsSinceEpoch,
       skip: ui.recites,
     );
-    final turns = tasteTurns(artists, day);
+    final turns = tasteTurns(tasteLoved(artists), day);
     final radios = <String, Future<List<Track>>>{};
     Future<List<Track>> like(Track song) =>
         radios[song.id] ??= _radio(song).catchError((Object _) => <Track>[]);

@@ -8,7 +8,7 @@ import '../components/account_sheet.dart' show deviceName, deviceSeen;
 import '../components/profile_avatar.dart';
 import '../components/region_options.dart';
 import '../components/scrobble_sheet.dart' show scrobbleStatus;
-import '../components/whats_new.dart' show supportBreeze;
+import '../components/whats_new.dart' show openWebsite, supportBreeze;
 import '../i18n/i18n.dart';
 import '../shells/tv_shell.dart';
 import '../state/breeze_scope.dart';
@@ -606,6 +606,13 @@ class _TvSettingsState extends State<TvSettings> {
             icon: Icons.auto_awesome_rounded,
             title: t("What's new"),
             onSelect: ui.openNews,
+          ),
+          TvTile(
+            key: const ValueKey('tv-settings-website'),
+            icon: Icons.public_rounded,
+            title: t('Breeze website'),
+            subtitle: 'getbreeze.pages.dev',
+            onSelect: () => openWebsite(ui),
           ),
           TvTile(
             key: const ValueKey('tv-settings-support'),
