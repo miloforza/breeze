@@ -56,7 +56,9 @@ jobs:
             git curl ca-certificates unzip xz-utils g++ make \
             clang cmake ninja-build pkg-config libgtk-3-dev libxi-dev libx11-dev \
             libmpv-dev mpv libsecret-1-dev libjsoncpp-dev libsqlite3-dev \
-            rpm rpm2cpio cpio squashfs-tools desktop-file-utils
+            rpm rpm2cpio cpio squashfs-tools desktop-file-utils \
+            libsdl2-2.0-0 flatpak flatpak-builder appstream appstream-compose \
+            xvfb dbus-x11 gnome-keyring
 
       - name: Set up MSVC Rust for smtc_windows and verify Inno Setup
         if: runner.os == 'Windows'
@@ -121,6 +123,42 @@ jobs:
         if: runner.os == 'Linux'
         run: packaging/linux/package.sh "$DESKTOP_VERSION"
 
+      - name: Package Flatpak
+        if: runner.os == 'Linux'
+        run: |
+          set -euo pipefail
+          # Ubuntu 24.04 blocks the sandbox Flatpak needs unless this is off.
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          flatpak remote-add --user --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
+          out=build/dist/linux
+          name="Breeze-$DESKTOP_VERSION-linux-x86_64"
+          packaging/flatpak/build.sh "$DESKTOP_VERSION" "$out/$name.AppImage" "$out"
+          cd "$out"
+          sha256sum "$name.flatpak" >> SHA256SUMS.txt
+
+      - name: Install the Flatpak and open it
+        if: runner.os == 'Linux'
+        run: |
+          set -euo pipefail
+          id=io.github.miloforza.breeze
+          flatpak install --user -y --noninteractive "build/dist/linux/Breeze-$DESKTOP_VERSION-linux-x86_64.flatpak"
+          log="$RUNNER_TEMP/flatpak.log"
+          xvfb-run -a -s '-screen 0 1280x800x24' dbus-run-session \
+            flatpak run --user --env=LIBGL_ALWAYS_SOFTWARE=1 "$id" > "$log" 2>&1 &
+          opened() {
+            local pid
+            pid=$(pgrep -x breeze_next | head -1) && grep -q 'carried/libmpv' "/proc/$pid/maps"
+          }
+          for _ in $(seq 30); do
+            if opened; then break; fi
+            sleep 2
+          done
+          # Still running a while later, with the player library it carries.
+          sleep 15
+          cat "$log"
+          opened
+          flatpak kill "$id"
+
       - name: Package Windows ZIP and installer
         if: runner.os == 'Windows'
         shell: pwsh
@@ -159,14 +197,14 @@ jobs:
           pattern: desktop-*
           path: in
 
-      - name: Verify all six release assets
+      - name: Verify all seven release assets
         shell: bash
         run: |
           set -euo pipefail
           version=${GITHUB_REF_NAME#desktop-v}
           [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
           mkdir out
-          cp "in/desktop-linux/Breeze-$version-linux-x86_64."{tar.gz,AppImage} \
+          cp "in/desktop-linux/Breeze-$version-linux-x86_64."{tar.gz,AppImage,flatpak} \
             "in/desktop-linux/breeze-desktop-$version-1.x86_64.rpm" \
             "in/desktop-linux/breeze-desktop_${version}_amd64.deb" \
             "in/desktop-windows/Breeze-$version-windows-x64"{.zip,-setup.exe} out/
@@ -186,5 +224,5 @@ jobs:
           set -euo pipefail
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
             --verify-tag --latest=false --title "Breeze Desktop ${GITHUB_REF_NAME#desktop-}" \
-            --notes "Windows 10/11 x64 and Linux x86-64. Linux requires GTK 3, libsecret, libmpv.so.2 and SQLite 3. Fedora: gtk3 libsecret mpv-libs sqlite-libs. Ubuntu 24.04: libgtk-3-0t64 libsecret-1-0 libmpv2 libsqlite3-0. Make the AppImage executable before launching." \
+            --notes "Windows 10/11 x64 and Linux x86-64. Not sure which Linux file? Take the AppImage: it runs on the Steam Deck too. Make it executable before launching. Fedora can use the .rpm, Ubuntu 24.04 and Debian 13 or newer the .deb. The Flatpak uses the GNOME runtime from Flathub. The .tar.gz needs GTK 3, libsecret, libmpv.so.2 and SQLite 3 on your system." \
             ./*

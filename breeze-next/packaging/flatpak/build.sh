@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# One Flatpak file for Breeze's own releases, made from the portable AppImage:
-#   packaging/flatpak/build.sh X.Y.Z Breeze-X.Y.Z-linux-x86_64-portable.AppImage <out-dir>
+# One Flatpak file for Breeze's own releases, made from the AppImage:
+#   packaging/flatpak/build.sh X.Y.Z Breeze-X.Y.Z-linux-x86_64.AppImage <out-dir>
 # The manifest writes its devices as metadata: Flatpak before 1.16 has no --device=input.
 # Needs flatpak, flatpak-builder and appstream-compose, and flathub as a user remote.
 set -euo pipefail

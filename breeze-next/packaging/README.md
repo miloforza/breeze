@@ -22,10 +22,21 @@ packaging/linux/package.sh 0.1.0
 ```
 
 Use the Ubuntu job for distribution. Local builds can require newer glibc
-versions. The tarball and AppImage contain the Flutter bundle and use the
-[host runtime libraries](linux/README.txt). The Fedora RPM installs under
+versions. The tarball contains the Flutter bundle and uses the
+[host runtime libraries](linux/README.txt). The AppImage carries libmpv, SQLite,
+libsecret and SDL for systems without them, such as a Steam Deck. The Fedora RPM installs under
 `/opt/breeze` with a menu entry and the command `breeze-desktop`. The package
 name avoids a collision with KDE's Breeze theme.
+
+The Flatpak is made from the AppImage, which carries libmpv and the other
+libraries. It needs flatpak, flatpak-builder, appstream-compose and
+flathub as a user remote:
+
+```bash
+packaging/flatpak/build.sh 0.1.0 build/dist/linux/Breeze-0.1.0-linux-x86_64.AppImage build/dist/linux
+```
+
+The workflow also installs the Flatpak and opens it before accepting it.
 
 ## Windows x64
 
@@ -48,7 +59,7 @@ flutter test --no-pub --reporter expanded
 
 The portable ZIP and per-user installer in `build/dist/windows` contain
 the same Release directory. Extract the entire ZIP before running Breeze.
-The workflow checks each platform's SHA-256 manifest and verifies all five
+The workflow checks each platform's SHA-256 manifest and verifies all seven
 files again after artifact transfer. The packages are unsigned.
 
 ## Release checks

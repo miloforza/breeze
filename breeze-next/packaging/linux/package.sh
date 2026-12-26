@@ -44,20 +44,7 @@ done
 tar --sort=name --owner=0 --group=0 --numeric-owner -C "$work" -czf "$work/$name.tar.gz" "$name"
 tar -tzf "$work/$name.tar.gz" "$name/breeze_next" >/dev/null
 
-# Type 2 AppImage = pinned runtime followed by SquashFS at the ELF boundary.
-runtime="$work/runtime"
-curl -fsSL --retry 3 https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-x86_64 -o "$runtime"
-(cd "$work" && echo '2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d  runtime' | sha256sum --check)
-ln -s breeze_next "$app/AppRun"
-ln -s breeze-desktop.png "$app/.DirIcon"
-image="$work/$name.AppImage"
-mksquashfs "$app" "$image" -offset "$(stat -c %s "$runtime")" -noappend -all-root -no-progress -quiet
-dd if="$runtime" of="$image" conv=notrunc status=none
-chmod 755 "$image"
-(cd "$work" && "$image" --appimage-extract >/dev/null)
-test -x "$work/squashfs-root/AppRun"
-diff -qr --no-dereference "$app" "$work/squashfs-root"
-echo 'AppImage extraction verified'
+packaging/linux/appimage.sh "$version" "$work/$name.tar.gz" "$work"
 
 rpmbuild -bb --quiet --define "_topdir $work/rpm" --define "_sourcedir $work" \
   --define "desktop_version $version" packaging/linux/breeze.spec
