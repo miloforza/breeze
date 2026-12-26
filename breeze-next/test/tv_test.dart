@@ -238,6 +238,26 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('an artist is followed with the remote', (tester) async {
+    final (ui, _) = await tv(tester);
+    const artist = CatalogEntity('UC1', 'Ana', kind: EntityKind.artist);
+    ui
+      ..openEntity(artist)
+      ..showDetail(
+        artist,
+        ArtistPage(id: 'UC1', name: 'Ana', topSongs: [song(1), song(2)]),
+      );
+    await tester.rest(30);
+    await tester.reach('tv-detail-follow', right, most: 4);
+    await tester.send(ok);
+    expect(ui.library.follows('UC1'), isTrue);
+    expect(find.text('Following'), findsOneWidget);
+    expect(focused(), 'tv-detail-follow');
+    await tester.send(ok);
+    expect(ui.library.follows('UC1'), isFalse);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('Home: rows, the rail and pages with the arrows', (tester) async {
     final (ui, _) = await tv(tester);
     expect(focused(), 'tv-track-${song(0).id}');

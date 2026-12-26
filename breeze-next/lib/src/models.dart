@@ -486,6 +486,7 @@ class Library {
             Track.fromJson(t).toJson(),
         ],
     };
+    s['followedArtists'] = _followed(rows(input['followedArtists']));
     return Library._(copy(s));
   }
   Json toJson() => copy(_state);
@@ -520,6 +521,43 @@ class Library {
     ];
     return Library._(s);
   }
+
+  static const maxFollowed = 500;
+
+  /// Whether [artist] has a page of their own to look for new music on.
+  static bool canFollow(String artist) => artist.startsWith('UC');
+
+  static List<Json> _followed(Iterable<Json> list) {
+    final seen = <String>{};
+    return [
+      for (final a in list)
+        if (a case {'id': final String id, 'name': final String name}
+            when canFollow(id) && name.trim().isNotEmpty && seen.add(id))
+          {'id': id, 'name': clip(name.trim(), 100)},
+    ].take(maxFollowed).toList();
+  }
+
+  /// The artists followed by hand, the latest first. Kept on this device: the
+  /// account does not know them yet, and a sync leaves them alone.
+  List<({String id, String name})> get followedArtists => [
+    for (final a in rows(_state['followedArtists']))
+      (id: a['id'] as String, name: a['name'] as String),
+  ];
+  bool follows(String artist) =>
+      rows(_state['followedArtists']).any((a) => a['id'] == artist);
+  Library follow(String id, String name) => Library._({
+    ..._state,
+    'followedArtists': _followed([
+      {'id': id, 'name': name},
+      ...rows(_state['followedArtists']),
+    ]),
+  }, _views);
+  Library unfollow(String id) => Library._({
+    ..._state,
+    'followedArtists': rows(
+      _state['followedArtists'],
+    ).where((a) => a['id'] != id).toList(),
+  }, _views);
 
   Library hide(String id, int? at) {
     final s = toJson(), d = object(s['dismissedTracks']);
