@@ -15,6 +15,10 @@ on:
         description: 'Released version to publish the IPA for, such as v0.8.4. Empty only builds.'
         type: string
         default: ''
+      run:
+        description: 'With a tag: the run of this workflow that built and tested that same commit. Its IPA is published, and nothing is built again.'
+        type: string
+        default: ''
 
 permissions: {}
 
@@ -31,7 +35,7 @@ jobs:
     name: ${{ matrix.part }}
     # That workflow also checks pull requests and branches, which release nothing.
     if: >-
-      github.event_name != 'workflow_run' ||
+      (github.event_name != 'workflow_run' && inputs.run == '') ||
       (github.event.workflow_run.conclusion == 'success' &&
        github.event.workflow_run.event != 'pull_request' &&
        github.event.workflow_run.head_repository.full_name == github.repository &&
@@ -118,11 +122,15 @@ jobs:
 
   publish:
     needs: build
-    # Without a tag there is nothing to publish.
-    if: github.event_name == 'workflow_run' || inputs.tag != ''
+    # Without a tag there is nothing to publish. An earlier run is checked below.
+    if: >-
+      !cancelled() &&
+      (needs.build.result == 'success' && (github.event_name == 'workflow_run' || inputs.tag != '') ||
+       needs.build.result == 'skipped' && inputs.run != '' && inputs.tag != '')
     runs-on: ubuntu-24.04
     permissions:
       contents: write # adds the IPA to the release, and the listing to main
+      actions: read # an earlier run and its IPA
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
@@ -131,10 +139,22 @@ jobs:
         with:
           ref: main
           fetch-depth: 0
+      - name: Check the earlier run
+        if: inputs.run != ''
+        env:
+          RUN: ${{ inputs.run }}
+        run: |
+          set -euo pipefail
+          [[ "$RUN" =~ ^[0-9]+$ ]]
+          # It succeeds only when the tests passed as well as the build.
+          [[ "$(gh api "repos/$GH_REPO/actions/runs/$RUN" --jq '[.path, .conclusion, .head_sha, .head_repository.full_name] | join(" ")')" == \
+             ".github/workflows/release-ios.yml success $(git rev-parse "refs/tags/$TAG^{commit}") $GH_REPO" ]]
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: breeze-ios-unsigned
           path: ${{ runner.temp }}/ipa
+          run-id: ${{ inputs.run || github.run_id }}
+          github-token: ${{ github.token }}
       - name: Add the IPA to the release
         run: |
           set -euo pipefail
