@@ -1,17 +1,41 @@
 name: Breeze iPhone build
 
 # Makes the unsigned IPA that people install with AltStore or SideStore. No
-# Apple account, team or key is involved, and nothing is published.
+# Apple account, team or key is involved. Once a version is out for Android, this
+# adds its IPA to the same release and offers it in altstore-source.json.
 on:
+  workflow_run:
+    workflows: ['Breeze Android release']
+    types: [completed]
   push:
     branches: [github-ios-build]
   workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Released version to publish the IPA for, such as v0.8.4. Empty only builds.'
+        type: string
+        default: ''
 
 permissions: {}
+
+env:
+  # Empty unless this run publishes.
+  TAG: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_branch || inputs.tag }}
+
+concurrency:
+  group: breeze-ios-${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_branch || inputs.tag || github.run_id }}
+  cancel-in-progress: false
 
 jobs:
   build:
     name: ${{ matrix.part }}
+    # That workflow also checks pull requests and branches, which release nothing.
+    if: >-
+      github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event != 'pull_request' &&
+       github.event.workflow_run.head_repository.full_name == github.repository &&
+       startsWith(github.event.workflow_run.head_branch, 'v'))
     # The Apple silicon ones can take longer than GitHub is ready to wait for.
     runs-on: macos-26-intel
     timeout-minutes: 60
@@ -33,7 +57,15 @@ jobs:
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
+          ref: ${{ env.TAG && format('refs/tags/{0}', env.TAG) || github.ref }}
           persist-credentials: false
+
+      - name: Check the tag matches the version
+        if: env.TAG != ''
+        run: |
+          set -euo pipefail
+          version=$(sed -nE 's/^stableVersionName=(.*)$/\1/p' android/version.properties)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && "$TAG" == "v$version" ]]
 
       - name: Choose Xcode
         run: |
@@ -83,3 +115,67 @@ jobs:
           path: breeze-next/build/ipa/
           if-no-files-found: error
           retention-days: 7
+
+  publish:
+    needs: build
+    # Without a tag there is nothing to publish.
+    if: github.event_name == 'workflow_run' || inputs.tag != ''
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write # adds the IPA to the release, and the listing to main
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: main
+          fetch-depth: 0
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: breeze-ios-unsigned
+          path: ${{ runner.temp }}/ipa
+      - name: Add the IPA to the release
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/ipa"
+          sha256sum --check SHA256SUMS.txt
+          ipa="Breeze-${TAG#v}.ipa"
+          [[ "$(gh release view "$TAG" --json isDraft --jq .isDraft)" == false ]]
+          # A file people may already have is never replaced: a second run uses it.
+          if [[ -z "$(gh release view "$TAG" --json assets --jq ".assets[] | select(.name == \"$ipa\") | .name")" ]]; then
+            gh release upload "$TAG" "$ipa"
+          fi
+          # The notes may only now mention the IPA. Ones changed by hand stay.
+          notes="release-notes/$TAG.md"
+          was=$(git -C "$GITHUB_WORKSPACE" show "$TAG:$notes")
+          if [[ "$(gh release view "$TAG" --json body --jq .body | tr -d '\r')" == "$was" ]] &&
+             [[ "$(< "$GITHUB_WORKSPACE/$notes")" != "$was" ]]; then
+            gh release edit "$TAG" --notes-file "$GITHUB_WORKSPACE/$notes"
+          fi
+          # What the listing describes is the file as people get it.
+          curl --retry 5 --retry-all-errors -fsSL -o "$RUNNER_TEMP/$ipa" \
+            "https://github.com/$GH_REPO/releases/download/$TAG/$ipa"
+      - name: Offer it in AltStore and SideStore
+        run: |
+          set -euo pipefail
+          ipa="Breeze-${TAG#v}.ipa"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          # Again from the newest main when something else got there first.
+          for try in 1 2 3; do
+            git fetch origin main
+            git reset --hard origin/main
+            listed=$(jq -r '.apps[0].versions[].version' altstore-source.json)
+            if grep -qxF "${TAG#v}" <<< "$listed"; then
+              echo "${TAG#v} is listed already."
+              exit 0
+            fi
+            newest=$(printf '%s\n' "$listed" "${TAG#v}" | sort -V | tail -1)
+            [[ "$newest" == "${TAG#v}" ]] || { echo "::error::$newest is listed already, which is newer than $TAG."; exit 1; }
+            python3 breeze-next/tool/add-ios-version.py "$RUNNER_TEMP/$ipa" \
+              "https://github.com/$GH_REPO/releases/download/$TAG/$ipa"
+            git commit -m "AltStore and SideStore get ${TAG#v}" altstore-source.json
+            if git push origin HEAD:main; then exit 0; fi
+          done
+          exit 1

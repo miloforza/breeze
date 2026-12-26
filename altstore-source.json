@@ -13,11 +13,11 @@
       "iconURL": "https://raw.githubusercontent.com/miloforza/breeze/main/public/breeze-icon.png",
       "versions": [
         {
-          "version": "0.8.3",
-          "buildVersion": "803",
+          "version": "0.8.0",
+          "buildVersion": "800",
           "date": "2026-12-26",
-          "downloadURL": "https://github.com/miloforza/breeze/releases/download/v0.8.3/Breeze-0.8.3.ipa",
-          "size": 27984458,
+          "downloadURL": "https://github.com/miloforza/breeze/releases/download/v0.8.0/Breeze-0.8.0.ipa",
+          "size": 27982472,
           "minOSVersion": "15.0"
         }
       ],
