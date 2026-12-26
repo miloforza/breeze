@@ -46,6 +46,7 @@ tar -tzf "$work/$name.tar.gz" "$name/breeze_next" >/dev/null
 
 packaging/linux/appimage.sh "$version" "$work/$name.tar.gz" "$work"
 
+cp packaging/linux/{install-update,io.github.miloforza.breeze.policy} "$work/"
 rpmbuild -bb --quiet --define "_topdir $work/rpm" --define "_sourcedir $work" \
   --define "desktop_version $version" packaging/linux/breeze.spec
 rpmfile="breeze-desktop-$version-1.x86_64.rpm"
@@ -56,7 +57,8 @@ for dep in gtk3 libsecret mpv-libs sqlite-libs; do
 done
 mkdir "$work/unpacked"
 (cd "$work/unpacked" && rpm2cpio "../$rpmfile" | cpio --quiet -idm)
-diff -qr --no-dereference "$bundle" "$work/unpacked/opt/breeze" --exclude='breeze-desktop*' --exclude=README.txt
+diff -qr --no-dereference "$bundle" "$work/unpacked/opt/breeze" --exclude='breeze-desktop*' --exclude=README.txt --exclude=install-update
+test -x "$work/unpacked/opt/breeze/install-update"
 echo 'RPM payload verified'
 
 packaging/linux/deb.sh "$version" "$work/$name.tar.gz" "$work"

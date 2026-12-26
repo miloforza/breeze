@@ -30,7 +30,7 @@ Everything lives on [GitHub Releases](https://github.com/miloforza/breeze/releas
 
 **Windows.** Download the Windows setup (`.exe`) and run it. Prefer no installer? Grab the ZIP, extract all of it and run Breeze. With the setup, Breeze tells you about new versions and updates itself when you say so. With the ZIP, it opens the download for you.
 
-**Linux.** Download the AppImage, make it executable and run it. Prefer a package? There’s also a **.deb**, an **.rpm** and a **Flatpak** file. The AppImage updates itself when you say so. For the others, Breeze tells you about a new version and opens the download; your library stays put.
+**Linux.** Download the AppImage, make it executable and run it. Prefer a package? There’s also a **.deb**, an **.rpm** and a **Flatpak** file. The AppImage, the .deb and the .rpm update themselves when you say so; for the last two, Linux asks for your password. With the Flatpak, Breeze opens the download for you. Your library stays put.
 
 **Steam Deck.** Get the same AppImage in Desktop Mode, add it to Steam as a non-Steam game, then launch it from Game Mode.
 

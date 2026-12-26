@@ -5,6 +5,16 @@ import 'package:breeze_next/ui/state/computer_updates.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+/// A test does not close as Breeze does, so the new one waits 30 seconds.
+Future<bool> _opens() async {
+  for (var i = 0; i < 90; i++) {
+    await Future<void>.delayed(const Duration(seconds: 1));
+    final found = await Process.run('pgrep', ['-x', 'breeze_next']);
+    if (found.exitCode == 0) return true;
+  }
+  return false;
+}
+
 /// Updates a real AppImage to the public release and opens it. The release
 /// workflow names a copy to use; it needs a screen, so nothing else runs it.
 void main() {
@@ -39,16 +49,41 @@ void main() {
       expect((await image.stat()).modeString(), 'rwxr-xr-x');
       printOnFailure('was $before bytes, is ${await image.length()}');
 
-      // This test does not close as Breeze does, so the wait runs out first.
-      var opened = false;
-      for (var i = 0; i < 90 && !opened; i++) {
-        await Future<void>.delayed(const Duration(seconds: 1));
-        opened =
-            (await Process.run('pgrep', ['-x', 'breeze_next'])).exitCode == 0;
-      }
-      expect(opened, isTrue);
+      expect(await _opens(), isTrue);
     },
     skip: path.isEmpty,
+    timeout: const Timeout(Duration(minutes: 5)),
+  );
+
+  // Needs the package of an older version, and a system that lets this user
+  // install updates without typing a password.
+  final package = Platform.environment['BREEZE_LIVE_PACKAGE'] ?? '';
+  test(
+    'an installed package becomes the newest public Breeze',
+    () async {
+      final folder = await Directory.systemTemp.createTemp('breeze-package');
+      addTearDown(() => folder.delete(recursive: true));
+      var closed = false;
+      final updates = DesktopUpdates(
+        http: Dio(),
+        installedVersion: '0.7.9',
+        installed: Installed.values.byName(package),
+        folder: folder,
+        playing: () => false,
+        quit: () async => closed = true,
+        open: (_) async => false,
+        remembered: () => null,
+        remember: (Json _) {},
+      );
+      expect(updates.installsItself, isTrue);
+      await updates.check();
+      await updates.update();
+      expect(updates.phase, ComputerUpdatePhase.installing);
+      expect(closed, isTrue);
+      expect(await folder.list().isEmpty, isTrue);
+      expect(await _opens(), isTrue);
+    },
+    skip: package.isEmpty,
     timeout: const Timeout(Duration(minutes: 5)),
   );
 }

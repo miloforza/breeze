@@ -10,8 +10,14 @@ enum ComputerUpdatePhase {
 
   /// Verified and waiting for Breeze to restart.
   ready,
+
+  /// The system is replacing its package, after asking for a password.
+  installing,
   damaged,
   failed,
+
+  /// Downloaded, but the system would not install it: get it by hand.
+  notInstalled,
 }
 
 /// Updates for Breeze on Windows and Linux. Phones have their own
@@ -23,8 +29,8 @@ abstract class ComputerUpdates extends ChangeNotifier {
   String get version;
   double get progress;
 
-  /// Whether Breeze can put the new version in place itself. A package is the
-  /// system's to replace: [update] then opens the download.
+  /// Whether Breeze can put the new version in place itself. Otherwise
+  /// [update] opens the download.
   bool get installsItself;
 
   /// Whether [restart] opens Breeze again. In the Steam Deck's Game Mode it

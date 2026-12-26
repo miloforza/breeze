@@ -14,6 +14,8 @@ tar -xzf "$tarball" --strip-components=1 -C "$app"
 ln -s ../../opt/breeze/breeze_next "$root/usr/bin/breeze-desktop"
 install -Dm644 "$here/breeze-desktop.desktop" "$root/usr/share/applications/breeze-desktop.desktop"
 install -Dm644 "$here/breeze-desktop.png" "$root/usr/share/icons/hicolor/512x512/apps/breeze-desktop.png"
+install -m755 "$here/install-update" "$app/install-update"
+install -Dm644 "$here/io.github.miloforza.breeze.policy" "$root/usr/share/polkit-1/actions/io.github.miloforza.breeze.policy"
 
 # The oldest system it can start on: the newest glibc symbol it uses.
 glibc=$(find "$app" -type f \( -name '*.so*' -o -name breeze_next \) -exec objdump -T {} + |
@@ -26,7 +28,7 @@ Architecture: amd64
 Maintainer: miloforza <miloforza@users.noreply.github.com>
 Installed-Size: $(du -sk --exclude=DEBIAN "$root" | cut -f1)
 Depends: libc6 (>= ${glibc#GLIBC_}), libstdc++6, libgtk-3-0t64 | libgtk-3-0, libsecret-1-0, libmpv2, libsqlite3-0, libegl1, libgles2, libxi6, libx11-6
-Recommends: pulseaudio-utils
+Recommends: pulseaudio-utils, pkexec | policykit-1, curl
 Section: sound
 Priority: optional
 Homepage: https://github.com/miloforza/breeze

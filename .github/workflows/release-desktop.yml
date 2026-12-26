@@ -143,6 +143,49 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
 
+      - name: Update the .deb and the .rpm the way Breeze does it
+        if: runner.os == 'Linux'
+        run: |
+          set -euo pipefail
+          # This build under an old number, so that the public one is newer.
+          work="$RUNNER_TEMP/old"
+          name=Breeze-0.7.0-linux-x86_64
+          mkdir -p "$work/$name"
+          tar -xzf "build/dist/linux/Breeze-$DESKTOP_VERSION-linux-x86_64.tar.gz" --strip-components=1 -C "$work/$name"
+          tar -C "$work" -czf "$work/$name.tar.gz" "$name"
+          cp packaging/linux/{install-update,io.github.miloforza.breeze.policy} "$work/"
+          rpmbuild -bb --quiet --define "_topdir $work/rpm" --define "_sourcedir $work" \
+            --define 'desktop_version 0.7.0' packaging/linux/breeze.spec
+          packaging/linux/deb.sh 0.7.0 "$work/$name.tar.gz" "$work"
+
+          sudo apt-get install -y -qq polkitd pkexec "$work/breeze-desktop_0.7.0_amd64.deb"
+          code=0
+          pkexec /opt/breeze/install-update 0.7.1 none < /dev/null || code=$?
+          [[ $code == 127 ]] # Not without a password.
+          rule=/etc/polkit-1/rules.d/00-breeze.rules
+          echo "polkit.addRule(function(action, subject) {
+            if (action.id == 'io.github.miloforza.breeze.update' && subject.user == '$(id -un)') return polkit.Result.YES;
+          });" | sudo tee "$rule"
+          sudo systemctl restart polkit
+          log="$RUNNER_TEMP/package.log"
+          BREEZE_LIVE_PACKAGE=deb LIBGL_ALWAYS_SOFTWARE=1 \
+            xvfb-run -a -s '-screen 0 1280x800x24' dbus-run-session \
+            flutter test --no-pub --reporter expanded test/live_updates_test.dart | tee "$log"
+          pkill -x breeze_next || true
+          public=$(dpkg-query -W -f '${Version}' breeze-desktop)
+          echo "The .deb went from 0.7.0 to $public"
+          [[ $public != 0.7.0 ]]
+          sudo rm "$rule"
+          sudo apt-get remove -y -qq breeze-desktop
+
+          docker run --rm -v "$work/rpm/RPMS/x86_64:/old:ro" registry.fedoraproject.org/fedora:45 \
+            bash -euc '
+              dnf -y -q install /old/*.rpm
+              curl --retry 3 -fsSL -o /tmp/new.rpm "https://github.com/miloforza/breeze/releases/download/desktop-v$1/breeze-desktop-$1-1.x86_64.rpm"
+              /opt/breeze/install-update "$1" /tmp/new.rpm
+              rpm -q "breeze-desktop-$1"
+            ' update "$public"
+
       - name: Package Flatpak
         if: runner.os == 'Linux'
         run: |

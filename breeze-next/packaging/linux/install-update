@@ -1,0 +1,55 @@
+#!/bin/sh
+# Installs an update of the Breeze package. Breeze starts this through pkexec,
+# so the system asks for a password first and then runs it as root.
+#   install-update X.Y.Z <downloaded package>
+# Whoever calls it, only a newer version that is published on Breeze's own
+# GitHub page gets installed.
+set -eu
+PATH=/usr/sbin:/usr/bin:/sbin:/bin LC_ALL=C
+export PATH LC_ALL
+umask 022
+
+version=$1 file=$2
+case $version in '' | *[!0-9.]*) exit 2 ;; esac
+
+installed() {
+  if [ "$kind" = rpm ]; then
+    rpm -q --qf '%{VERSION}' breeze-desktop
+  else
+    dpkg-query -W -f '${Version}' breeze-desktop
+  fi
+}
+if rpm -q breeze-desktop >/dev/null 2>&1; then
+  kind=rpm name="breeze-desktop-$version-1.x86_64.rpm"
+else
+  kind=deb name="breeze-desktop_${version}_amd64.deb"
+fi
+have=$(installed)
+[ "$version" != "$have" ]
+[ "$(printf '%s\n' "$have" "$version" | sort -V | tail -n 1)" = "$version" ]
+
+# Checked in a folder only root can change, so nobody can swap the file later.
+work=$(mktemp -d /var/tmp/breeze-update.XXXXXXXX)
+trap 'rm -rf "$work"' EXIT
+trap 'exit 1' HUP INT TERM
+chmod 755 "$work"
+head -c 500000000 -- "$file" > "$work/$name"
+cd "$work"
+curl --proto '=https' --retry 2 --max-time 60 -fsSL -o all \
+  "https://github.com/miloforza/breeze/releases/download/desktop-v$version/SHA256SUMS.txt"
+awk -v name="$name" '$2 == name' all > wanted
+[ "$(wc -l < wanted)" -eq 1 ]
+sha256sum --check --strict wanted
+
+if [ "$kind" = deb ]; then
+  DEBIAN_FRONTEND=noninteractive apt-get -y --no-remove \
+    -o DPkg::Lock::Timeout=120 install "./$name"
+elif command -v dnf >/dev/null; then
+  # What it needs is there already, as a rule: then nothing else is fetched.
+  dnf -y -C install "./$name" || dnf -y install "./$name"
+elif command -v zypper >/dev/null; then
+  zypper --non-interactive install --allow-unsigned-rpm "./$name"
+else
+  rpm -U "$name"
+fi
+[ "$(installed)" = "$version" ]

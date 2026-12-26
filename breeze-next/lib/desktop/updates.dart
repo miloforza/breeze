@@ -16,8 +16,6 @@ enum Installed {
   deb,
   tarball;
 
-  bool get replacesItself => this == windowsSetup || this == appImage;
-
   String file(String version) => switch (this) {
     windowsSetup => 'Breeze-$version-windows-x64-setup.exe',
     windowsZip => 'Breeze-$version-windows-x64.zip',
@@ -69,7 +67,7 @@ class DesktopUpdates extends ComputerUpdates {
   final String installedVersion;
   final Installed installed;
 
-  /// Where the Windows installer waits.
+  /// Where an installer or package waits.
   final Directory folder;
   final bool Function() playing;
   final Future<void> Function() quit;
@@ -80,6 +78,10 @@ class DesktopUpdates extends ComputerUpdates {
   final Json? Function() remembered;
   final void Function(Json value) remember;
   final DateTime Function() now;
+  final bool Function(String path) exists;
+
+  /// Runs a program to its end and tells its exit code.
+  final Future<int> Function(String program, List<String> arguments) run;
   final Future<void> Function(
     String program,
     List<String> arguments,
@@ -103,6 +105,8 @@ class DesktopUpdates extends ComputerUpdates {
     this.reopens = true,
     this.now = DateTime.now,
     this.launch = detached,
+    this.run = _run,
+    this.exists = _exists,
     Map<String, String>? environment,
   }) : environment = environment ?? Platform.environment;
 
@@ -119,6 +123,11 @@ class DesktopUpdates extends ComputerUpdates {
       mode: ProcessStartMode.detached,
     );
   }
+
+  static Future<int> _run(String program, List<String> arguments) async =>
+      (await Process.run(program, arguments)).exitCode;
+
+  static bool _exists(String path) => File(path).existsSync();
 
   ComputerUpdatePhase _phase = ComputerUpdatePhase.idle;
   _Release? _release;
@@ -137,17 +146,34 @@ class DesktopUpdates extends ComputerUpdates {
 
   /// An AppImage in a folder Breeze may not write to is downloaded by hand.
   @override
-  late final bool installsItself =
-      installed.replacesItself &&
-      (installed != Installed.appImage || _mayReplace());
+  late final bool installsItself = switch (installed) {
+    Installed.windowsSetup => true,
+    Installed.appImage => _mayReplace(),
+    Installed.rpm || Installed.deb => _mayInstall(),
+    _ => false,
+  };
+
+  bool get _package => installed == Installed.rpm || installed == Installed.deb;
+
+  /// Part of the package; see packaging/linux/install-update.
+  static const installer = '/opt/breeze/install-update';
+
+  /// The system asks for a password, which Steam's Game Mode cannot show. On
+  /// an image-based system a package only arrives with the next start.
+  bool _mayInstall() =>
+      reopens &&
+      const ['/usr/bin/pkexec', '/usr/bin/curl', installer].every(exists) &&
+      !exists('/run/ostree-booted');
 
   @override
   bool get noticed => switch (_phase) {
     ComputerUpdatePhase.available => !_putOff,
     ComputerUpdatePhase.downloading ||
     ComputerUpdatePhase.ready ||
+    ComputerUpdatePhase.installing ||
     ComputerUpdatePhase.damaged ||
-    ComputerUpdatePhase.failed => !_hidden,
+    ComputerUpdatePhase.failed ||
+    ComputerUpdatePhase.notInstalled => !_hidden,
     _ => false,
   };
   bool _hidden = false;
@@ -192,7 +218,8 @@ class DesktopUpdates extends ComputerUpdates {
     if (_phase
         case ComputerUpdatePhase.checking ||
             ComputerUpdatePhase.downloading ||
-            ComputerUpdatePhase.ready) {
+            ComputerUpdatePhase.ready ||
+            ComputerUpdatePhase.installing) {
       return;
     }
     if (!quiet) _set(ComputerUpdatePhase.checking);
@@ -286,16 +313,18 @@ class DesktopUpdates extends ComputerUpdates {
     final release = _release;
     if (release == null ||
         _phase == ComputerUpdatePhase.downloading ||
-        _phase == ComputerUpdatePhase.ready) {
+        _phase == ComputerUpdatePhase.ready ||
+        _phase == ComputerUpdatePhase.installing) {
       return;
     }
-    if (!installsItself) {
+    if (!installsItself || _phase == ComputerUpdatePhase.notInstalled) {
       if (await open(release.url)) later();
       return;
     }
     final token = _download = CancelToken();
     _progress = 0;
     _hidden = false;
+    _file = null;
     _set(ComputerUpdatePhase.downloading);
     File? target;
     try {
@@ -428,20 +457,43 @@ class DesktopUpdates extends ComputerUpdates {
           '/waitpid=$pid',
           '/relaunch=1',
         ], environment);
-      } else if (reopens) {
-        await launch('/bin/sh', [
-          '-c',
-          r'n=0; while kill -0 "$1" 2>/dev/null && [ $n -lt 150 ]; do sleep 0.2; n=$((n+1)); done; exec "$2"',
-          'breeze-restart',
-          '$pid',
+      } else if (_package) {
+        _hidden = false;
+        _set(ComputerUpdatePhase.installing);
+        final code = await run('/usr/bin/pkexec', [
+          installer,
+          version,
           file.path,
-        ], outsideAppImage(environment));
+        ]);
+        // Nobody typed the password: it can still be done later.
+        if (code == 126) return _set(ComputerUpdatePhase.ready);
+        await _remove(file);
+        if (code != 0) return _set(ComputerUpdatePhase.notInstalled);
+        await _reopen('/usr/bin/breeze-desktop', environment);
+      } else if (reopens) {
+        await _reopen(file.path, outsideAppImage(environment));
       }
     } catch (_) {
-      return _set(ComputerUpdatePhase.failed);
+      return _set(
+        _package
+            ? ComputerUpdatePhase.notInstalled
+            : ComputerUpdatePhase.failed,
+      );
     }
     await quit();
   }
+
+  /// Starts [program] as soon as this Breeze has closed.
+  Future<void> _reopen(
+    String program,
+    Map<String, String> environment,
+  ) => launch('/bin/sh', [
+    '-c',
+    r'n=0; while kill -0 "$1" 2>/dev/null && [ $n -lt 150 ]; do sleep 0.2; n=$((n+1)); done; exec "$2"',
+    'breeze-restart',
+    '$pid',
+    program,
+  ], environment);
 
   /// The environment Breeze was started with, before its AppImage added its
   /// own: a library folder that is gone after closing, and where it is mounted.

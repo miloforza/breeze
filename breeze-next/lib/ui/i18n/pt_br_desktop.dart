@@ -65,8 +65,7 @@ const Map<String, String> desktopPortuguese = {
   'Enhances your headphones without replacing your EQ.':
       'Aprimora seu fone sem substituir seu equalizador.',
   'None (Off)': 'Nenhum (Desligado)',
-  'Headset compensation active: {curve}':
-      'Compensação do fone ativa: {curve}',
+  'Headset compensation active: {curve}': 'Compensação do fone ativa: {curve}',
 
   // ---- Breeze Together ----
   'Listen in sync with up to 4 people. No account required.':
@@ -237,13 +236,18 @@ const Map<String, String> desktopPortuguese = {
   'Select all': 'Selecionar tudo',
   'Remove {count}': 'Remover {count}',
   'Remove {count} downloads?': 'Remover {count} downloads?',
-  'They stay in your likes and playlists, and can be downloaded again.': 'Elas continuam nas curtidas e playlists e podem ser baixadas de novo.',
-  'Songs you download or like appear here and play without a connection.': 'As músicas que você baixar ou curtir aparecem aqui e tocam sem conexão.',
-  'You can still remove any download and keep the like.': 'Você ainda pode remover qualquer download e manter a curtida.',
+  'They stay in your likes and playlists, and can be downloaded again.':
+      'Elas continuam nas curtidas e playlists e podem ser baixadas de novo.',
+  'Songs you download or like appear here and play without a connection.':
+      'As músicas que você baixar ou curtir aparecem aqui e tocam sem conexão.',
+  'You can still remove any download and keep the like.':
+      'Você ainda pode remover qualquer download e manter a curtida.',
   'Download only on Wi-Fi': 'Baixar somente no Wi-Fi',
-  'Downloads wait while you use mobile data.': 'Os downloads esperam enquanto você usa dados móveis.',
+  'Downloads wait while you use mobile data.':
+      'Os downloads esperam enquanto você usa dados móveis.',
   'Keep recently played audio': 'Guardar áudio tocado recentemente',
-  'Saves data when you replay a song. Never added to Available offline.': 'Economiza dados ao repetir uma música. Nunca entra em Disponível offline.',
+  'Saves data when you replay a song. Never added to Available offline.':
+      'Economiza dados ao repetir uma música. Nunca entra em Disponível offline.',
   'Recently played audio: {size}': 'Áudio tocado recentemente: {size}',
   'Waiting for a connection': 'Aguardando conexão',
   'The connection was interrupted.': 'A conexão foi interrompida.',
@@ -256,18 +260,24 @@ const Map<String, String> desktopPortuguese = {
       'Aprende com suas curtidas e o que você ouve, sem precisar de conta. Para achar podcasts parecidos, os nomes dos seus favoritos são buscados no Apple Podcasts.',
   'Popular shows': 'Programas em alta',
   'Popular episodes': 'Episódios em alta',
-  'Its songs stay in your likes and downloads.': 'As músicas continuam nas suas curtidas e downloads.',
+  'Its songs stay in your likes and downloads.':
+      'As músicas continuam nas suas curtidas e downloads.',
   'Phone': 'Celular',
   'Help & updates': 'Ajuda e atualizações',
   'Sign-in QR code': 'QR Code de login',
-  'This QR code is not a Breeze sign-in code.': 'Este QR Code não é um código de login do Breeze.',
-  'This QR code is not a Breeze Together invite.': 'Este QR Code não é um convite do Brisar Juntos.',
+  'This QR code is not a Breeze sign-in code.':
+      'Este QR Code não é um código de login do Breeze.',
+  'This QR code is not a Breeze Together invite.':
+      'Este QR Code não é um convite do Brisar Juntos.',
   'Password reset.': 'Senha redefinida.',
   'Profile saved.': 'Perfil salvo.',
-  'Import from a Breeze backup file': 'Importar de um arquivo de backup do Breeze',
+  'Import from a Breeze backup file':
+      'Importar de um arquivo de backup do Breeze',
   'Session QR code': 'QR Code da sessão',
-  'Scan with Breeze on another phone to join.': 'Escaneie com o Breeze em outro celular para entrar.',
-  'Listen with me on Breeze Together: {code}': 'Ouça comigo no Brisar Juntos: {code}',
+  'Scan with Breeze on another phone to join.':
+      'Escaneie com o Breeze em outro celular para entrar.',
+  'Listen with me on Breeze Together: {code}':
+      'Ouça comigo no Brisar Juntos: {code}',
   'Play on this device': 'Tocar neste dispositivo',
   'Continue here': 'Continuar aqui',
   '{count} backup codes left': 'Restam {count} códigos de backup',
@@ -281,21 +291,30 @@ const Map<String, String> desktopPortuguese = {
   '{app} is up to date.': 'O {app} está atualizado.',
   '{app} {version} is available.': 'O {app} {version} está disponível.',
   'Could not check for updates.': 'Não foi possível buscar atualizações.',
-  'Backup code or password not accepted.': 'Código de backup ou senha não aceitos.',
+  'Backup code or password not accepted.':
+      'Código de backup ou senha não aceitos.',
   'Allow': 'Permitir',
   'What will be sent': 'O que será enviado',
-  'Links, sign-in details, emails and addresses are removed first.': 'Links, dados de login, e-mails e endereços são removidos antes.',
-  'Could not send the report. Try again.': 'Não foi possível enviar o relato. Tente de novo.',
-  'Unlock to see your backup codes': 'Desbloqueie para ver seus códigos de backup',
-  'Your new codes replace the old ones.': 'Os novos códigos substituem os antigos.',
+  'Links, sign-in details, emails and addresses are removed first.':
+      'Links, dados de login, e-mails e endereços são removidos antes.',
+  'Could not send the report. Try again.':
+      'Não foi possível enviar o relato. Tente de novo.',
+  'Unlock to see your backup codes':
+      'Desbloqueie para ver seus códigos de backup',
+  'Your new codes replace the old ones.':
+      'Os novos códigos substituem os antigos.',
   'Saved': 'Salvo',
   'Transparency': 'Transparência',
   'Welcome back': 'Que bom te ver de novo',
-  'Your playlists, likes and podcasts, on every device.': 'Suas playlists, curtidas e podcasts em todos os aparelhos.',
+  'Your playlists, likes and podcasts, on every device.':
+      'Suas playlists, curtidas e podcasts em todos os aparelhos.',
   'Make yourself at home': 'Sinta-se em casa',
-  'One account for your music everywhere.': 'Uma conta para a sua música em qualquer lugar.',
-  'Use one of the backup codes you saved.': 'Use um dos códigos de backup que você guardou.',
-  'Scan this with a phone that is already signed in.': 'Escaneie com um celular que já esteja conectado.',
+  'One account for your music everywhere.':
+      'Uma conta para a sua música em qualquer lugar.',
+  'Use one of the backup codes you saved.':
+      'Use um dos códigos de backup que você guardou.',
+  'Scan this with a phone that is already signed in.':
+      'Escaneie com um celular que já esteja conectado.',
   "You're in!": 'Você entrou!',
   "You're in, {name}!": 'Você entrou, {name}!',
   'Enjoy the breeze.': 'Aproveite a brisa.',
@@ -322,7 +341,8 @@ const Map<String, String> desktopPortuguese = {
   'Match my headphones automatically': 'Reconhecer meu fone automaticamente',
   'Playing on: {device}': 'Tocando em: {device}',
   'Remember sound for each device': 'Lembrar o som de cada dispositivo',
-  'EQ, Deep Bass and Spatial Sound change with your speakers or headphones.': 'O equalizador, os Graves profundos e o Áudio espacial mudam com seus alto-falantes ou fones.',
+  'EQ, Deep Bass and Spatial Sound change with your speakers or headphones.':
+      'O equalizador, os Graves profundos e o Áudio espacial mudam com seus alto-falantes ou fones.',
   'Speakers': 'Alto-falantes',
   'Headphones': 'Fones de ouvido',
   'Use its sound profile?': 'Usar o perfil de som dele?',
@@ -344,11 +364,15 @@ const Map<String, String> desktopPortuguese = {
   'Purple': 'Roxo',
 
   // Lyrics, Replay, blocking, folders, song details, Discord
-  'Your download folder is not available right now.': 'Sua pasta de downloads não está disponível agora.',
+  'Your download folder is not available right now.':
+      'Sua pasta de downloads não está disponível agora.',
   'Choose where downloads are saved': 'Escolha onde salvar os downloads',
-  'Could not open a folder window on this computer.': 'Não foi possível abrir uma janela de pastas neste computador.',
-  'Breeze cannot save files in that folder.': 'O Breeze não consegue salvar arquivos nessa pasta.',
-  'New downloads are saved there. Earlier ones still play.': 'Os novos downloads serão salvos lá. Os anteriores continuam tocando.',
+  'Could not open a folder window on this computer.':
+      'Não foi possível abrir uma janela de pastas neste computador.',
+  'Breeze cannot save files in that folder.':
+      'O Breeze não consegue salvar arquivos nessa pasta.',
+  'New downloads are saved there. Earlier ones still play.':
+      'Os novos downloads serão salvos lá. Os anteriores continuam tocando.',
   'Unmute': 'Ativar som',
   'Mute': 'Silenciar',
   'Stats & versions': 'Detalhes e versões',
@@ -370,11 +394,14 @@ const Map<String, String> desktopPortuguese = {
   'Gapless': 'Sem pausa',
   'Crossfade {count} s': 'Transição de {count} s',
   'Song ID': 'ID da música',
-  'Play this song to see its audio details.': 'Toque esta música para ver os detalhes do áudio.',
+  'Play this song to see its audio details.':
+      'Toque esta música para ver os detalhes do áudio.',
   'No other versions found.': 'Nenhuma outra versão encontrada.',
   'Unblock': 'Desbloquear',
-  'Nothing is blocked. Open the menu of a song to block it or its artist.': 'Nada está bloqueado. Abra o menu de uma música para bloqueá-la ou bloquear o artista.',
-  'Never in AutoPlay, radio or Home. You can still play them yourself.': 'Nunca aparecem na reprodução automática, na rádio ou no Início. Você ainda pode tocá-los.',
+  'Nothing is blocked. Open the menu of a song to block it or its artist.':
+      'Nada está bloqueado. Abra o menu de uma música para bloqueá-la ou bloquear o artista.',
+  'Never in AutoPlay, radio or Home. You can still play them yourself.':
+      'Nunca aparecem na reprodução automática, na rádio ou no Início. Você ainda pode tocá-los.',
   'New folder name': 'Nome da nova pasta',
   'Folder name': 'Nome da pasta',
   'Remove folder, keep its playlists': 'Remover a pasta e manter as playlists',
@@ -389,16 +416,19 @@ const Map<String, String> desktopPortuguese = {
   'The picture could not be made.': 'Não foi possível criar a imagem.',
   'Picture saved': 'Imagem salva',
   'Picture copied': 'Imagem copiada',
-  'Copying pictures is not available here. Save it instead.': 'Não é possível copiar imagens aqui. Salve a imagem.',
+  'Copying pictures is not available here. Save it instead.':
+      'Não é possível copiar imagens aqui. Salve a imagem.',
   'Copy picture': 'Copiar imagem',
   'Save picture': 'Salvar imagem',
-  'There are no lyrics to share for this song.': 'Não há letra para compartilhar desta música.',
+  'There are no lyrics to share for this song.':
+      'Não há letra para compartilhar desta música.',
   'Choose up to {count} lines': 'Escolha até {count} linhas',
   'Like removed': 'Curtida removida',
   'Added to Liked songs': 'Adicionada às músicas curtidas',
   'Remove like': 'Remover curtida',
   'Translating…': 'Traduzindo…',
-  'Translation is not available right now.': 'A tradução não está disponível agora.',
+  'Translation is not available right now.':
+      'A tradução não está disponível agora.',
   'Search in lyrics': 'Buscar na letra',
   'Show romanization': 'Mostrar romanização',
   'Show translation': 'Mostrar tradução',
@@ -410,28 +440,40 @@ const Map<String, String> desktopPortuguese = {
   'This Month': 'Este mês',
   'This Year': 'Este ano',
   'All Time': 'Todo o período',
-  'Nothing here yet. Breeze starts counting when you listen, and only on this device.': 'Nada aqui ainda. O Breeze começa a contar quando você ouve, e só neste dispositivo.',
+  'Nothing here yet. Breeze starts counting when you listen, and only on this device.':
+      'Nada aqui ainda. O Breeze começa a contar quando você ouve, e só neste dispositivo.',
   'Top Artists': 'Principais artistas',
   'Top Albums': 'Principais álbuns',
   'Top Songs': 'Principais músicas',
   'Replay Story': 'História do Replay',
   'You listened for': 'Você ouviu por',
   'Your top song': 'Sua música favorita',
-  'New music from the artists you play most.': 'Novidades dos artistas que você mais ouve.',
-  'No new releases yet. Listen to a few artists and look again.': 'Nenhum lançamento ainda. Ouça alguns artistas e volte depois.',
+  'New music from the artists you play most.':
+      'Novidades dos artistas que você mais ouve.',
+  'No new releases yet. Listen to a few artists and look again.':
+      'Nenhum lançamento ainda. Ouça alguns artistas e volte depois.',
   'Skip parts without music': 'Pular trechos sem música',
-  'Also sponsors in podcasts from YouTube. Uses SponsorBlock.': 'Também patrocínios em podcasts do YouTube. Usa o SponsorBlock.',
-  'Skip intros, outros and reminders too': 'Pular também aberturas, encerramentos e lembretes',
-  'Some songs may start or end earlier.': 'Algumas músicas podem começar ou terminar antes.',
+  'Also sponsors in podcasts from YouTube. Uses SponsorBlock.':
+      'Também patrocínios em podcasts do YouTube. Usa o SponsorBlock.',
+  'Skip intros, outros and reminders too':
+      'Pular também aberturas, encerramentos e lembretes',
+  'Some songs may start or end earlier.':
+      'Algumas músicas podem começar ou terminar antes.',
   'Block AI music': 'Bloquear música feita por IA',
-  'Keeps songs marked as made with AI out of AutoPlay, radio and Home. Artist data by Soul Over AI (souloverai.com), CC BY 4.0, modified.': 'Mantém músicas marcadas como feitas com IA fora da reprodução automática, da rádio e do Início. Dados de artistas do Soul Over AI (souloverai.com), CC BY 4.0, modificados.',
+  'Keeps songs marked as made with AI out of AutoPlay, radio and Home. Artist data by Soul Over AI (souloverai.com), CC BY 4.0, modified.':
+      'Mantém músicas marcadas como feitas com IA fora da reprodução automática, da rádio e do Início. Dados de artistas do Soul Over AI (souloverai.com), CC BY 4.0, modificados.',
   'Word-by-word lyrics': 'Letra palavra por palavra',
-  'Words light up as they are sung, where a song has them.': 'As palavras acendem conforme são cantadas, quando a música oferece isso.',
+  'Words light up as they are sung, where a song has them.':
+      'As palavras acendem conforme são cantadas, quando a música oferece isso.',
   'Current line on Now Playing': 'Verso atual em Tocando agora',
-  'Shows the line being sung under the title.': 'Mostra o verso cantado abaixo do título.',
-  'For lyrics in Japanese, Korean and other scripts.': 'Para letras em japonês, coreano e outras escritas.',
-  'Lyrics are sent to Google Translate, without anything about you.': 'A letra é enviada ao Google Tradutor, sem nenhum dado seu.',
-  'Shows the song you play on your Discord profile. Discord must be open on this computer.': 'Mostra a música que você ouve no seu perfil do Discord. O Discord precisa estar aberto neste computador.',
+  'Shows the line being sung under the title.':
+      'Mostra o verso cantado abaixo do título.',
+  'For lyrics in Japanese, Korean and other scripts.':
+      'Para letras em japonês, coreano e outras escritas.',
+  'Lyrics are sent to Google Translate, without anything about you.':
+      'A letra é enviada ao Google Tradutor, sem nenhum dado seu.',
+  'Shows the song you play on your Discord profile. Discord must be open on this computer.':
+      'Mostra a música que você ouve no seu perfil do Discord. O Discord precisa estar aberto neste computador.',
   'Download folder': 'Pasta de downloads',
   'Choose folder': 'Escolher pasta',
   'Reset to default': 'Restaurar padrão',
@@ -457,6 +499,9 @@ const Map<String, String> desktopPortuguese = {
   'Get the newest Breeze': 'Tenha sempre o Breeze mais novo',
   'Looking for updates…': 'Buscando atualizações…',
   'Update now': 'Atualizar agora',
+  'Installing update…': 'Instalando atualização…',
+  'Your system did not install the update.':
+      'Seu sistema não instalou a atualização.',
   'Restart Breeze': 'Reiniciar o Breeze',
   'Close Breeze': 'Fechar o Breeze',
   '{app} {version} is ready.': 'O {app} {version} está pronto.',

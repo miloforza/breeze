@@ -29,6 +29,10 @@ String? updateText(ComputerUpdates updates) {
               '{app} {version} is in place. Close Breeze and open it again.',
               version,
             ),
+    ComputerUpdatePhase.installing => t('Installing update…'),
+    ComputerUpdatePhase.notInstalled => t(
+      'Your system did not install the update.',
+    ),
     ComputerUpdatePhase.damaged => t(
       'The download did not pass verification. Try again.',
     ),
@@ -41,13 +45,17 @@ String? updateText(ComputerUpdates updates) {
 /// The one thing to do next, or null while there is only waiting.
 ({String label, VoidCallback run})? updateAction(ComputerUpdates updates) =>
     switch (updates.phase) {
-      ComputerUpdatePhase.checking => null,
+      ComputerUpdatePhase.checking || ComputerUpdatePhase.installing => null,
       ComputerUpdatePhase.downloading => (
         label: t('Cancel'),
         run: updates.cancel,
       ),
       ComputerUpdatePhase.available => (
         label: t(updates.installsItself ? 'Update now' : 'Download'),
+        run: () => unawaited(updates.update()),
+      ),
+      ComputerUpdatePhase.notInstalled => (
+        label: t('Download'),
         run: () => unawaited(updates.update()),
       ),
       ComputerUpdatePhase.damaged || ComputerUpdatePhase.failed => (

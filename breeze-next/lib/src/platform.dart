@@ -5,7 +5,7 @@ import 'models.dart';
 import 'playback.dart';
 
 /// Breeze for Windows and Linux: the version in pubspec.yaml. Phones tell their own.
-const desktopVersion = '0.8.1';
+const desktopVersion = '0.8.2';
 
 enum MediaKey { play, pause, previous, next, seek, stop }
 

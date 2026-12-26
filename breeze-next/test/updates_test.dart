@@ -88,6 +88,14 @@ void main() {
   var clock = DateTime(2026, 12, 26);
   final launched = <(String, List<String>, Map<String, String>)>[];
   final opened = <String>[];
+  final ran = <List<String>>[];
+  var exitCode = 0;
+  var system = <String>{};
+  const package = {
+    '/usr/bin/pkexec',
+    '/usr/bin/curl',
+    '/opt/breeze/install-update',
+  };
 
   setUp(() async {
     github = _GitHub();
@@ -97,6 +105,9 @@ void main() {
     quits = 0;
     launched.clear();
     opened.clear();
+    ran.clear();
+    exitCode = 0;
+    system = {};
   });
   tearDown(() => dir.delete(recursive: true));
 
@@ -122,6 +133,11 @@ void main() {
     environment: environment,
     launch: (program, arguments, environment) async =>
         launched.add((program, arguments, environment)),
+    exists: (path) => system.contains(path),
+    run: (program, arguments) async {
+      ran.add([program, ...arguments]);
+      return exitCode;
+    },
   );
 
   final fresh = List.generate(5000, (i) => i % 251);
@@ -207,8 +223,67 @@ void main() {
     expect(next.noticed, isTrue);
   });
 
-  test('a package opens its download', () async {
+  for (final kind in [Installed.rpm, Installed.deb]) {
+    test('a ${kind.name} is installed by the system, then reopens', () async {
+      github.add('0.8.2', every('0.8.2'));
+      system = {...package};
+      final updates = updater(kind);
+      expect(updates.installsItself, isTrue);
+      await updates.check();
+      await updates.update();
+      final file = '${dir.path}/updates/${kind.file('0.8.2')}';
+      expect(ran.single, [
+        '/usr/bin/pkexec',
+        '/opt/breeze/install-update',
+        '0.8.2',
+        file,
+      ]);
+      expect(launched.single.$2.last, '/usr/bin/breeze-desktop');
+      expect(quits, 1);
+      expect(await File(file).exists(), isFalse);
+    }, skip: Platform.isWindows ? 'Linux only' : null);
+  }
+
+  test('without the password a package waits, and music plays on', () async {
     github.add('0.8.2', every('0.8.2'));
+    system = {...package};
+    playing = true;
+    exitCode = 126;
+    final updates = updater(Installed.rpm);
+    await updates.check();
+    await updates.update();
+    expect(ran, isEmpty);
+    await updates.restart();
+    expect(updates.phase, ComputerUpdatePhase.ready);
+    expect(updates.noticed, isTrue);
+    expect(quits, 0);
+    exitCode = 0;
+    await updates.restart();
+    expect(ran, hasLength(2));
+    expect(quits, 1);
+  });
+
+  test('a package the system refuses can be had by hand', () async {
+    github.add('0.8.2', every('0.8.2'));
+    system = {...package};
+    exitCode = 1;
+    final updates = updater(Installed.deb);
+    await updates.check();
+    await updates.update();
+    expect(updates.phase, ComputerUpdatePhase.notInstalled);
+    expect(launched, isEmpty);
+    expect(quits, 0);
+    await updates.update();
+    expect(opened.single, endsWith('/breeze-desktop_0.8.2_amd64.deb'));
+  });
+
+  test('a package Breeze cannot replace opens its download', () async {
+    github.add('0.8.2', every('0.8.2'));
+    system = {...package, '/run/ostree-booted'};
+    expect(updater(Installed.rpm).installsItself, isFalse);
+    system = {...package};
+    expect(updater(Installed.rpm, reopens: false).installsItself, isFalse);
+    system = {};
     final updates = updater(Installed.rpm);
     expect(updates.installsItself, isFalse);
     await updates.check();
