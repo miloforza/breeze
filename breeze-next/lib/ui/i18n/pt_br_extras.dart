@@ -25,8 +25,16 @@ const extrasPortuguese = <String, String>{
       'Esse código está errado ou venceu. Peça um novo à Alexa.',
   'Could not reach the Alexa server. Try again.':
       'Não foi possível falar com o servidor da Alexa. Tente de novo.',
-  'Ready. Keep Breeze open while you ask for a song.':
-      'Pronto. Deixe o Breeze aberto enquanto pede uma música.',
+  'Ready. You can leave Breeze and turn the screen off.':
+      'Pronto. Você pode sair do Breeze e apagar a tela.',
+  'Android may still cut Breeze off to save battery.':
+      'O Android ainda pode desligar o Breeze para economizar bateria.',
+  'Let Breeze run in the background': 'Deixar o Breeze rodar em segundo plano',
+  'This phone has two more switches. Turn on Autostart for Breeze, and set its battery saver to “No restrictions”.':
+      'Este celular tem mais dois ajustes. Ative o Início automático para o Breeze e deixe a economia de bateria dele em “Sem restrições”.',
+  'Autostart': 'Início automático',
+  'Battery saver': 'Economia de bateria',
+  'Why Breeze closed before': 'Por que o Breeze fechou antes',
   'Connecting to Alexa…': 'Conectando à Alexa…',
   'Another Breeze was paired with this Alexa.':
       'Outro Breeze foi conectado a esta Alexa.',
@@ -75,7 +83,8 @@ const extrasPortuguese = <String, String>{
       'O ListenBrainz não reconhece esse token.',
   'A key and a secret have 32 letters and digits each.':
       'A chave e o segredo têm 32 letras e números cada.',
-  'Last.fm wants you to connect again.': 'O Last.fm pede para conectar de novo.',
+  'Last.fm wants you to connect again.':
+      'O Last.fm pede para conectar de novo.',
   'Last.fm does not accept that key and secret.':
       'O Last.fm não aceita essa chave e esse segredo.',
   'Could not reach it right now.': 'Não foi possível conectar agora.',
@@ -90,8 +99,7 @@ const extrasPortuguese = <String, String>{
   'Remove “{name}” from downloads?': 'Remover “{name}” dos downloads?',
   'Room for Smart Downloads': 'Espaço para downloads inteligentes',
   'Smart Downloads use {size}': 'Downloads inteligentes ocupam {size}',
-  'Kept offline until you remove it.':
-      'Guardada offline até você remover.',
+  'Kept offline until you remove it.': 'Guardada offline até você remover.',
   // Live radio
   'Radio': 'Rádio',
   'Live radio': 'Rádio ao vivo',
@@ -226,7 +234,8 @@ const extrasPortuguese = <String, String>{
   'Anime playlists': 'Playlists de anime',
   // Suggestions, clearing, the queue
   'Show all': 'Mostrar todos',
-  'The genres and artists you picked.': 'Os gêneros e artistas que você escolheu.',
+  'The genres and artists you picked.':
+      'Os gêneros e artistas que você escolheu.',
   'Genres and artists to hear more of.':
       'Gêneros e artistas que você quer ouvir mais.',
   'Off: suggestions are songs you have not played yet.':
@@ -307,7 +316,8 @@ const extrasPortuguese = <String, String>{
   'Your devices': 'Seus dispositivos',
   'Continue where you stopped': 'Continue de onde parou',
   'Verse {number}': 'Versículo {number}',
-  'This picture is only on this device.': 'Esta foto está só neste dispositivo.',
+  'This picture is only on this device.':
+      'Esta foto está só neste dispositivo.',
   'Use on all my devices': 'Usar em todos os meus dispositivos',
   'Your interests and what Breeze learns':
       'Seus interesses e o que o Breeze aprende',
@@ -362,8 +372,10 @@ const extrasPortuguese = <String, String>{
       'O nome da conta só pode mudar uma vez a cada 30 dias. Por enquanto, o novo aparece só neste dispositivo.',
   'Classic': 'Clássico',
   'Night': 'Noite',
-  'With dark Home Screen icons, iOS shows a darker version of the one you pick.': 'Com os ícones escuros na Tela de Início, o iOS mostra uma versão mais escura do ícone escolhido.',
-  'Could not change the icon. Try again.': 'Não foi possível trocar o ícone. Tente de novo.',
+  'With dark Home Screen icons, iOS shows a darker version of the one you pick.':
+      'Com os ícones escuros na Tela de Início, o iOS mostra uma versão mais escura do ícone escolhido.',
+  'Could not change the icon. Try again.':
+      'Não foi possível trocar o ícone. Tente de novo.',
   'Read': 'Ler',
   'Follow along, word by word': 'Acompanhe palavra por palavra',
   'On YouTube, to read at your own pace': 'No YouTube, para ler no seu ritmo',

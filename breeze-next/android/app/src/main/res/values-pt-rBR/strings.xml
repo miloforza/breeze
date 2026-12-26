@@ -50,4 +50,7 @@
     <string name="scan_pairing">Aponte a câmera para o QR code de login</string>
     <string name="update_ready_hint">Toque para instalar</string>
     <string name="update_cancel">Cancelar</string>
+    <string name="alexa_channel">Alexa</string>
+    <string name="alexa_ready">Pronto para a Alexa</string>
+    <string name="alexa_ready_hint">O Breeze fica ligado para responder ao seu Echo</string>
 </resources>

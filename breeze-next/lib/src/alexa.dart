@@ -82,6 +82,70 @@ class AlexaRefusedCode implements Exception {
   const AlexaRefusedCode();
 }
 
+/// Why Android says Breeze ended, once.
+class AlexaExit {
+  final DateTime at;
+  final int reason, status;
+  final String text;
+  const AlexaExit(this.at, this.reason, {this.status = 0, this.text = ''});
+
+  /// The names of Android's `ApplicationExitInfo`.
+  static const _reasons = {
+    1: 'closed itself',
+    2: 'killed by the system',
+    3: 'low memory',
+    4: 'crash',
+    5: 'native crash',
+    6: 'not responding',
+    7: 'failed to start',
+    8: 'permission changed',
+    9: 'used too much',
+    10: 'closed by the user or the system',
+    11: 'user stopped',
+    12: 'dependency died',
+    13: 'other',
+    14: 'frozen',
+    15: 'package changed',
+    16: 'app updated',
+  };
+
+  bool get crashed => reason >= 4 && reason <= 7;
+
+  @override
+  String toString() => [
+    _reasons[reason] ?? 'reason $reason',
+    if (status != 0) 'status $status',
+    if (text.isNotEmpty) text,
+  ].join(' · ');
+}
+
+/// What the phone lets Breeze do with the screen off.
+class AlexaPower {
+  /// The service that keeps Breeze alive runs.
+  final bool running;
+
+  /// Left out of Android's battery optimisation.
+  final bool unrestricted;
+
+  /// Xiaomi, Redmi and Poco have switches of their own.
+  final bool xiaomi;
+  final List<AlexaExit> exits;
+  const AlexaPower({
+    this.running = false,
+    this.unrestricted = false,
+    this.xiaomi = false,
+    this.exits = const [],
+  });
+}
+
+/// The phone's side of staying reachable.
+abstract interface class AlexaKeeper {
+  Future<AlexaPower> power();
+
+  /// Opens a settings page: `battery`, `autostart` or `saver`.
+  Future<void> open(String page);
+}
+
 /// Keeps a line open to the Alexa skill, and answers with songs.
 class AlexaLink extends ChangeNotifier {
   final Uri server;
@@ -90,19 +154,25 @@ class AlexaLink extends ChangeNotifier {
 
   /// The skill stops waiting a little later than this.
   final Duration patience;
+  final AlexaKeeper? keeper;
   AlexaLink({
     required this.server,
     required this.vault,
     required this.find,
     this.patience = const Duration(seconds: 6),
+    this.keeper,
   });
 
   static const _key = 'alexa';
   static const _replaced = 4001;
-  static const _firstWait = Duration(seconds: 2), _maxWait = Duration(minutes: 1);
+  static const _firstWait = Duration(seconds: 2),
+      _maxWait = Duration(minutes: 1);
 
   AlexaPhase get phase => _phase;
   AlexaPhase _phase = AlexaPhase.unpaired;
+
+  /// An Alexa counts on this Breeze, connected right now or not.
+  bool get paired => _token != null && _phase != AlexaPhase.replaced;
 
   /// What was asked for and how the Echo fared, newest first.
   List<String> get notes => List.unmodifiable(_notes);
@@ -130,6 +200,11 @@ class AlexaLink extends ChangeNotifier {
     }
     _wait = _firstWait;
     unawaited(_open());
+  }
+
+  /// The network is back. Leaves an attempt that is under way alone.
+  void online() {
+    if (_retry?.isActive ?? false) wake();
   }
 
   /// Takes the code Alexa said. Throws [AlexaRefusedCode] when it is no good.
@@ -192,12 +267,14 @@ class AlexaLink extends ChangeNotifier {
       onDone: () {
         if (turn != _turn) return;
         final replaced = socket.closeCode == _replaced;
+        _note('connection closed · ${socket.closeCode ?? 'no code'}');
         _close();
         if (replaced) return _set(AlexaPhase.replaced);
         _again();
       },
     );
     _set(AlexaPhase.ready);
+    _note('connected');
   }
 
   void _again() {

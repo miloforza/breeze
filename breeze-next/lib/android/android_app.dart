@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:ui' show PlatformDispatcher;
 import 'package:dio/dio.dart';
@@ -19,6 +20,7 @@ import '../src/youtube_extractor.dart';
 import '../ui/theme/liquid_glass.dart';
 import '../ui/shells/breeze_app.dart';
 import '../ui/state/phone_updates.dart';
+import 'android_alexa.dart';
 import 'android_engine.dart';
 import 'android_host.dart';
 
@@ -57,6 +59,7 @@ Future<void> runBreezeAndroid() async {
     final alexa = AlexaLink(
       server: Uri.parse(alexaAddress),
       vault: vault,
+      keeper: const AndroidAlexa(),
       find: AlexaFinder(
         app.catalog,
         InnerTubeExtractor(
@@ -67,10 +70,11 @@ Future<void> runBreezeAndroid() async {
       ).call,
     );
     app.ui.alexa = alexa;
-    alexa.start().ignore();
-    AppLifecycleListener(onResume: alexa.wake);
+    unawaited(AndroidAlexa.follow(alexa));
   }
   if (!brought) await OldAppImport.startedWithout(app.db, app.ui.settingsJson);
+  // Android may have started Breeze only to listen for Alexa.
+  if (alexaAddress.isNotEmpty) await AndroidAlexa.onScreen();
   app.ui
     ..playOpening()
     ..offerNews();
@@ -93,11 +97,7 @@ Future<bool> _bringOldApp(SecureStorage vault) async {
     if (await channel.invokeMethod<bool>('oldApp.present') != true) return true;
     final files = await getApplicationSupportDirectory();
     db = BreezeDb(NativeDatabase(File('${files.path}/breeze.db')));
-    final import = OldAppImport(
-      db: db,
-      vault: vault,
-      files: files,
-    );
+    final import = OldAppImport(db: db, vault: vault, files: files);
     if (!await import.needed) return true;
     final old = await channel.invokeMethod<Map<Object?, Object?>>(
       'oldApp.read',

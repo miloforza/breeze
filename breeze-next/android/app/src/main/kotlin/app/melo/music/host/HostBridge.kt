@@ -249,6 +249,9 @@ class HostBridge(private val app: Context, private val engine: FlutterEngine) : 
             }
             "update.cancel" -> background(result) { Updates.cancel(app) }
             "update.install" -> background(result) { Updates.install(app) }
+            "alexa.keep" -> { AlexaService.keep(app, call.arguments == true); result.success(null) }
+            "alexa.status" -> background(result) { AlexaService.status(app) }
+            "alexa.settings" -> { AlexaService.openSettings(app, call.arguments as String); result.success(null) }
             "theme" -> { screen?.splash(call.arguments as String); result.success(null) }
             "moveToBack" -> { screen?.moveToBack(); result.success(null) }
             // These need a visible activity.

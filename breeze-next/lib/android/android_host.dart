@@ -38,6 +38,7 @@ class AndroidHost implements BreezeHost, PhoneActions {
   Map<String, Object?> _sent = const {};
   final _clock = Stopwatch()..start();
   Duration _sentAt = Duration.zero, _progressAt = Duration.zero;
+  bool _online = true;
   String _language = '', _theme = '';
   List<String> _outputs = const [];
 
@@ -286,7 +287,13 @@ class AndroidHost implements BreezeHost, PhoneActions {
 
   Future<void> _networkChanged() async {
     final app = _app;
-    if (app == null || !app.downloads.busy) return;
+    if (app == null) return;
+    if (app.ui.alexa case final alexa?) {
+      final before = _online;
+      _online = (await _map('network'))['connected'] == true;
+      if (_online && !before) alexa.online();
+    }
+    if (!app.downloads.busy) return;
     if (await downloadGate(wifiOnly: app.ui.wifiOnlyDownloads) !=
         DownloadBlock.none) {
       app.downloads.suspend();

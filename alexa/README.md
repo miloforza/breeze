@@ -24,7 +24,10 @@ Only a real Echo can tell. Settings → Alexa in Breeze shows what the Echo answ
 - `MEDIA_ERROR_UNKNOWN`: most likely the Echo cannot read YouTube's kind of MP4 file.
 - No answer in time: Alexa waits about eight seconds in all, and Breeze gets six.
 
-Breeze has to be open for now. Waking it in the background is the next step, once a song plays.
+- Whether a sleeping phone answers in time. On Android, a foreground service (`AlexaService.kt`, beta
+  only) keeps Breeze and its connection alive while an Alexa is paired, and starts it again after a
+  restart. It holds the processor awake, which costs battery. The panel asks to leave Breeze out of
+  battery optimisation, points at Xiaomi's own switches, and lists why Android ended Breeze before.
 
 ## Trying it
 

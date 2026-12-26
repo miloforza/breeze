@@ -32,9 +32,22 @@ object BreezeEngine {
         return FlutterEngine(app).also { ui = it; bridge = HostBridge(app, it) }
     }
 
+    /** Runs Breeze without a screen, for [AlexaService]. An activity opened later joins this engine. */
+    fun start(context: Context) {
+        val dart = main(context).dartExecutor
+        if (!dart.isExecutingDart) dart.executeDartEntrypoint(DartExecutor.DartEntrypoint.createDefault())
+    }
+
     /** Breeze was swiped away: silence now, then Dart saves, and nothing of it stays behind. */
     fun close(context: Context) {
         if (ui == null || closing) return
+        if (AlexaService.running) {
+            // The music ends as always, but an Echo can still ask for a song.
+            SleepTimer.schedule(context.applicationContext, 0)
+            PlaybackHub.command("pause")
+            PlaybackService.stop()
+            return
+        }
         closing = true
         saved = false
         SleepTimer.schedule(context.applicationContext, 0)

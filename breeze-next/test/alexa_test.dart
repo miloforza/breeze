@@ -44,6 +44,16 @@ Future<void> until(bool Function() ready) async {
   expect(ready(), isTrue);
 }
 
+class Keeper implements AlexaKeeper {
+  final opened = <String>[];
+  AlexaPower now;
+  Keeper(this.now);
+  @override
+  Future<AlexaPower> power() async => now;
+  @override
+  Future<void> open(String page) async => opened.add(page);
+}
+
 final stream = Uri.parse('https://a.googlevideo.com/videoplayback?itag=140');
 
 void main() {
@@ -58,14 +68,7 @@ void main() {
     };
     const aac = 'audio/mp4; codecs="mp4a.40.2"';
     expect(
-      '${echoStream([
-        f(aac, 48000),
-        f(aac, 128000),
-        f(aac, 500000),
-        f('audio/mp4; codecs="ec-3"', 200000),
-        f('audio/webm; codecs="opus"', 160000),
-        f(aac, 256000, 'http://a.b/'),
-      ])}',
+      '${echoStream([f(aac, 48000), f(aac, 128000), f(aac, 500000), f('audio/mp4; codecs="ec-3"', 200000), f('audio/webm; codecs="opus"', 160000), f(aac, 256000, 'http://a.b/')])}',
       'https://a.b/128000',
     );
     expect(echoStream([f('audio/webm; codecs="opus"', 160000)]), isNull);
@@ -128,16 +131,23 @@ void main() {
       'title': 'Song 1',
       'error': 'MEDIA_ERROR_UNKNOWN: x',
     });
-    await until(() => link.notes.length == 3);
+    await until(() => link.notes.length == 4);
     expect(link.notes.first, contains('PlaybackFailed · Song 1 · MEDIA_ERROR'));
 
     // Lost: back by itself. Replaced: not until it is paired again.
     await skill.sockets.last.close(1011);
     await until(() => link.phase == AlexaPhase.connecting);
-    link.wake();
+    expect(link.notes.first, contains('1011'));
+    expect(link.paired, isTrue);
+    link.online();
     await until(() => link.phase == AlexaPhase.ready);
+    // The network says "online" often: a line that works is left alone.
+    link.online();
+    expect(link.phase, AlexaPhase.ready);
+    expect(skill.sockets, hasLength(2));
     await skill.sockets.last.close(4001);
     await until(() => link.phase == AlexaPhase.replaced);
+    expect(link.paired, isFalse);
     link.wake();
     expect(link.phase, AlexaPhase.replaced);
     await link.forget();
@@ -186,5 +196,54 @@ void main() {
     expect(find.byKey(const ValueKey('alexa-code')), findsOneWidget);
     expect(find.byKey(const ValueKey('alexa-forget')), findsNothing);
     expect(alexaAddress, isEmpty);
+  });
+
+  testWidgets('the panel asks for what a Poco needs, and says why it closed', (
+    tester,
+  ) async {
+    final keeper = Keeper(
+      AlexaPower(
+        xiaomi: true,
+        exits: [AlexaExit(DateTime(2026, 12, 26, 16, 9, 22), 3)],
+      ),
+    );
+    // Paired, with nobody to answer: it stays "connecting".
+    final link = AlexaLink(
+      server: Uri.parse('http://127.0.0.1:1'),
+      vault: Vault()..values['alexa'] = 'home.secret',
+      find: (_, _) async => null,
+      keeper: keeper,
+    );
+    await tester.runAsync(link.start);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: AlexaPanel(alexa: link, palette: BreezePalette.dark),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(find.text('12-26 16:09:22  low memory'), findsOneWidget);
+    for (final page in ['battery', 'autostart', 'saver']) {
+      await tester.tap(find.byKey(ValueKey('alexa-$page')));
+    }
+    expect(keeper.opened, ['battery', 'autostart', 'saver']);
+
+    // Back from Android's settings, with the first one granted.
+    keeper.now = const AlexaPower(unrestricted: true, xiaomi: true);
+    for (final state in [
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ]) {
+      tester.binding.handleAppLifecycleStateChanged(state);
+    }
+    await tester.pump();
+    await tester.pump();
+    expect(find.byKey(const ValueKey('alexa-battery')), findsNothing);
+    expect(find.byKey(const ValueKey('alexa-autostart')), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    link.dispose();
   });
 }
