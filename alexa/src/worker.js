@@ -95,12 +95,15 @@ async function answer(message, env) {
   const home = env.HOMES.getByName(name);
 
   if (request.type.startsWith('AudioPlayer.')) {
-    await home.report({
+    const event = {
       kind: request.type.slice('AudioPlayer.'.length),
       token: request.token ?? '',
       offset: request.offsetInMilliseconds ?? request.currentPlaybackState?.offsetInMilliseconds ?? 0,
       error: request.error ? `${request.error.type}: ${request.error.message}`.slice(0, 500) : '',
-    });
+    };
+    // Whether an Echo could play is only ever said here. Which song it was stays out.
+    console.log('Echo:', event.kind, event.offset, event.error.replace(/https?:\S+/g, '(link)'));
+    await home.report(event);
     return {};
   }
   if (request.type !== 'LaunchRequest' && request.type !== 'IntentRequest') return {};
@@ -134,6 +137,8 @@ async function answer(message, env) {
     case 'AMAZON.HelpIntent': return say(speech.help, {ask: true});
     case 'AMAZON.NextIntent':
     case 'AMAZON.PreviousIntent': return say(speech.oneSong);
+    // "Abre o Breeze", said again while it is open, ends up as something not understood.
+    case 'AMAZON.FallbackIntent':
     case undefined: return connected ? say(speech.welcome, {ask: true}) : asleep();
     default: return connected ? say(speech.unclear, {ask: true}) : asleep();
   }
