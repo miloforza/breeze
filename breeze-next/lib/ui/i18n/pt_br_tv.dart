@@ -20,6 +20,9 @@ const tvPortuguese = <String, String>{
   'Lyrics earlier': 'Adiantar letra',
   'Lyrics later': 'Atrasar letra',
   'Not on the TV': 'Não disponível na TV',
+  'Quality, crossfade and sound': 'Qualidade, crossfade e som',
+  'Devices, sync and sign out': 'Aparelhos, sincronização e saída',
+  'What Breeze learns from you': 'O que o Breeze aprende com você',
   'Nothing is saved on this TV.': 'Nada está salvo nesta TV.',
   'On your phone or PC, open Breeze → Settings → your account → Sign in on a TV or another device, then scan this code or type it:':
       'No celular ou PC, abra o Breeze → Configurações → sua conta → Entrar em uma TV ou outro dispositivo e escaneie este código ou digite-o:',

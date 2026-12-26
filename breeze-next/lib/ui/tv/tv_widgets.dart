@@ -200,6 +200,9 @@ class TvTile extends StatelessWidget {
   final String? subtitle, value;
   final bool? on;
   final bool selected;
+
+  /// Whether the part of Settings under this title is open.
+  final bool? open;
   final VoidCallback? onSelect, onMenu;
   final Color? color;
   final String tag;
@@ -212,6 +215,7 @@ class TvTile extends StatelessWidget {
     this.value,
     this.on,
     this.selected = false,
+    this.open,
     required this.onSelect,
     this.onMenu,
     this.color,
@@ -272,6 +276,21 @@ class TvTile extends StatelessWidget {
                 if (selected) ...[
                   const SizedBox(width: 12),
                   Icon(Icons.check_rounded, size: 23, color: palette.accent),
+                ],
+                if (open case final open?) ...[
+                  const SizedBox(width: 12),
+                  AnimatedRotation(
+                    turns: open ? 0.5 : 0,
+                    duration: BreezeTokens.motion(
+                      context,
+                      const Duration(milliseconds: 220),
+                    ),
+                    child: Icon(
+                      Icons.expand_more_rounded,
+                      size: 26,
+                      color: open ? palette.accent : palette.inkMuted,
+                    ),
+                  ),
                 ],
               ],
             ),

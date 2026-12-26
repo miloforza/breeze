@@ -2462,6 +2462,9 @@ class BreezeUiController extends ChangeNotifier
   bool _avatarPending = false;
   void Function()? onAvatarChanged;
 
+  /// Host: the server says that the account's picture or name changed.
+  void Function()? onAccountChanged;
+
   /// Only one chosen while signed in goes to the account: those from before
   /// were promised to stay on their device.
   void _shareAvatar() {

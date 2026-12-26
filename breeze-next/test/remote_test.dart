@@ -478,6 +478,13 @@ void main() {
       expect(ui.remoteDevices, isEmpty);
     });
 
+    _live('the server says that the account changed', (rig) async {
+      var asked = 0;
+      rig.ui.onAccountChanged = () => asked++;
+      rig.send({'type': 'account'});
+      await rig.until(() => asked == 1);
+    });
+
     _live('another device taking over is followed; a command ends control', (rig) async {
       final ui = rig.ui;
       rig.devices(_playback(2));

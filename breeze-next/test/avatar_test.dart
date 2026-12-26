@@ -126,11 +126,15 @@ void main() {
     expect(File(pc.ui.profileAvatarPath!).readAsBytesSync(), server.kept);
     expect(pc.ui.cloudUser!['avatarUrl'], server.url);
 
-    // Taken away on the PC: gone from the phone too.
+    // Taken away on the PC: gone from the phone as soon as the server says so,
+    // even if the phone was just asking.
+    final asking = phone.syncAvatar();
     pc.ui.removeProfileAvatar();
     await pc.syncAvatar();
     expect(server.url, isEmpty);
-    await phone.syncAvatar();
+    phone.ui.onAccountChanged!();
+    await asking;
+    await Future<void>.delayed(const Duration(milliseconds: 50));
     expect(phone.ui.profileAvatarPath, isNull);
   });
 

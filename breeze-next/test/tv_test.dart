@@ -859,8 +859,16 @@ void main() {
     expect(key('tv-home-avatar'), findsOneWidget);
     ui.setRoute(BreezeRoute.settings);
     await tester.rest();
-    expect(key('tv-settings-account'), findsOneWidget);
-    expect(find.text('mar@example.com'), findsOneWidget);
+    expect(focused(), 'tv-settings-open-account');
+    // Opened with OK, and the focus stays on its title.
+    expect(key('tv-settings-devices'), findsNothing);
+    await tester.send(ok);
+    expect(focused(), 'tv-settings-open-account');
+    await tester.reach('tv-settings-signout', down);
+    // Anyone in the room sees a television: no email, no backup codes.
+    expect(find.textContaining('mar@example.com'), findsNothing);
+    expect(find.textContaining(RegExp('backup', caseSensitive: false)), findsNothing);
+    await tester.reach('tv-settings-open-account', up);
     await tester.reach('tv-settings-devices', down);
     await tester.send(ok);
     await tester.reach('tv-option-phone-001', down);
@@ -876,6 +884,9 @@ void main() {
     final (ui, _) = await tv(tester);
     ui.setRoute(BreezeRoute.settings);
     await tester.rest();
+    expect(key('tv-settings-theme'), findsNothing);
+    await tester.reach('tv-settings-open-appearance', down);
+    await tester.send(ok);
     await tester.reach('tv-settings-theme', down);
     await tester.send(ok);
     expect(key('tv-choice'), findsOneWidget);
@@ -883,6 +894,15 @@ void main() {
     await tester.send(ok);
     expect(ui.themeMode, BreezeThemeMode.oled);
     expect(focused(), 'tv-settings-theme');
+    // Closed again, the next title is one press away.
+    await tester.reach('tv-settings-open-appearance', up);
+    await tester.send(ok);
+    expect(focused(), 'tv-settings-open-appearance');
+    expect(key('tv-settings-theme'), findsNothing);
+    await tester.send(down);
+    expect(focused(), 'tv-settings-open-playback');
+    await tester.reach('tv-settings-open-help', down);
+    await tester.send(ok);
     await tester.reach('tv-settings-report', down);
   });
 

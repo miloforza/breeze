@@ -241,6 +241,9 @@ class PlayOnRelay {
         _release();
         _take(object(msg['playback']));
         _publish();
+      case 'account':
+        // Its picture or name was changed, maybe on another device.
+        ui.onAccountChanged?.call();
       case 'yield':
         // Another device took over: this one goes quiet and follows it.
         final to = '${msg['toDeviceId'] ?? ''}';

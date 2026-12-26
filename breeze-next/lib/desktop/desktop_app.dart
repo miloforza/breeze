@@ -574,6 +574,7 @@ class DesktopBreeze {
       ..onKeepAvatar = _keepAvatar
       ..onAvatarChanged = (() => unawaited(syncAvatar()))
       ..onAccountShown = checkAccount
+      ..onAccountChanged = (() => unawaited(_accountChanged()))
       ..startPositionFor = _startPosition
       ..cloud = _DesktopCloud(this);
   }
@@ -1070,6 +1071,12 @@ class DesktopBreeze {
   Future<void> syncAvatar() => _avatarSync ??= _syncAvatar()
       .catchError((Object _) {})
       .whenComplete(() => _avatarSync = null);
+
+  /// One that is running may have asked before the change, so it asks again.
+  Future<void> _accountChanged() async {
+    await _avatarSync;
+    if (_disposing == null) await syncAvatar();
+  }
 
   Future<void> _syncAvatar() async {
     final id = ui.cloudUser?['id'];

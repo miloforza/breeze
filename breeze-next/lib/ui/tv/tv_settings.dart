@@ -22,7 +22,7 @@ import 'tv_focus.dart';
 import '../../src/interests.dart' show discoveryOptions;
 import 'tv_widgets.dart';
 
-/// Settings that matter on a television, one per row.
+/// Settings that matter on a television, each part opened by its title.
 class TvSettings extends StatefulWidget {
   const TvSettings({super.key});
 
@@ -169,15 +169,56 @@ class _TvSettingsState extends State<TvSettings> {
       on: on,
       onSelect: () => onChanged(!on),
     );
-    Widget heading(String text) => Padding(
-      padding: const EdgeInsets.fromLTRB(4, 20, 0, 6),
-      child: TvText.heading(t(text)),
-    );
+    Widget section(
+      String id,
+      String title,
+      String about,
+      List<Widget> children, {
+      IconData? icon,
+      Widget? leading,
+      String tag = '',
+    }) {
+      final open = ui.openSettings.contains(id);
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          TvTile(
+            key: ValueKey('tv-settings-open-$id'),
+            tag: tag,
+            icon: icon,
+            leading: leading,
+            title: title,
+            subtitle: about,
+            open: open,
+            onSelect: () => ui.toggleSettings(id),
+          ),
+          AnimatedSize(
+            duration: BreezeTokens.motion(
+              context,
+              const Duration(milliseconds: 220),
+            ),
+            curve: Curves.easeOutCubic,
+            alignment: Alignment.topCenter,
+            // The ring around a row reaches past its edge.
+            clipBehavior: Clip.none,
+            child: !open
+                ? const SizedBox(width: double.infinity)
+                : Padding(
+                    padding: const EdgeInsets.fromLTRB(26, 2, 0, 12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: children,
+                    ),
+                  ),
+          ),
+        ],
+      );
+    }
 
     final signedIn = ui.cloudUser != null;
     final rows = <Widget>[
       TvText.title(t('Settings')),
-      heading('Breeze Cloud'),
+      const SizedBox(height: 12),
       if (!signedIn)
         TvTile(
           key: const ValueKey('tv-settings-signin'),
@@ -187,9 +228,13 @@ class _TvSettingsState extends State<TvSettings> {
           subtitle: t('Scan a code. No typing with the remote.'),
           onSelect: () => ui.openSheet(BreezeSheetType.signIn),
         )
-      else ...[
-        TvTile(
-          key: const ValueKey('tv-settings-account'),
+      else
+        section(
+          'account',
+          ui.displayProfileName.isEmpty
+              ? t('Breeze account')
+              : ui.displayProfileName,
+          t('Devices, sync and sign out'),
           tag: tvEntry,
           leading: BreezeProfileAvatar(
             avatarPath: ui.profileAvatarPath,
@@ -198,326 +243,384 @@ class _TvSettingsState extends State<TvSettings> {
             size: 52,
             palette: ui.palette,
           ),
-          title: ui.displayProfileName.isEmpty
-              ? t('Breeze account')
-              : ui.displayProfileName,
-          subtitle: '${ui.cloudUser?['email'] ?? ''}',
-          onSelect: () => unawaited(_devices(ui, shell)),
+          [
+            TvTile(
+              key: const ValueKey('tv-settings-sync'),
+              icon: Icons.cloud_sync_outlined,
+              title: t('Sync now'),
+              subtitle:
+                  _cloudNote ??
+                  t('Your library, playlists and picture sync across devices.'),
+              onSelect: () => unawaited(_sync(ui)),
+            ),
+            TvTile(
+              key: const ValueKey('tv-settings-devices'),
+              icon: Icons.devices_rounded,
+              title: t('Your devices'),
+              subtitle: t('See where you are signed in.'),
+              onSelect: () => unawaited(_devices(ui, shell)),
+            ),
+            TvTile(
+              key: const ValueKey('tv-settings-signout'),
+              icon: Icons.logout_rounded,
+              title: t('Sign out'),
+              onSelect: () => shell.choose(
+                TvChoice(t('Sign out'), [
+                  (id: 'no', label: t('Cancel'), selected: false, run: () {}),
+                  (
+                    id: 'yes',
+                    label: t('Sign out'),
+                    selected: false,
+                    run: () => unawaited(
+                      ui.cloud!.signOut().catchError(
+                        (Object _) => ui.showToast(t('Could not sign out.')),
+                      ),
+                    ),
+                  ),
+                ]),
+              ),
+            ),
+          ],
         ),
-        TvTile(
-          key: const ValueKey('tv-settings-sync'),
-          icon: Icons.cloud_sync_outlined,
-          title: t('Sync now'),
-          subtitle:
-              _cloudNote ??
-              t('Your library, playlists and picture sync across devices.'),
-          onSelect: () => unawaited(_sync(ui)),
+      section(
+        'language',
+        t('Language'),
+        t('App language and music region'),
+        icon: Icons.language_rounded,
+        [
+          pick<String>(
+            'language',
+            Icons.language_rounded,
+            'App language',
+            languageOptions,
+            ui.languagePreference,
+            ui.setLanguage,
+          ),
+          pick<String>(
+            'region',
+            Icons.public_rounded,
+            'Music region',
+            musicRegionOptions(),
+            ui.musicRegion,
+            ui.setMusicRegion,
+          ),
+        ],
+      ),
+      section(
+        'appearance',
+        t('Appearance'),
+        t('Theme, colors and glass'),
+        icon: Icons.palette_outlined,
+        [
+          pick<BreezeThemeMode?>(
+            'theme',
+            Icons.dark_mode_outlined,
+            'Theme',
+            const [
+              (null, 'System'),
+              (BreezeThemeMode.light, 'Light'),
+              (BreezeThemeMode.dark, 'Dark'),
+              (BreezeThemeMode.oled, 'OLED'),
+            ],
+            ui.followSystem ? null : ui.themeMode,
+            (mode) =>
+                mode == null ? ui.setFollowSystem(true) : ui.setThemeMode(mode),
+          ),
+          pick<BreezeAccent>(
+            'accent',
+            Icons.palette_outlined,
+            'Accent color',
+            [for (final a in BreezeAccent.values) (a, a.label)],
+            ui.accent,
+            ui.setAccent,
+          ),
+          pick<GlassAppearance>(
+            'glass',
+            Icons.blur_on_rounded,
+            'Glass style',
+            const [
+              (GlassAppearance.clearGlass, 'Clear Glass'),
+              (GlassAppearance.frosted, 'Frosted'),
+              (GlassAppearance.solidOled, 'Solid OLED'),
+            ],
+            ui.glassAppearance,
+            ui.setGlassAppearance,
+          ),
+          pick<String>(
+            'opening',
+            Icons.animation_rounded,
+            'Opening animation',
+            [for (final e in OpeningStyle.labels.entries) (e.key, e.value)],
+            ui.openingAnimation,
+            ui.setOpeningAnimation,
+          ),
+          if (ui.movingCoverView != null)
+            toggle(
+              'moving-covers',
+              Icons.motion_photos_on_outlined,
+              'Animated covers',
+              ui.movingCovers,
+              ui.setMovingCovers,
+              'Moves the covers of some albums. Uses more memory; best left off on a small TV box.',
+            ),
+        ],
+      ),
+      section(
+        'playback',
+        t('Playback'),
+        t('Quality, crossfade and sound'),
+        icon: Icons.play_circle_outline_rounded,
+        [
+          pick<Quality>(
+            'quality',
+            Icons.high_quality_outlined,
+            'Streaming quality',
+            const [
+              (Quality.low, 'Low'),
+              (Quality.medium, 'Medium'),
+              (Quality.high, 'High'),
+              (Quality.ultra, 'Ultra'),
+            ],
+            ui.quality,
+            ui.setQuality,
+          ),
+          TvTile(
+            key: const ValueKey('tv-settings-sound'),
+            icon: Icons.equalizer_rounded,
+            title: t('EQ & Spatial Sound'),
+            onSelect: () => ui.openSheet(BreezeSheetType.eq),
+          ),
+          pick<int>(
+            'crossfade',
+            Icons.compare_arrows_rounded,
+            'Crossfade',
+            const [(0, 'Off'), (2, '2 s'), (4, '4 s'), (6, '6 s')],
+            ui.crossfadeSeconds,
+            ui.setCrossfade,
+          ),
+          toggle(
+            'autoplay',
+            Icons.all_inclusive_rounded,
+            'AutoPlay',
+            ui.localTimeline.autoplay,
+            (_) => ui.toggleLocalAutoplay(),
+          ),
+          toggle(
+            'normalize',
+            Icons.volume_down_rounded,
+            'Volume normalization',
+            ui.normalizeVolume,
+            ui.setNormalizeVolume,
+          ),
+          toggle(
+            'skip',
+            Icons.fast_forward_rounded,
+            'Skip parts without music',
+            ui.skipSegments,
+            ui.setSkipSegments,
+            'Also sponsors in podcasts from YouTube. Uses SponsorBlock.',
+          ),
+          toggle(
+            'block-ai',
+            Icons.smart_toy_outlined,
+            'Block AI music',
+            ui.blockAi,
+            ui.setBlockAi,
+            'Artist data by Soul Over AI (souloverai.com), CC BY 4.0, modified.',
+          ),
+        ],
+      ),
+      section(
+        'suggestions',
+        t('Suggestions'),
+        t('What Breeze learns from you'),
+        icon: Icons.auto_awesome_outlined,
+        [
+          pick<String>(
+            'discovery',
+            Icons.explore_outlined,
+            'How adventurous?',
+            discoveryOptions,
+            ui.library.discovery,
+            ui.setDiscovery,
+          ),
+          toggle(
+            'personalized',
+            Icons.auto_awesome_outlined,
+            'Personalized suggestions',
+            ui.library.personalized,
+            ui.setPersonalized,
+            'Learns from your likes and listening.',
+          ),
+          TvTile(
+            key: const ValueKey('tv-settings-clear-history'),
+            icon: Icons.delete_sweep_outlined,
+            title: t('Clear listening history'),
+            onSelect: () => shell.choose(
+              TvChoice(
+                t('Clear listening history'),
+                [
+                  (id: 'no', label: t('Cancel'), selected: true, run: () {}),
+                  (
+                    id: 'clear',
+                    label: t('Clear'),
+                    selected: false,
+                    run: () => ui.clearData(listening: true),
+                  ),
+                ],
+                subtitle: t(
+                  signedIn
+                      ? 'Clears it on every device signed in to your account.'
+                      : 'Only this device.',
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+      section(
+        'lyrics',
+        t('Lyrics'),
+        t('Word by word, romanization and translation'),
+        icon: Icons.lyrics_outlined,
+        [
+          toggle(
+            'word-lyrics',
+            Icons.lyrics_outlined,
+            'Word-by-word lyrics',
+            ui.wordLyrics,
+            ui.setWordLyrics,
+            'Words light up as they are sung, where a song has them.',
+          ),
+          toggle(
+            'romanize',
+            Icons.abc_rounded,
+            'Show romanization',
+            ui.romanizeLyrics,
+            ui.setRomanizeLyrics,
+            'Experimental. For lyrics in Japanese, Korean and other scripts.',
+          ),
+          toggle(
+            'translate',
+            Icons.translate_rounded,
+            'Show translation',
+            ui.translateLyrics,
+            ui.setTranslateLyrics,
+            'Lyrics are sent to Google Translate, without anything about you.',
+          ),
+        ],
+      ),
+      if (ui.scrobbler case final scrobbler?)
+        section(
+          'connections',
+          t('Connections'),
+          t('Share what you play with other services'),
+          icon: Icons.link_rounded,
+          [
+            for (final s in ScrobbleService.values) ...[
+              TvTile(
+                key: ValueKey('tv-settings-${s.name}'),
+                icon: Icons.history_rounded,
+                title: s.label,
+                subtitle: scrobbler.connected(s)
+                    ? scrobbleStatus(scrobbler, s)
+                    : t(
+                        'Adds the songs you play to your listening history there.',
+                      ),
+                on: scrobbler.enabled(s),
+                onSelect: () => ui.setScrobbling(s, !scrobbler.enabled(s)),
+              ),
+              if (scrobbler.connected(s))
+                TvTile(
+                  key: ValueKey('tv-settings-${s.name}-disconnect'),
+                  icon: Icons.link_off_rounded,
+                  title: '${t('Disconnect')} · ${s.label}',
+                  onSelect: () => ui.disconnectScrobbling(s),
+                ),
+            ],
+          ],
         ),
-        TvTile(
-          key: const ValueKey('tv-settings-devices'),
-          icon: Icons.devices_rounded,
-          title: t('Your devices'),
-          subtitle: t('See where you are signed in.'),
-          onSelect: () => unawaited(_devices(ui, shell)),
+      if (ui.categoriesUnlocked)
+        section(
+          'categories',
+          t('Categories'),
+          t('Choose which listening categories appear in Breeze.'),
+          icon: Icons.category_outlined,
+          [
+            for (final (id, label) in breezeModes)
+              toggle(
+                'mode-$id',
+                Icons.category_outlined,
+                label,
+                ui.modeEnabled(id),
+                (on) => ui.setModeEnabled(id, on),
+              ),
+          ],
         ),
-        TvTile(
-          key: const ValueKey('tv-settings-signout'),
-          icon: Icons.logout_rounded,
-          title: t('Sign out'),
-          onSelect: () => shell.choose(
-            TvChoice(t('Sign out'), [
-              (id: 'no', label: t('Cancel'), selected: false, run: () {}),
-              (
-                id: 'yes',
-                label: t('Sign out'),
-                selected: false,
-                run: () => unawaited(
-                  ui.cloud!.signOut().catchError(
-                    (Object _) => ui.showToast(t('Could not sign out.')),
+      if (phone != null)
+        section(
+          'help',
+          t('Help & updates'),
+          t('Check for updates or report a problem'),
+          icon: Icons.help_outline_rounded,
+          [
+            ValueListenableBuilder(
+              valueListenable: phone.updateStatus,
+              builder: (context, status, _) => _updates(phone, status),
+            ),
+            TvTile(
+              key: const ValueKey('tv-settings-report'),
+              icon: Icons.bug_report_outlined,
+              title: t('Report a problem'),
+              subtitle: t(
+                'Links, sign-in details, emails and addresses are removed first.',
+              ),
+              onSelect: () => shell.choose(
+                TvChoice(
+                  t('Report a problem'),
+                  [
+                    (id: 'no', label: t('Cancel'), selected: true, run: () {}),
+                    (
+                      id: 'send',
+                      label: t('Send report'),
+                      selected: false,
+                      run: () => unawaited(_report(ui, phone)),
+                    ),
+                  ],
+                  subtitle: t(
+                    'Sends what Breeze was doing and its recent log to Breeze.',
                   ),
                 ),
               ),
-            ]),
-          ),
-        ),
-      ],
-      heading('Appearance'),
-      pick<String>(
-        'language',
-        Icons.language_rounded,
-        'App language',
-        languageOptions,
-        ui.languagePreference,
-        ui.setLanguage,
-      ),
-      pick<String>(
-        'region',
-        Icons.public_rounded,
-        'Music region',
-        musicRegionOptions(),
-        ui.musicRegion,
-        ui.setMusicRegion,
-      ),
-      pick<BreezeThemeMode?>(
-        'theme',
-        Icons.dark_mode_outlined,
-        'Theme',
-        const [
-          (null, 'System'),
-          (BreezeThemeMode.light, 'Light'),
-          (BreezeThemeMode.dark, 'Dark'),
-          (BreezeThemeMode.oled, 'OLED'),
-        ],
-        ui.followSystem ? null : ui.themeMode,
-        (mode) =>
-            mode == null ? ui.setFollowSystem(true) : ui.setThemeMode(mode),
-      ),
-      pick<BreezeAccent>(
-        'accent',
-        Icons.palette_outlined,
-        'Accent color',
-        [for (final a in BreezeAccent.values) (a, a.label)],
-        ui.accent,
-        ui.setAccent,
-      ),
-      pick<GlassAppearance>(
-        'glass',
-        Icons.blur_on_rounded,
-        'Glass style',
-        const [
-          (GlassAppearance.clearGlass, 'Clear Glass'),
-          (GlassAppearance.frosted, 'Frosted'),
-          (GlassAppearance.solidOled, 'Solid OLED'),
-        ],
-        ui.glassAppearance,
-        ui.setGlassAppearance,
-      ),
-      pick<String>(
-        'opening',
-        Icons.animation_rounded,
-        'Opening animation',
-        [for (final e in OpeningStyle.labels.entries) (e.key, e.value)],
-        ui.openingAnimation,
-        ui.setOpeningAnimation,
-      ),
-      if (ui.movingCoverView != null)
-        toggle(
-          'moving-covers',
-          Icons.motion_photos_on_outlined,
-          'Animated covers',
-          ui.movingCovers,
-          ui.setMovingCovers,
-          'Moves the covers of some albums. Uses more memory; best left off on a small TV box.',
-        ),
-      heading('Playback'),
-      pick<Quality>(
-        'quality',
-        Icons.high_quality_outlined,
-        'Streaming quality',
-        const [
-          (Quality.low, 'Low'),
-          (Quality.medium, 'Medium'),
-          (Quality.high, 'High'),
-          (Quality.ultra, 'Ultra'),
-        ],
-        ui.quality,
-        ui.setQuality,
-      ),
-      TvTile(
-        key: const ValueKey('tv-settings-sound'),
-        icon: Icons.equalizer_rounded,
-        title: t('EQ & Spatial Sound'),
-        onSelect: () => ui.openSheet(BreezeSheetType.eq),
-      ),
-      pick<int>(
-        'crossfade',
-        Icons.compare_arrows_rounded,
-        'Crossfade',
-        const [(0, 'Off'), (2, '2 s'), (4, '4 s'), (6, '6 s')],
-        ui.crossfadeSeconds,
-        ui.setCrossfade,
-      ),
-      toggle(
-        'autoplay',
-        Icons.all_inclusive_rounded,
-        'AutoPlay',
-        ui.localTimeline.autoplay,
-        (_) => ui.toggleLocalAutoplay(),
-      ),
-      toggle(
-        'normalize',
-        Icons.volume_down_rounded,
-        'Volume normalization',
-        ui.normalizeVolume,
-        ui.setNormalizeVolume,
-      ),
-      toggle(
-        'skip',
-        Icons.fast_forward_rounded,
-        'Skip parts without music',
-        ui.skipSegments,
-        ui.setSkipSegments,
-        'Also sponsors in podcasts from YouTube. Uses SponsorBlock.',
-      ),
-      toggle(
-        'block-ai',
-        Icons.smart_toy_outlined,
-        'Block AI music',
-        ui.blockAi,
-        ui.setBlockAi,
-        'Artist data by Soul Over AI (souloverai.com), CC BY 4.0, modified.',
-      ),
-      heading('Suggestions'),
-      pick<String>(
-        'discovery',
-        Icons.explore_outlined,
-        'How adventurous?',
-        discoveryOptions,
-        ui.library.discovery,
-        ui.setDiscovery,
-      ),
-      toggle(
-        'personalized',
-        Icons.auto_awesome_outlined,
-        'Personalized suggestions',
-        ui.library.personalized,
-        ui.setPersonalized,
-        'Learns from your likes and listening.',
-      ),
-      TvTile(
-        key: const ValueKey('tv-settings-clear-history'),
-        icon: Icons.delete_sweep_outlined,
-        title: t('Clear listening history'),
-        onSelect: () => shell.choose(
-          TvChoice(
-            t('Clear listening history'),
-            [
-              (id: 'no', label: t('Cancel'), selected: true, run: () {}),
-              (
-                id: 'clear',
-                label: t('Clear'),
-                selected: false,
-                run: () => ui.clearData(listening: true),
-              ),
-            ],
-            subtitle: t(
-              signedIn
-                  ? 'Clears it on every device signed in to your account.'
-                  : 'Only this device.',
             ),
-          ),
+          ],
         ),
-      ),
-      heading('Lyrics'),
-      toggle(
-        'word-lyrics',
-        Icons.lyrics_outlined,
-        'Word-by-word lyrics',
-        ui.wordLyrics,
-        ui.setWordLyrics,
-        'Words light up as they are sung, where a song has them.',
-      ),
-      toggle(
-        'romanize',
-        Icons.abc_rounded,
-        'Show romanization',
-        ui.romanizeLyrics,
-        ui.setRomanizeLyrics,
-        'Experimental. For lyrics in Japanese, Korean and other scripts.',
-      ),
-      toggle(
-        'translate',
-        Icons.translate_rounded,
-        'Show translation',
-        ui.translateLyrics,
-        ui.setTranslateLyrics,
-        'Lyrics are sent to Google Translate, without anything about you.',
-      ),
-      if (ui.scrobbler case final scrobbler?) ...[
-        heading('Connections'),
-        for (final s in ScrobbleService.values) ...[
+      section(
+        'about',
+        t('About'),
+        t('What’s new and supporting Breeze'),
+        icon: Icons.info_outline_rounded,
+        [
           TvTile(
-            key: ValueKey('tv-settings-${s.name}'),
-            icon: Icons.history_rounded,
-            title: s.label,
-            subtitle: scrobbler.connected(s)
-                ? scrobbleStatus(scrobbler, s)
-                : t('Adds the songs you play to your listening history there.'),
-            on: scrobbler.enabled(s),
-            onSelect: () => ui.setScrobbling(s, !scrobbler.enabled(s)),
+            key: const ValueKey('tv-settings-whats-new'),
+            icon: Icons.auto_awesome_rounded,
+            title: t("What's new"),
+            onSelect: ui.openNews,
           ),
-          if (scrobbler.connected(s))
-            TvTile(
-              key: ValueKey('tv-settings-${s.name}-disconnect'),
-              icon: Icons.link_off_rounded,
-              title: '${t('Disconnect')} · ${s.label}',
-              onSelect: () => ui.disconnectScrobbling(s),
-            ),
+          TvTile(
+            key: const ValueKey('tv-settings-support'),
+            icon: Icons.local_cafe_rounded,
+            title: t('Support Breeze'),
+            subtitle: t('Breeze is free. A coffee on Ko-fi keeps it blowing.'),
+            onSelect: () => supportBreeze(ui),
+          ),
         ],
-      ],
-      if (ui.categoriesUnlocked) ...[
-        heading('Categories'),
-        for (final (id, label) in breezeModes)
-          toggle(
-            'mode-$id',
-            Icons.category_outlined,
-            label,
-            ui.modeEnabled(id),
-            (on) => ui.setModeEnabled(id, on),
-          ),
-      ],
-      heading('About'),
-      TvTile(
-        key: const ValueKey('tv-settings-whats-new'),
-        icon: Icons.auto_awesome_rounded,
-        title: t("What's new"),
-        onSelect: ui.openNews,
       ),
-      TvTile(
-        key: const ValueKey('tv-settings-support'),
-        icon: Icons.local_cafe_rounded,
-        title: t('Support Breeze'),
-        subtitle: t(
-          'Breeze is free. A coffee on Ko-fi keeps it blowing.',
-        ),
-        onSelect: () => supportBreeze(ui),
-      ),
-      if (phone != null) ...[
-        heading('Help & updates'),
-        ValueListenableBuilder(
-          valueListenable: phone.updateStatus,
-          builder: (context, status, _) => _updates(phone, status),
-        ),
-        TvTile(
-          key: const ValueKey('tv-settings-report'),
-          icon: Icons.bug_report_outlined,
-          title: t('Report a problem'),
-          subtitle: t(
-            'Links, sign-in details, emails and addresses are removed first.',
-          ),
-          onSelect: () => shell.choose(
-            TvChoice(
-              t('Report a problem'),
-              [
-                (id: 'no', label: t('Cancel'), selected: true, run: () {}),
-                (
-                  id: 'send',
-                  label: t('Send report'),
-                  selected: false,
-                  run: () => unawaited(_report(ui, phone)),
-                ),
-              ],
-              subtitle: t(
-                'Sends what Breeze was doing and its recent log to Breeze.',
-              ),
-            ),
-          ),
-        ),
+      if (phone != null)
         Padding(
           padding: const EdgeInsets.fromLTRB(4, 14, 0, 0),
           child: TvText.small('${phone.appName} ${phone.version} · Android TV'),
         ),
-      ],
     ];
     return TvPageList(
       key: const ValueKey('tv-settings'),
