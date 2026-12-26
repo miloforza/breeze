@@ -9,7 +9,11 @@ import 'package:flutter_test/flutter_test.dart';
 Future<bool> _opens() async {
   for (var i = 0; i < 90; i++) {
     await Future<void>.delayed(const Duration(seconds: 1));
-    final found = await Process.run('pgrep', ['-x', 'breeze_next']);
+    // A package starts it by the name of its command.
+    final found = await Process.run('pgrep', [
+      '-x',
+      'breeze_next|breeze-desktop',
+    ]);
     if (found.exitCode == 0) return true;
   }
   return false;
