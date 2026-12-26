@@ -27,6 +27,17 @@ versions. The tarball and AppImage contain the Flutter bundle and use the
 `/opt/breeze` with a menu entry and the command `breeze-desktop`. The package
 name avoids a collision with KDE's Breeze theme.
 
+The Flatpak is made from the portable AppImage, which carries libmpv and the
+other libraries. It needs flatpak, flatpak-builder, appstream-compose and
+flathub as a user remote:
+
+```bash
+packaging/linux/portable.sh 0.1.0
+packaging/flatpak/build.sh 0.1.0 build/dist/linux/Breeze-0.1.0-linux-x86_64-portable.AppImage build/dist/linux
+```
+
+The workflow also installs the Flatpak and opens it before accepting it.
+
 ## Windows x64
 
 Use PowerShell 7, Visual Studio with Desktop development with C++ and
@@ -48,7 +59,7 @@ flutter test --no-pub --reporter expanded
 
 The portable ZIP and per-user installer in `build/dist/windows` contain
 the same Release directory. Extract the entire ZIP before running Breeze.
-The workflow checks each platform's SHA-256 manifest and verifies all five
+The workflow checks each platform's SHA-256 manifest and verifies all seven
 files again after artifact transfer. The packages are unsigned.
 
 ## Release checks
