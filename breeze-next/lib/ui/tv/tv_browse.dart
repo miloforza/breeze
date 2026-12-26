@@ -147,6 +147,7 @@ Widget tvTracks(
   List<Track> tracks,
   bool loadNetworkImage, {
   bool entry = false,
+  bool alone = false,
 }) => TvShelf(
   title: title,
   count: tracks.length,
@@ -157,6 +158,8 @@ Widget tvTracks(
     among: tracks,
     ui: ui,
     loadNetworkImage: loadNetworkImage,
+    // On Home a song plays by itself, and AutoPlay goes on from it.
+    onSelect: alone ? () => unawaited(ui.playTrack(tracks[i])) : null,
   ),
 );
 
@@ -247,7 +250,7 @@ class _TvHomeState extends State<TvHome> {
     void tracks(String title, List<Track> list) {
       if (list.isEmpty) return;
       final e = entry();
-      rows.add((_) => tvTracks(ui, title, list, net, entry: e));
+      rows.add((_) => tvTracks(ui, title, list, net, entry: e, alone: true));
     }
 
     tracks(t('Recently played'), recent);

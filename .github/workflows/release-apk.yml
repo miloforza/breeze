@@ -207,6 +207,6 @@ jobs:
             (( code > previous )) || { printf 'Version code must exceed %s\n' "$previous"; exit 1; }
           done <<< "$previous_tags"
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
-            --verify-tag --draft --title "Breeze $GITHUB_REF_NAME" --notes-file release-notes.md \
+            --verify-tag --draft --title "Breeze ${GITHUB_REF_NAME#v} for Android, TV and iPhone" --notes-file release-notes.md \
             Breeze-Android.apk Breeze-Android.apk.sha256 breeze-android.json
           gh release edit "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft=false --latest

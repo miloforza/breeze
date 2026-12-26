@@ -360,6 +360,47 @@ void main() {
     expect(counted.artist, 'YouTube Music');
     expect(counted.catalog!['artists'], isEmpty);
   });
+  test('A video that a fan put up gets the radio of the song it names', () async {
+    Json row(String id, String title, String by) => {
+      'title': {'runs': [{'text': title}]},
+      'navigationEndpoint': {
+        'watchEndpoint': {
+          'videoId': id,
+          'musicVideoType': 'MUSIC_VIDEO_TYPE_ATV',
+        },
+      },
+      'shortBylineText': {'runs': [{'text': by}]},
+    };
+    final asked = <String>[];
+    final catalog = Catalog(
+      stub((o) {
+        final body = o.data as Map, search = o.uri.path.endsWith('/search');
+        asked.add('${body[search ? 'query' : 'videoId']}');
+        return (200, {
+          'x': [
+            if (search) ...[
+              for (final r in [
+                row('cumbiasong1', 'Space Show (Cumbia)', 'Someone'),
+                if (body['query'] == 'power song')
+                  row('themesong01', 'Power Song (From "Space Show")', 'Singer'),
+              ])
+                {'musicResponsiveListItemRenderer': r},
+            ] else if (body['videoId'] == 'themesong01')
+              {'playlistPanelVideoRenderer': row('nextsong001', 'Next', 'Singer')},
+          ],
+        });
+      }),
+      'fixture',
+    );
+    final seed = Track.fromJson({
+      'id': 'fanvideo001',
+      'title': 'Space Show - Abertura em Português - Power Song (HD)',
+      'artist': 'A Fan',
+    });
+    expect((await catalog.radio(seed)).map((t) => t.id), ['nextsong001']);
+    expect(asked, containsAll(['space show', 'power song']));
+    expect(asked.last, 'themesong01');
+  });
   test(
     'Quality caps, HTTPS audio-only filtering, expiration and forced refresh',
     () async {

@@ -683,6 +683,11 @@ void main() {
     await tester.reach('tv-song-${song(0).id}', right, most: 9);
     await tester.send(down, 5);
     expect(focused(), 'tv-song-${song(5).id}');
+    await tester.send(ok);
+    await tester.rest();
+    expect(ui.currentTrack?.id, song(5).id);
+    expect(ui.timeline.entries, hasLength(1), reason: 'not every result');
+    if (ui.bigPlayerOpen) await tester.back();
     await tester.send(left);
     expect(focused(), startsWith('tv-key-'));
     await tester.send(left, 6);

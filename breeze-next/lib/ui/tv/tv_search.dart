@@ -290,13 +290,11 @@ class _TvSearchState extends State<TvSearch> {
           child: TvSong(
             key: ValueKey('tv-song-${songs[i - rows.length].id}'),
             track: songs[i - rows.length],
-            among: songs,
             loadNetworkImage: net,
             onSelect: () {
               _remember();
-              unawaited(
-                ui.playTrack(songs[i - rows.length], contextTracks: songs),
-              );
+              // The other results are no playlist: AutoPlay follows.
+              unawaited(ui.playTrack(songs[i - rows.length]));
             },
           ),
         );

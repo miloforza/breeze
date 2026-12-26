@@ -579,6 +579,21 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
     });
 
+    testWidgets('a song plays by itself, not with the other results', (
+      tester,
+    ) async {
+      final ui = await open(tester);
+      ui.onCatalogSearch = (_, _) async {};
+      final songs = [for (final n in ['One', 'Two', 'Three']) _song(n, 'Band')];
+      await tester.enterText(key('search-input'), 'band');
+      ui.setSearchResults(tracks: songs);
+      await tester.pumpAndSettle();
+      await tester.tap(key('search-row-${songs[1].id}'));
+      await tester.pump(const Duration(seconds: 1));
+      expect(ui.currentTrack?.id, songs[1].id);
+      expect(ui.timeline.entries.map((e) => e.track.id), [songs[1].id]);
+    });
+
     testWidgets('the bar says when only the library is searched', (tester) async {
       final ui = await open(tester);
       ui.onCatalogSearch = (_, _) async {};

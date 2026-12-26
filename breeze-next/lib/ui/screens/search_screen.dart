@@ -706,10 +706,6 @@ class _BreezeSearchScreenState extends State<BreezeSearchScreen> {
       ],
     ];
     final rows = items;
-    final songs = [
-      for (final o in items)
-        if (o is Track) o,
-    ];
     final more = page?.hasMore ?? ui.searchHasMore;
     final side = widget.wide ? 28.0 : 16.0;
     // Built as they come into view: there may be hundreds of results.
@@ -811,7 +807,9 @@ class _BreezeSearchScreenState extends State<BreezeSearchScreen> {
                         ui.recordRecentSearch(state.query);
                         ui.recordOpened(track);
                       }
-                      unawaited(ui.playTrack(track, contextTracks: songs));
+                      // Only this one: the other results are no playlist,
+                      // so AutoPlay follows with similar songs.
+                      unawaited(ui.playTrack(track));
                     },
                     onMore: () => ui.openContextMenu(track),
                   ),

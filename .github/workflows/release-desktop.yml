@@ -45,6 +45,7 @@ jobs:
           if [[ "$GITHUB_EVENT_NAME" == push ]]; then
             [[ "$GITHUB_REF" == "refs/tags/desktop-v$version" ]]
             git merge-base --is-ancestor HEAD origin/main
+            test -s "../release-notes/$GITHUB_REF_NAME.md"
           fi
           echo "DESKTOP_VERSION=$version" >> "$GITHUB_ENV"
 
@@ -295,6 +296,12 @@ jobs:
           pattern: desktop-*
           path: in
 
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          path: notes
+          sparse-checkout: release-notes
+          persist-credentials: false
+
       - name: Verify all seven release assets
         shell: bash
         run: |
@@ -322,5 +329,5 @@ jobs:
           set -euo pipefail
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
             --verify-tag --latest=false --title "Breeze ${GITHUB_REF_NAME#desktop-v} for Windows, Linux and Steam Deck" \
-            --notes "Windows 10/11 x64 and Linux x86-64. Not sure which Linux file? Take the AppImage: it runs on the Steam Deck too. Make it executable before launching. Fedora can use the .rpm, Ubuntu 24.04 and Debian 13 or newer the .deb. The Flatpak uses the GNOME runtime from Flathub. The .tar.gz needs GTK 3, libsecret, libmpv.so.2 and SQLite 3 on your system." \
+            --notes-file "../notes/release-notes/$GITHUB_REF_NAME.md" \
             ./*

@@ -54,11 +54,18 @@ int seconds(String s) {
 }
 
 /// `2 hr 33 min`, as podcast episodes say it.
-int _spokenSeconds(String s) =>
-    RegExp(r'(\d+)\s*(h|m|s)').allMatches(s).fold(
+int _spokenSeconds(String s) => RegExp(r'(\d+)\s*(h|m|s)')
+    .allMatches(s)
+    .fold(
       0,
       (n, m) =>
-          n + int.parse(m[1]!) * switch (m[2]) { 'h' => 3600, 'm' => 60, _ => 1 },
+          n +
+          int.parse(m[1]!) *
+              switch (m[2]) {
+                'h' => 3600,
+                'm' => 60,
+                _ => 1,
+              },
     );
 
 CatalogPage parseCatalog(Json page, String filter, {String? seed}) {
@@ -147,7 +154,9 @@ CatalogPage parseCatalog(Json page, String filter, {String? seed}) {
       continue;
     if (artists.isEmpty && runs.isNotEmpty) {
       // On an album's page the play count can come first, without an artist.
-      final name = _find(runs.first, 'text');
+      // The top result says what it is before who made it: `Video • Channel`.
+      final by = filter == 'top' && runs.length > 2 ? runs[2] : runs.first;
+      final name = _find(by, 'text');
       if (parsePlays(name) == 0) artists[''] = name;
     }
     final (recording, evidence) = switch (type) {
@@ -217,6 +226,21 @@ CatalogPage parseCatalog(Json page, String filter, {String? seed}) {
 }
 
 /// Supply the WEB_REMIX version from the host's client-version provider.
+/// What the title of a video says about the video rather than the song.
+const _aboutVideo = {
+  'official',
+  'oficial',
+  'video',
+  'clipe',
+  'clip',
+  'audio',
+  'lyrics',
+  'lyric', //
+  'letra', 'legendado', 'hd', '4k', 'amv', 'opening', 'abertura', 'ending',
+  'encerramento', 'em', 'in', 'portugues', 'portuguese', 'br', 'full',
+  'version', 'versao', 'remastered',
+};
+
 class Catalog {
   final Dio http;
   final String clientVersion;
@@ -365,7 +389,9 @@ class Catalog {
     seed: id,
   ).tracks;
 
-  /// The audio release of the song in a music video, by the same artist.
+  /// The audio release of the song in a music video: by the same artist, or
+  /// for a lyric video, cover or opening that a fan put up, by whoever sings
+  /// what its title names.
   Future<Track?> _audioOf(Track video) async {
     String plain(String title) => searchWords(
       title.replaceAll(RegExp(r'\([^)]*\)|\[[^\]]*\]'), ' '),
@@ -377,8 +403,34 @@ class Catalog {
         .where((t) => t.officialAudio && artistKeys(t).any(artists.contains))
         .toList();
     // Their best-known recording rather than a remix.
-    return songs.where((t) => plain(t.title) == title).firstOrNull ??
+    final own =
+        songs.where((t) => plain(t.title) == title).firstOrNull ??
         songs.firstOrNull;
+    if (own != null) return own;
+    // Such a title often says more than the song: 'Show - Opening - Song'.
+    String song(String part) =>
+        plain(part).split(' ').where((w) => !_aboutVideo.contains(w)).join(' ');
+    final parts = {
+      title,
+      for (final p in video.title.split(RegExp(r'\s[-–—:]+\s|[|｜•]')))
+        if (song(p) case final words when words.contains(' ')) words,
+    };
+    final found = await Future.wait(parts.take(4).map(search));
+    // The most words in common, and the fewest that the video does not have.
+    // Brackets count here: '(From "Show")' tells the right one.
+    final words = searchWords(video.title).toSet();
+    int fit(Track t) {
+      final name = searchWords(t.title).toSet();
+      return 2 * name.where(words.contains).length -
+          name.length +
+          searchWords(t.artist).toSet().where(words.contains).length;
+    }
+
+    Track? best;
+    for (final t in found.expand((page) => page.tracks)) {
+      if (t.officialAudio && fit(t) > (best == null ? 0 : fit(best))) best = t;
+    }
+    return best;
   }
 
   Future<List<Json>> streams(String id, CancelToken token) async {
@@ -545,9 +597,8 @@ class CatalogEntity {
     (j['title'] ?? '').toString(),
     subtitle: (j['subtitle'] ?? '').toString(),
     thumbnail: (j['thumbnail'] ?? '').toString(),
-    kind: EntityKind.values
-            .where((k) => k.name == j['kind'])
-            .firstOrNull ??
+    kind:
+        EntityKind.values.where((k) => k.name == j['kind']).firstOrNull ??
         EntityKind.other,
     params: (j['params'] ?? '').toString(),
     color: integer(j['color']),
@@ -686,10 +737,9 @@ String? videoStill(String url, {required bool small}) {
 }
 
 String _lastUrl(Object? thumb) {
-  final all = _walk(thumb)
-      .where((j) => j['url'] is String)
-      .map((j) => j['url'] as String)
-      .toList();
+  final all = _walk(
+    thumb,
+  ).where((j) => j['url'] is String).map((j) => j['url'] as String).toList();
   return all.isEmpty ? '' : all.last;
 }
 
@@ -706,9 +756,12 @@ EntityKind _kind(String id, String pageType) {
 List<CatalogEntity> _entities(Object? shelf) {
   final out = <CatalogEntity>[];
   final seen = <String>{};
-  for (final item in rows(object(shelf)['contents'] ?? object(shelf)['items'])) {
+  for (final item in rows(
+    object(shelf)['contents'] ?? object(shelf)['items'],
+  )) {
     final r = object(
-      item['musicTwoRowItemRenderer'] ?? item['musicResponsiveListItemRenderer'],
+      item['musicTwoRowItemRenderer'] ??
+          item['musicResponsiveListItemRenderer'],
     );
     if (r.isEmpty) continue;
     final browse = object(object(r['navigationEndpoint'])['browseEndpoint']);
@@ -760,8 +813,9 @@ List<CatalogSection> parseSections(Json page, {String filter = 'browse'}) {
       if (shelf.isEmpty) continue;
       final section = CatalogSection(
         _shelfTitle(shelf),
-        parseCatalog({'contents': shelf['contents'] ?? shelf['items']}, filter)
-            .tracks,
+        parseCatalog({
+          'contents': shelf['contents'] ?? shelf['items'],
+        }, filter).tracks,
         _entities(shelf),
       );
       if (!section.isEmpty) out.add(section);
@@ -797,8 +851,7 @@ Track _withArt(Track t, String art, {Json? album, String? artist}) {
 final _ownPlaylists = filters['playlists']!,
     _listenerPlaylists = filters['listener playlists']!;
 
-RegExp _word(String words) =>
-    RegExp('\\b(?:$words)\\b', caseSensitive: false);
+RegExp _word(String words) => RegExp('\\b(?:$words)\\b', caseSensitive: false);
 final _opening = _word('openings?|ops?'),
     _ending = _word('endings?|eds?'),
     _anime = _word('anime|anison'),
@@ -817,7 +870,12 @@ extension CatalogDiscovery on Catalog {
         'continuation',
       );
       if (next.isEmpty) break;
-      raw = await _request('browse', const {}, continuation: next, token: token);
+      raw = await _request(
+        'browse',
+        const {},
+        continuation: next,
+        token: token,
+      );
       out.addAll(parseSections(raw));
     }
     return out;
@@ -865,8 +923,10 @@ extension CatalogDiscovery on Catalog {
         CatalogEntity(
           id,
           // The one name shortened on purpose; its page stays the same.
-          RegExp(r'^country (and|&) americana$', caseSensitive: false)
-                  .hasMatch(title)
+          RegExp(
+                r'^country (and|&) americana$',
+                caseSensitive: false,
+              ).hasMatch(title)
               ? 'Country'
               : title,
           kind: EntityKind.genre,
@@ -878,14 +938,16 @@ extension CatalogDiscovery on Catalog {
     return out;
   }
 
-  Future<List<CatalogSection>> genre(CatalogEntity tile, {CancelToken? token}) async =>
-      parseSections(
-        await browseRaw(
-          tile.id,
-          params: tile.params.isEmpty ? null : tile.params,
-          token: token,
-        ),
-      );
+  Future<List<CatalogSection>> genre(
+    CatalogEntity tile, {
+    CancelToken? token,
+  }) async => parseSections(
+    await browseRaw(
+      tile.id,
+      params: tile.params.isEmpty ? null : tile.params,
+      token: token,
+    ),
+  );
 
   /// The page of [animeGenre]: openings, endings, songs everyone knows, good
   /// ones few know and YouTube Music's own anime playlists. Titles are English, to be translated.
@@ -976,9 +1038,9 @@ extension CatalogDiscovery on Catalog {
     final h = _header(page);
     final title = _text(h['title']).trim();
     final strap = h['straplineTextOne'] ?? h['subtitle'];
-    final artistRun = rows(object(strap)['runs'])
-        .where((r) => _find(r, 'browseId').startsWith('UC'))
-        .firstOrNull;
+    final artistRun = rows(
+      object(strap)['runs'],
+    ).where((r) => _find(r, 'browseId').startsWith('UC')).firstOrNull;
     final artist = artistRun == null
         ? _text(strap).split('•').first.trim()
         : (artistRun['text'] ?? '').toString();
@@ -1000,7 +1062,10 @@ extension CatalogDiscovery on Catalog {
         for (final t in main?.tracks ?? const <Track>[])
           _withArt(t, art, album: albumRef, artist: artist),
       ],
-      related: [for (final s in sections) if (s != main) s],
+      related: [
+        for (final s in sections)
+          if (s != main) s,
+      ],
     );
   }
 
@@ -1017,7 +1082,10 @@ extension CatalogDiscovery on Catalog {
       thumbnail: largeArt(_lastUrl(h['thumbnail'])),
       description: _text(h['description']).trim(),
       topSongs: top?.tracks ?? const [],
-      sections: [for (final s in sections) if (s != top) s],
+      sections: [
+        for (final s in sections)
+          if (s != top) s,
+      ],
     );
   }
 

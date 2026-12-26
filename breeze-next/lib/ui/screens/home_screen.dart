@@ -62,7 +62,8 @@ class _BreezeHomeScreenState extends State<BreezeHomeScreen> {
         .where((s) => s.tracks.isNotEmpty)
         .map((s) => s.tracks)
         .firstOrNull;
-    final tracks = forYou ??
+    final tracks =
+        forYou ??
         (ui.catalogTracks.isNotEmpty
             ? [
                 for (final t in ui.catalogTracks)
@@ -130,58 +131,60 @@ class _BreezeHomeScreenState extends State<BreezeHomeScreen> {
             ),
             itemBuilder: (context, i) {
               final track = quickPicks[i];
-              return SongMenuArea(track: track, child: InkWell(
-                onTap: () => unawaited(
-                  ui.playTrack(track, contextTracks: quickPicks),
-                ),
-                borderRadius: BorderRadius.circular(12),
-                child: Container(
-                  padding: const EdgeInsets.all(6),
-                  decoration: BoxDecoration(
-                    color: palette.surface,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: palette.hairline),
-                  ),
-                  child: Row(
-                    children: [
-                      BreezeArtworkBox(
-                        track: track,
-                        size: 42,
-                        borderRadius: 8,
-                        loadNetworkImage: loadNetworkImage,
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              track.title,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                color: palette.ink,
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                            Text(
-                              track.artist,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                color: palette.inkMuted,
-                                fontSize: 12,
-                              ),
-                            ),
-                          ],
+              return SongMenuArea(
+                track: track,
+                child: InkWell(
+                  // Alone, as from Search: AutoPlay goes on from it.
+                  onTap: () => unawaited(ui.playTrack(track)),
+                  borderRadius: BorderRadius.circular(12),
+                  child: Container(
+                    padding: const EdgeInsets.all(6),
+                    decoration: BoxDecoration(
+                      color: palette.surface,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: palette.hairline),
+                    ),
+                    child: Row(
+                      children: [
+                        BreezeArtworkBox(
+                          track: track,
+                          size: 42,
+                          borderRadius: 8,
+                          loadNetworkImage: loadNetworkImage,
                         ),
-                      ),
-                    ],
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                track.title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: palette.ink,
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              Text(
+                                track.artist,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: palette.inkMuted,
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
-              ),);
+              );
             },
           ),
           const SizedBox(height: 22),
@@ -340,7 +343,6 @@ class _HorizontalPeekSectionState extends State<HorizontalPeekSection> {
               separatorBuilder: (_, _) => const SizedBox(width: 14),
               itemBuilder: (context, i) => EditorialCoverCard(
                 track: widget.tracks[i],
-                contextTracks: widget.tracks,
                 desktopHover: widget.wide,
                 width: cardWidth,
                 loadNetworkImage: widget.loadNetworkImage,
