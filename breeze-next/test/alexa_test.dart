@@ -67,6 +67,33 @@ class Keeper implements AlexaKeeper {
   Future<void> open(String page) async => opened.add(page);
 }
 
+class Songs extends Catalog {
+  Songs() : super(Dio(), '1');
+  @override
+  Future<SearchOverview> overview(String query, {CancelToken? token}) async => (
+    top: null,
+    best: 'UC7',
+    artists: <Json>[
+      {'id': 'UC7', 'title': 'Artist & 7'},
+    ],
+    albums: <Json>[],
+  );
+  @override
+  Future<CatalogPage> search(
+    String query, {
+    String filter = 'songs',
+    String? continuation,
+    CancelToken? token,
+  }) async => (
+    tracks: [
+      for (var i = 1; i < 9; i++)
+        Track.fromJson({...song(i).toJson(), 'artist': 'Artist and 7'}),
+    ],
+    entities: <Json>[],
+    continuation: null,
+  );
+}
+
 final stream = Uri.parse('https://a.googlevideo.com/videoplayback?itag=140');
 
 void main() {
@@ -104,14 +131,43 @@ void main() {
     expect(asked, 3);
   });
 
+  test('the name of an artist brings more than one song', () async {
+    final finder = AlexaFinder(
+      Songs(),
+      (id, _) async => [
+        // The first ones cannot be played.
+        if (id != song(1).id)
+          {
+            'mimeType': 'audio/mp4; codecs="mp4a.40.2"',
+            'bitrate': 1,
+            'url': '$stream',
+          },
+      ],
+    );
+    for (final said in ['artist e 7', 'umas músicas do Artist 7']) {
+      final found = (await finder(said, CancelToken()))!;
+      expect((found.mix, found.next.length), ('Artist & 7', found.next.length));
+      expect(found.next.length, greaterThan(4));
+      expect(found.next, isNot(contains(found.track)));
+    }
+    final one = (await finder('song 3', CancelToken()))!;
+    expect((one.track.id, one.mix, one.next.length), (song(3).id, '', 0));
+  });
+
   test('pairs, finds a song, and keeps what the Echo said', () async {
     final skill = await Skill.start();
     final vault = Vault();
     final link = AlexaLink(
       server: skill.address,
       vault: vault,
-      find: (query, _) async =>
-          query == 'nada' ? null : (track: song(1), url: stream),
+      find: (query, _) async => query == 'nada'
+          ? null
+          : AlexaSong(
+              song(1),
+              stream,
+              mix: query == 'pagode' ? query : '',
+              next: [if (query == 'pagode') song(2)],
+            ),
     );
     addTearDown(() async {
       link.dispose();
@@ -138,6 +194,13 @@ void main() {
     answer = skill.got.stream.first;
     skill.say({'type': 'find', 'id': 'r', 'query': 'nada'});
     expect(await answer, {'type': 'song', 'id': 'r'});
+    answer = skill.got.stream.first;
+    skill.say({'type': 'find', 'id': 'm', 'query': 'pagode'});
+    final mix = await answer;
+    expect(mix['mix'], 'pagode');
+    expect(mix['items'], [
+      {'track': song(2).id, 'title': 'Song 2', 'artist': 'Artist 2'},
+    ]);
 
     skill.say({
       'type': 'report',
@@ -145,7 +208,7 @@ void main() {
       'title': 'Song 1',
       'error': 'MEDIA_ERROR_UNKNOWN: x',
     });
-    await until(() => link.notes.length == 4);
+    await until(() => link.notes.length == 5);
     expect(link.notes.first, contains('PlaybackFailed · Song 1 · MEDIA_ERROR'));
 
     // Lost: back by itself. Replaced: not until it is paired again.

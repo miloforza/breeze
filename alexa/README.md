@@ -1,6 +1,6 @@
 # Breeze on Alexa
 
-An experiment, not part of any release: "Alexa, abre minha vitrola", then "toca Marisa Monte".
+An experiment, not part of any release: "Alexa, abre minha vitrola", then "Marisa Monte".
 
 The skill is called "minha vitrola" because Alexa takes "abre Breeze" for songs of that name.
 

@@ -1,6 +1,7 @@
 import {Home, Codes} from './home.js';
 import {Refused, readAlexa} from './verify.js';
 import {speech} from './speech.js';
+import {understand} from './words.js';
 
 export {Home, Codes};
 
@@ -64,6 +65,12 @@ async function alexa(request, env, ctx) {
     return Response.json({version: '1.0', response: silent ? {} : say(speech.broken)});
   }
 }
+
+/** Makes the next words, whatever they are, the answer to "o que você quer ouvir?". */
+const listen = {
+  type: 'Dialog.ElicitSlot', slotToElicit: 'query',
+  updatedIntent: {name: 'PlayIntent', confirmationStatus: 'NONE', slots: {query: {name: 'query', confirmationStatus: 'NONE'}}},
+};
 
 function say(ssml, {ask = false, directives} = {}) {
   return {
@@ -130,22 +137,41 @@ async function answer(message, env, ctx) {
     await home.report(event);
     return onward(request, home, ctx);
   }
+  if (request.type === 'SessionEndedRequest' && request.error) {
+    console.warn('Alexa:', request.error.type, String(request.error.message).slice(0, 300));
+    if (request.error.type === 'INVALID_RESPONSE') await home.simple(true);
+    return {};
+  }
   if (request.type !== 'LaunchRequest' && request.type !== 'IntentRequest') return {};
 
-  const intent = request.intent?.name;
+  let intent = request.intent?.name, query = '';
+  if (intent === 'PlayIntent') {
+    const words = understand((request.intent.slots?.query?.value ?? '').slice(0, 200));
+    query = words.query;
+    if (words.intent) intent = words.intent;
+    // Only a model that knows the question sends this.
+    if (request.dialogState) await home.simple(false);
+  }
   if (['AMAZON.PauseIntent', 'AMAZON.StopIntent', 'AMAZON.CancelIntent'].includes(intent)) return stop;
   const code = () => env.CODES.getByName('codes').make(name);
+  const {paired, connected, simple} = await home.status();
   // Maybe the phone is only offline, maybe it was disconnected. The code covers both: the pairing
   // there is stays good until the code is used. Open, so that the next words still come here.
-  const asleep = async () => say(speech.asleep(await code()), {ask: true});
-  const {paired, connected} = await home.status();
+  const asleep = async () => question(speech.asleep(await code()));
+  const question = text => simple ? say(text === speech.welcome ? text + speech.example : text, {ask: true})
+    : say(text, {ask: true, directives: [listen]});
   if (intent === 'PairIntent' || !paired) return say(speech.code(await code()));
+  if (intent === 'SongIntent') {
+    // Without a word to the player: Alexa goes on with the music by herself after speaking.
+    const song = await home.named(message.context?.AudioPlayer?.token);
+    return song ? say(speech.song(song.title, song.artist)) : question(speech.noSong);
+  }
 
   // Without a word: the music is the answer.
   const go = ({song, problem}, none) => {
     if (song) return {directives: [play(song)], shouldEndSession: true};
     if (problem === 'asleep') return asleep();
-    return problem === 'slow' ? say(speech.slow) : say(none ?? speech.noNext, {ask: true});
+    return problem === 'slow' ? say(speech.slow) : question(none ?? speech.noNext);
   };
   const again = async () => {
     const {song, problem} = await home.song();
@@ -154,27 +180,27 @@ async function answer(message, env, ctx) {
 
   switch (intent) {
     case 'PlayIntent': {
-      const query = (request.intent.slots?.query?.value ?? '').trim().slice(0, 200);
-      if (!query) return say(speech.unclear, {ask: true});
+      if (!query) return question(speech.unclear);
       const {song, problem} = await home.find(query);
       if (song) {
         ctx.waitUntil(home.prepare());
-        return say(speech.playing(song.title, song.artist), {directives: [play(song)]});
+        return say(song.mix ? speech.mix(song.mix) : speech.playing(song.title, song.artist), {directives: [play(song)]});
       }
       if (problem === 'asleep') return asleep();
-      return say(problem === 'nothing' ? speech.nothing(query) : speech[problem]);
+      return problem === 'nothing' ? question(speech.nothing(query)) : say(speech[problem] ?? speech.slow);
     }
     case 'AMAZON.ResumeIntent': return go(await home.song(), speech.noResume);
     case 'AMAZON.StartOverIntent': return again();
-    case 'AMAZON.HelpIntent': return say(speech.help, {ask: true});
+    case 'AMAZON.HelpIntent': return question(speech.help);
     case 'AMAZON.NextIntent': return go(await home.step(1), speech.noNext);
     case 'AMAZON.PreviousIntent': {
       const before = await home.step(-1);
       return before.problem === 'end' ? again() : go(before);
     }
-    // "Abre o Breeze", said again while it is open, ends up as something not understood.
+    // "Abre minha vitrola", said again while it is open, ends up as something not understood.
     case 'AMAZON.FallbackIntent':
-    case undefined: return connected ? say(speech.welcome, {ask: true}) : asleep();
-    default: return connected ? say(speech.unclear, {ask: true}) : asleep();
+    case 'LaunchRequest':
+    case undefined: return connected ? question(speech.welcome) : asleep();
+    default: return connected ? question(speech.unclear) : asleep();
   }
 }

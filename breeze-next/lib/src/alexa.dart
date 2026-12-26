@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 import 'package:dio/dio.dart' show CancelToken;
 import 'package:flutter/foundation.dart';
 import 'catalog.dart';
@@ -15,26 +16,179 @@ import 'wire.dart';
 /// release: only a build made to try it names one.
 const alexaAddress = String.fromEnvironment('BREEZE_ALEXA');
 
-/// A song an Echo can play.
-typedef AlexaSong = ({Track track, Uri url});
+/// A song an Echo can play, and what follows it when more was asked for than
+/// one song.
+class AlexaSong {
+  final Track track;
+  final Uri url;
+  final List<Track> next;
+
+  /// The artist or genre asked for, or empty for a song.
+  final String mix;
+  const AlexaSong(this.track, this.url, {this.next = const [], this.mix = ''});
+  AlexaSong named(String mix) => AlexaSong(track, url, next: next, mix: mix);
+}
+
+/// Genres and moods as people in Brazil say them, without accents. Said alone
+/// they mean a mix, although a song of nearly every name exists.
+final _genre = RegExp(
+  r'^(musicas? )?(romanticas?|sertanej[ao]s?( raiz| universitari[ao]s?)?|'
+  r'modao|pagode|pagodao|pagode (anos 90|antigo|baiano|das antigas)|samba( raiz| enredo| antigo| rock)?|'
+  r'forro( antigo| pe de serra| das antigas)?|piseiro|arrocha|brega|tecnobrega|axe( antigo)?|frevo|baiao|'
+  r'mpb|bossa nova|choro|chorinho|gospel|gospel antig[ao]|louvor(es)?|evangelicas?|catolicas?|'
+  r'funk|rap|trap|hip hop|pop|rock( nacional| antigo| internacional)?|reggae|reggaeton|jazz|blues|soul|'
+  r'disco|eletronicas?|dance|classicas?|instrumental|bolero|boleros|natalinas?|(de )?natal|lentas?|'
+  r'caipiras?|gauchas?|internacional|internacionais|antigas?|das antigas|flashback|animadas?|calmas?|relaxantes?|'
+  r'(d?os )?anos (50|60|70|80|90|2000)|(para|pra|de) (dormir|relaxar|estudar|dancar|churrasco|faxina|limpar a casa|'
+  r'cozinhar|trabalhar|orar|acordar|namorar|viajar|festa))$',
+);
+final _lead = RegExp(
+  r'^(umas?|uns|um|algumas?|alguns|algum) ((musicas?|cancao|cancoes) )?(de |do |da )?|'
+  r'^(musicas?|cancoes) (de |do |da |dos |das )',
+);
+
+/// What finds a better playlist than the words themselves, which may bring
+/// charts, or songs from other countries.
+final _better = {
+  RegExp('antig[ao]s (brasileiras|do brasil)|^(musicas? )?((das )?antigas?)\$'):
+      'classicos da mpb',
+  RegExp('romantic|lentas?|namorar'): 'romantic brazilian music',
+  RegExp('dormir|relax|calmas?'): 'relax brasil',
+  RegExp('flashback'): 'anos 80',
+  RegExp('^rock nacional\$'): 'rock brasileiro',
+  RegExp('modao|caipira'): 'sertanejo raiz',
+  RegExp('natal'): 'natal brasil',
+  RegExp('animada|festa|dancar'): 'brazilian summer hits',
+};
 
 /// Finds the song someone asked an Echo for.
 class AlexaFinder {
   final Catalog catalog;
   final ExtractAudio extract;
-  AlexaFinder(this.catalog, this.extract);
+  final Random random;
+  AlexaFinder(this.catalog, this.extract, [Random? random])
+    : random = random ?? Random();
 
   Future<AlexaSong?> call(String query, CancelToken token) async {
+    final plain = searchWords(query).join(' ');
+    final genre = plain.replaceFirst(_lead, '');
+    if (_genre.hasMatch(genre)) {
+      final song = await _first(await _ofGenre(genre, token), token);
+      if (song != null) {
+        // As it was asked for, with its accents.
+        final said = query.trim().split(RegExp(r'\s+'));
+        final from = said.length - genre.split(' ').length;
+        final mix = said.sublist(max(0, from)).join(' ').toLowerCase();
+        return song.named(mix == 'mpb' ? 'MPB' : mix);
+      }
+    }
     final overview = catalog
         .overview(query, token: token)
         .catchError((Object _) => emptyOverview);
     final songs = (await _search(query, token)).tracks;
-    final ranked = rankSongs(query, songs, top: (await overview).top);
-    // There is time for one more when YouTube refuses the first.
-    for (final track in ranked.take(2)) {
+    final seen = await overview;
+    final artist = _artist({_name(plain), _name(genre)}, seen, songs);
+    if (artist != null) {
+      final own = _unlike([
+        for (final s in songs)
+          if (_name(s.artist).contains(artist.key)) s,
+      ]);
+      if (own.length >= 3) {
+        // One that everyone knows comes first.
+        final song = await _first([
+          ...own.take(6).toList()..shuffle(random),
+          ...own.skip(6).toList()..shuffle(random),
+        ], token);
+        if (song != null) return song.named(artist.name);
+      }
+    }
+    final song = await _first(
+      rankSongs(query, songs, top: seen.top),
+      token,
+      tries: 2,
+    );
+    return song == null ? null : AlexaSong(song.track, song.url);
+  }
+
+  /// Without other recordings of the same song.
+  static List<Track> _unlike(List<Track> tracks) {
+    final seen = <String>{};
+    return [
+      for (final t in tracks)
+        if (seen.add(
+          searchWords(t.title.split(RegExp(r'(?<=.)[(\[]')).first).join(' '),
+        ))
+          t,
+    ];
+  }
+
+  /// The same for "AC/DC" and "acdc", and for "Zezé & Luciano" and "Zezé e Luciano".
+  static String _name(String text) => searchWords(
+    text,
+  ).where((w) => w != 'e' && w != 'and' && w != 'the').join();
+
+  /// Who was asked for, if the words are a name and not a title.
+  static ({String key, String name})? _artist(
+    Set<String> asked,
+    SearchOverview seen,
+    List<Track> songs,
+  ) {
+    for (final e in seen.artists) {
+      final name = '${e['title']}', key = _name(name);
+      if (key.isEmpty || !asked.contains(key)) continue;
+      final own = songs.take(8).where((s) => _name(s.artist) == key);
+      if (e['id'] == seen.best || own.length >= 3)
+        return (key: key, name: name);
+    }
+    return null;
+  }
+
+  /// Songs from one of YouTube Music's own playlists, in another order each
+  /// time. Empty when there is none that fits.
+  Future<List<Track>> _ofGenre(String genre, CancelToken token) async {
+    try {
+      final found = await _search(
+        _better.entries
+                .where((e) => e.key.hasMatch(genre))
+                .firstOrNull
+                ?.value ??
+            genre,
+        token,
+        filter: 'playlists',
+      );
+      final lists = found.entities.where(
+        (e) => !'${e['subtitle']}'.contains('Charts'),
+      );
+      for (final e in lists.take(2)) {
+        final list = await catalog.playlist(
+          '${e['id']}',
+          limit: 100,
+          token: token,
+        );
+        final songs = _unlike([
+          for (final t in list.tracks)
+            if (videoId.hasMatch(t.id)) t,
+        ])..shuffle(random);
+        if (songs.length >= 10) return songs.take(40).toList();
+      }
+    } catch (_) {
+      if (token.isCancelled) rethrow;
+    }
+    return const [];
+  }
+
+  /// The first of these that plays. There is time for one or two more when
+  /// YouTube refuses it.
+  Future<AlexaSong?> _first(
+    List<Track> tracks,
+    CancelToken token, {
+    int tries = 3,
+  }) async {
+    for (final (i, track) in tracks.take(tries).indexed) {
       try {
         final url = echoStream(await extract(track.id, token));
-        if (url != null) return (track: track, url: url);
+        if (url == null) continue;
+        return AlexaSong(track, url, next: tracks.sublist(i + 1));
       } catch (_) {
         if (token.isCancelled) rethrow;
       }
@@ -54,12 +208,16 @@ class AlexaFinder {
 
   /// YouTube sometimes turns down the first search after a while. Nobody is
   /// there to press "Try again", so this does.
-  Future<CatalogPage> _search(String query, CancelToken token) async {
+  Future<CatalogPage> _search(
+    String query,
+    CancelToken token, {
+    String filter = 'songs',
+  }) async {
     try {
-      return await catalog.search(query, token: token);
+      return await catalog.search(query, filter: filter, token: token);
     } catch (_) {
       if (token.isCancelled) rethrow;
-      return catalog.search(query, token: token);
+      return catalog.search(query, filter: filter, token: token);
     }
   }
 }
@@ -419,6 +577,8 @@ class AlexaLink extends ChangeNotifier {
         if (song != null) ...{
           'url': '${song.url}',
           'track': song.track.id,
+          if (song.mix.isNotEmpty) 'mix': song.mix,
+          if (song.next.isNotEmpty) 'items': _items(song.next),
           'title': song.track.title,
           'artist': song.track.artist,
         },
@@ -431,6 +591,11 @@ class AlexaLink extends ChangeNotifier {
         : '${song.track.title} · ${song.track.artist}';
     _note('“$query” → $found · ${clock.elapsedMilliseconds} ms$trouble');
   }
+
+  static List<Json> _items(List<Track> tracks) => [
+    for (final t in tracks.where((t) => videoId.hasMatch(t.id)).take(40))
+      {'track': t.id, 'title': t.title, 'artist': t.artist},
+  ];
 
   Future<void> _link(SocketSession socket, String id, String track) async {
     final token = CancelToken();
@@ -471,10 +636,7 @@ class AlexaLink extends ChangeNotifier {
       _socket?.send({
         'type': 'queue',
         'id': '${message['id']}',
-        'items': [
-          for (final t in tracks.where((t) => videoId.hasMatch(t.id)).take(30))
-            {'track': t.id, 'title': t.title, 'artist': t.artist},
-        ],
+        'items': _items(tracks),
       });
     } catch (error) {
       _note('no songs to go on with (${error.runtimeType})');

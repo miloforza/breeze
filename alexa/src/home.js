@@ -34,7 +34,17 @@ export class Home extends DurableObject {
   }
 
   async status() {
-    return {paired: await this.ctx.storage.get('key') !== undefined, connected: this.device() !== undefined};
+    const stored = await this.ctx.storage.get(['key', 'simple']);
+    return {
+      paired: stored.has('key'), connected: this.device() !== undefined,
+      simple: (stored.get('simple') ?? 0) > Date.now(),
+    };
+  }
+
+  /** Alexa refused the open question, which an older model of the skill does not know. Tried again later. */
+  async simple(yes) {
+    if (yes) await this.ctx.storage.put('simple', Date.now() + 2 * 60_000);
+    else await this.ctx.storage.delete('simple');
   }
 
   /** Lets one Breeze in. The one paired before is out from then on. */
@@ -99,8 +109,12 @@ export class Home extends DurableObject {
     const {song, problem} = await this.ask({type: 'find', id, query}, Date.now() + patience);
     if (!song) return {problem};
     const item = {...song, token: randomHex(8)};
-    await this.ctx.storage.put('queue', {id, index: 0, offset: 0, failures: 0, items: [item]});
-    return {song: item};
+    // For an artist or a genre Breeze sends what follows right away.
+    const {mix, items, ...first} = item;
+    const queue = {id, index: 0, offset: 0, failures: 0, items: [first]};
+    add(queue, items);
+    await this.ctx.storage.put('queue', queue);
+    return {song: {...first, mix}};
   }
 
   async queue() {
@@ -147,6 +161,13 @@ export class Home extends DurableObject {
     return {song, problem};
   }
 
+  /** The song with this token, or the current one, to say what it is. */
+  async named(token) {
+    const {index, items} = await this.queue();
+    const song = items.find(item => item.token === token) ?? items[index];
+    return song?.title ? {title: song.title, artist: song.artist} : null;
+  }
+
   /** The song to continue, and from where. */
   async song() {
     const [{song, problem}, {offset}] = [await this.near(0), await this.queue()];
@@ -179,31 +200,24 @@ export class Home extends DurableObject {
     return this.preparing;
   }
 
-  async webSocketMessage(socket, text) {
-    if (typeof text !== 'string' || text.length > 65536) return;
+  async webSocketMessage(socket, data) {
+    if (typeof data !== 'string' || data.length > 65536) return;
     let message;
     try {
-      message = JSON.parse(text);
+      message = JSON.parse(data);
     } catch {
       return;
     }
     if (message?.type === 'queue') return this.extend(message);
     if (message?.type !== 'song') return;
     const url = audioUrl(message.url);
-    this.waiting.get(message.id)?.(url ? {song: {...track(message), url}} : {problem: message.busy === true ? 'busy' : 'nothing'});
+    this.waiting.get(message.id)?.(url ? {song: {...track(message), url, mix: text(message.mix), items: message.items}} : {problem: message.busy === true ? 'busy' : 'nothing'});
   }
 
   /** What Breeze would play next. Too late if something else was asked for meanwhile. */
   async extend({id, items}) {
     if (!Array.isArray(items) || (await this.queue()).id !== id) return;
-    await this.change(queue => {
-      const known = new Set(queue.items.map(item => item.track));
-      for (const item of items.slice(0, 50).map(track)) {
-        if (!item.track || known.has(item.track) || queue.items.length >= 60) continue;
-        known.add(item.track);
-        queue.items.push({...item, token: randomHex(8)});
-      }
-    });
+    await this.change(queue => add(queue, items));
     await this.prepare();
   }
 
@@ -245,6 +259,16 @@ function fresh(url) {
   if (!url) return false;
   const until = Number(new URL(url).searchParams.get('expire'));
   return !until || until * 1000 > Date.now() + 15 * 60_000;
+}
+
+function add(queue, items) {
+  if (!Array.isArray(items)) return;
+  const known = new Set(queue.items.map(item => item.track));
+  for (const item of items.slice(0, 50).map(track)) {
+    if (!item.track || known.has(item.track) || queue.items.length >= 60) continue;
+    known.add(item.track);
+    queue.items.push({...item, token: randomHex(8)});
+  }
 }
 
 function move(queue, token, offset = 0) {

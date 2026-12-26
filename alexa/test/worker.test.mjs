@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import test, {after, before} from 'node:test';
 import {Miniflare, Response, convertV4MiniflareOptions} from 'miniflare';
+import {understand} from '../src/words.js';
 import {amazon, message, skill} from './alexa.js';
 
 const signer = amazon();
@@ -15,6 +16,7 @@ before(async () => {
       {type: 'ESModule', path: 'home.js', contents: source('home.js')},
       {type: 'ESModule', path: 'verify.js', contents: source('verify.js')},
       {type: 'ESModule', path: 'speech.js', contents: source('speech.js')},
+      {type: 'ESModule', path: 'words.js', contents: source('words.js')},
       // The one thing the test changes: which root counts as Amazon's.
       {type: 'ESModule', path: 'roots.js', contents: `export const roots = [${JSON.stringify(signer.root)}];`},
     ],
@@ -145,7 +147,7 @@ test('the Echo is never sent anywhere but YouTube', async () => {
     'https://evil.example/.googlevideo.com', 'https://u@a.googlevideo.com/', 'https://a.googlevideo.com:8443/']) {
     const answer = ask(play('a'), {user: 'links'});
     device.send({type: 'song', id: (await device.next()).id, url: bad});
-    assert.equal((await answer).directives, undefined, bad);
+    assert.ok(!JSON.stringify(await answer).includes('AudioPlayer'), bad);
   }
 });
 
@@ -313,4 +315,62 @@ test('a link that has run out is asked for again', async () => {
   assert.deepEqual([question.type, question.track], ['link', 'aaaaaaaaaaa']);
   device.send({type: 'song', id: question.id, url});
   assert.equal((await resumed).directives[0].audioItem.stream.url, url);
+});
+
+test('a name by itself is enough, and commands stay commands', () => {
+  for (const [said, query] of Object.entries({
+    'Marisa Monte': 'Marisa Monte', 'toca Marisa Monte': 'Marisa Monte', 'eu quero ouvir pagode': 'pagode',
+    'bota pra tocar a música Evidências': 'Evidências', 'põe Tim Maia': 'Tim Maia', 'uma música do Roberto Carlos': 'uma música do Roberto Carlos',
+    'para não dizer que não falei das flores': 'para não dizer que não falei das flores', 'toca': 'toca',
+    'agora toca AC/DC': 'AC/DC', 'troca pra Air Supply': 'Air Supply',
+    'quem de nós dois': 'quem de nós dois', 'essa música é pra você': 'essa música é pra você',
+  })) assert.deepEqual(understand(said), {query}, said);
+  for (const [said, intent] of Object.entries({
+    'para': 'AMAZON.StopIntent', 'Próxima música': 'AMAZON.NextIntent', 'anterior': 'AMAZON.PreviousIntent',
+    'conectar o celular': 'PairIntent', 'código': 'PairIntent', 'eu preciso de um código': 'PairIntent',
+    'abre minha vitrola': 'LaunchRequest', 'tenta de novo': 'LaunchRequest',
+    'qual o nome dessa música?': 'SongIntent', 'que música é essa': 'SongIntent', 'quem tá cantando': 'SongIntent',
+    'que música está tocando': 'SongIntent', 'o que tá tocando': 'SongIntent', 'qual é o nome da música': 'SongIntent',
+  })) assert.deepEqual(understand(said), {intent}, said);
+});
+
+test('asks openly, unless the model of the skill does not know how', async () => {
+  const user = 'open', {device} = await paired(user);
+  const open = await ask({type: 'LaunchRequest'}, {user});
+  assert.equal(open.shouldEndSession, false);
+  assert.equal(open.directives[0].type, 'Dialog.ElicitSlot');
+  assert.equal(spoken(open), '<speak>O que você quer ouvir?</speak>');
+  assert.deepEqual(await ask({type: 'SessionEndedRequest', reason: 'ERROR', error: {type: 'INVALID_RESPONSE', message: 'x'}}, {user}), {});
+  const simple = await ask({type: 'LaunchRequest'}, {user});
+  assert.equal(simple.directives, undefined);
+  assert.match(spoken(simple), /toca Marisa Monte/);
+  // The new model shows itself.
+  const answer = ask({...play('xyz'), dialogState: 'IN_PROGRESS'}, {user});
+  const question = await device.next();
+  assert.equal(question.query, 'xyz');
+  device.send({type: 'song', id: question.id});
+  const nothing = await answer;
+  assert.equal(nothing.directives[0].type, 'Dialog.ElicitSlot');
+  assert.equal(nothing.shouldEndSession, false);
+  assert.deepEqual((await ask(play('para'), {user})).directives, [{type: 'AudioPlayer.Stop'}]);
+});
+
+test('an artist or a genre starts a mix', async () => {
+  const user = 'mix', {device} = await paired(user);
+  const link = `https://a.googlevideo.com/x?expire=${Math.floor(Date.now() / 1000) + 20_000}`;
+  const answer = ask(play('pagode'), {user});
+  const items = Array.from({length: 9}, (_, i) => ({track: `track-0000${i}`, title: `Song ${i}`, artist: 'A'}));
+  device.send({type: 'song', id: (await device.next()).id, ...items[0], url: link, mix: 'pagode', items});
+  const first = await answer;
+  assert.equal(spoken(first), '<speak>Tocando pagode.</speak>');
+  for (const track of ['track-00001', 'track-00002']) {
+    const question = await device.next();
+    assert.deepEqual([question.type, question.track], ['link', track]);
+    device.send({type: 'song', id: question.id, url: link});
+  }
+  const next = await ask(intent('AMAZON.NextIntent'), {user});
+  assert.equal(next.directives[0].audioItem.metadata.title, 'Song 1');
+  // Its name, and nothing that would stop it.
+  const name = await ask(intent('SongIntent'), {user});
+  assert.deepEqual([spoken(name), name.directives, name.shouldEndSession], ['<speak>Esta é Song 1, de A.</speak>', undefined, true]);
 });

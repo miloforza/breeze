@@ -5,9 +5,22 @@
       "intents": [
         {
           "name": "PlayIntent",
-          "slots": [{"name": "query", "type": "AMAZON.SearchQuery"}],
+          "slots": [
+            {
+              "name": "query", "type": "AMAZON.SearchQuery",
+              "samples": [
+                "{query}", "toca {query}", "tocar {query}", "toque {query}", "bota {query}", "coloca {query}", "põe {query}",
+                "quero ouvir {query}", "eu quero ouvir {query}", "quero escutar {query}"
+              ]
+            }
+          ],
           "samples": [
             "toca {query}", "tocar {query}", "toque {query}", "tocasse {query}", "tocando {query}",
+            "que toque {query}", "pra tocar {query}", "para tocar {query}", "agora toca {query}", "agora tocar {query}",
+            "troca pra {query}", "trocar pra {query}", "troca para {query}", "trocar para {query}",
+            "muda pra {query}", "mudar pra {query}", "muda para {query}", "mudar para {query}",
+            "tocar músicas do {query}", "toca músicas do {query}", "tocar músicas da {query}", "toca músicas da {query}",
+            "agora eu quero ouvir {query}", "agora quero ouvir {query}",
             "toca a música {query}", "tocar a música {query}", "toque a música {query}",
             "toca uma música de {query}", "tocar uma música de {query}",
             "toca uma música do {query}", "tocar uma música do {query}",
@@ -21,6 +34,18 @@
             "quero ouvir {query}", "eu quero ouvir {query}", "queria ouvir {query}",
             "quero escutar {query}", "eu quero escutar {query}", "queria escutar {query}",
             "ouvir {query}", "escutar {query}", "procura {query}", "procurar {query}"
+          ]
+        },
+        {
+          "name": "SongIntent",
+          "slots": [],
+          "samples": [
+            "qual o nome dessa música", "qual é o nome dessa música", "qual o nome da música", "qual é o nome da música",
+            "me diz o nome dessa música", "me fala o nome dessa música", "o nome dessa música", "o nome da música",
+            "nome da música", "que música é essa", "que música é esta", "qual é essa música", "qual é a música",
+            "que música está tocando", "que música tá tocando", "qual música está tocando", "qual música tá tocando",
+            "o que está tocando", "o que tá tocando", "quem canta", "quem está cantando", "quem tá cantando",
+            "quem canta essa música", "de quem é essa música"
           ]
         },
         {
@@ -49,6 +74,27 @@
         {"name": "AMAZON.FallbackIntent", "samples": []}
       ],
       "types": []
-    }
+    },
+    "dialog": {
+      "delegationStrategy": "SKILL_RESPONSE",
+      "intents": [
+        {
+          "name": "PlayIntent",
+          "delegationStrategy": "SKILL_RESPONSE",
+          "confirmationRequired": false,
+          "prompts": {},
+          "slots": [
+            {
+              "name": "query", "type": "AMAZON.SearchQuery",
+              "elicitationRequired": true, "confirmationRequired": false,
+              "prompts": {"elicitation": "Elicit.Slot.PlayIntent.query"}
+            }
+          ]
+        }
+      ]
+    },
+    "prompts": [
+      {"id": "Elicit.Slot.PlayIntent.query", "variations": [{"type": "PlainText", "value": "O que você quer ouvir?"}]}
+    ]
   }
 }
