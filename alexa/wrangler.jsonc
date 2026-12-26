@@ -6,6 +6,8 @@
   "compatibility_flags": ["nodejs_compat"],
   "workers_dev": true,
   "preview_urls": false,
+  // Says why a request was refused. No words, songs or accounts are logged.
+  "observability": {"enabled": true},
   // The skill's id is not a secret, but it belongs to one account: set it with
   // `wrangler secret put SKILL_ID`. Until then every request is refused.
   "durable_objects": {

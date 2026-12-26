@@ -71,6 +71,23 @@ void main() {
     expect(echoStream([f('audio/webm; codecs="opus"', 160000)]), isNull);
   });
 
+  test('a search YouTube turns down is asked again, once', () async {
+    var asked = 0;
+    final finder = AlexaFinder(
+      Catalog(
+        stub((_) {
+          asked++;
+          return (403, const <String, dynamic>{});
+        }),
+        '1',
+      ),
+      (_, _) async => const [],
+    );
+    await finder('song', CancelToken()).then((_) {}, onError: (Object _) {});
+    // The overview is asked for once, the songs twice.
+    expect(asked, 3);
+  });
+
   test('pairs, finds a song, and keeps what the Echo said', () async {
     final skill = await Skill.start();
     final vault = Vault();

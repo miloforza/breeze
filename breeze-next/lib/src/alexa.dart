@@ -27,7 +27,7 @@ class AlexaFinder {
     final overview = catalog
         .overview(query, token: token)
         .catchError((Object _) => emptyOverview);
-    final songs = (await catalog.search(query, token: token)).tracks;
+    final songs = (await _search(query, token)).tracks;
     final ranked = rankSongs(query, songs, top: (await overview).top);
     // There is time for one more when YouTube refuses the first.
     for (final track in ranked.take(2)) {
@@ -39,6 +39,17 @@ class AlexaFinder {
       }
     }
     return null;
+  }
+
+  /// YouTube sometimes turns down the first search after a while. Nobody is
+  /// there to press "Try again", so this does.
+  Future<CatalogPage> _search(String query, CancelToken token) async {
+    try {
+      return await catalog.search(query, token: token);
+    } catch (_) {
+      if (token.isCancelled) rethrow;
+      return catalog.search(query, token: token);
+    }
   }
 }
 
