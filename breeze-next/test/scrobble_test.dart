@@ -67,7 +67,8 @@ class _Rig {
     }
   }
 
-  Future<void> settle() => Future<void>.delayed(const Duration(milliseconds: 20));
+  /// Counts turns and not milliseconds, which pass by unused on a busy machine.
+  Future<void> settle() => pumpEventQueue(times: 200);
 }
 
 Track _long(int i, int seconds) =>

@@ -583,8 +583,16 @@ void main() {
       return '$out'.trim();
     }
 
-    Future<void> close(WidgetTester tester) async {
+    /// While music plays, the words also go on by real time, which a busy
+    /// machine lets run on between two checks. Paused, only [at] moves them.
+    Future<void> hold(WidgetTester tester) async {
       await ui.togglePlayPause();
+      expect(ui.isPlaying, isFalse);
+      await tester.pump();
+    }
+
+    Future<void> close(WidgetTester tester) async {
+      if (ui.isPlaying) await ui.togglePlayPause();
       await tester.pumpWidget(const SizedBox());
     }
 
@@ -593,6 +601,7 @@ void main() {
         tester,
       ) async {
         await open(tester, recitationOf(_surah(112), _by(id)));
+        await hold(tester);
         expect(shelf.asked, ['112 en ${_by(id).code}']);
         final verses = uthmaniVerses(_arabic, 112);
         await at(tester, 1000);
@@ -634,6 +643,7 @@ void main() {
 
     testWidgets('only the romanized line can be read along', (tester) async {
       await open(tester, recitationOf(_surah(112), _by('husary')));
+      await hold(tester);
       await tester.tap(key('quran-arabic'));
       await tester.tap(key('quran-translation'));
       await at(tester, 5000);
@@ -716,6 +726,7 @@ void main() {
         tester,
       ) async {
         await open(tester, recitationOf(_surah(2), _by('husary')));
+        await hold(tester);
         if (!both) await tester.tap(key('quran-arabic'));
         if (!arabic && both) await tester.tap(key('quran-follow-romanized'));
         await tester.pump();
