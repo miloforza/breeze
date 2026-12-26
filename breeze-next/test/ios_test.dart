@@ -261,6 +261,24 @@ void main() {
     expect(level(AudioSource(uri)), 0, reason: 'a podcast');
   });
 
+  test('a computer turns loud songs down less', () {
+    double level(AudioSource source) =>
+        MediaKitAudioEngine.levelOf(source, allowance: 5);
+    final uri = Uri.parse('https://x.invalid/a');
+    expect(level(AudioSource(uri, loudness: 8, client: 'c')), -3);
+    expect(level(AudioSource(uri, loudness: 4, client: 'c')), 0);
+    expect(level(AudioSource(uri, loudness: 40, client: 'c')), -14);
+    expect(level(AudioSource(uri, live: true)), -1);
+    expect(level(AudioSource(uri)), 0, reason: 'a podcast');
+  });
+
+  test('the volume slider undoes the curve of libmpv', () {
+    for (final share in [0.0, .01, .29, .5, 1.0]) {
+      final told = MediaKitAudioEngine.mpvVolume(share) / 100;
+      expect(told * told * told, closeTo(share, 1e-9));
+    }
+  });
+
   test('how loud a song is comes along with its stream', () async {
     final resolver = StreamResolver(
       (_, _) async => InnerTubeExtractor.parseAdaptiveAudio([

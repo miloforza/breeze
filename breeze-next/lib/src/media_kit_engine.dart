@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' show pow;
 import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:media_kit/media_kit.dart' as mk;
@@ -196,12 +197,18 @@ class MediaKitAudioEngine
 
   double get volume => _volume;
 
-  /// Volume from 0.0 to 1.0 (mapped to media_kit's 0..100 scale).
+  /// What libmpv has to be told so that [share] of the signal is heard. It
+  /// cubes its volume: told 29, it lets a fortieth through, which is silence
+  /// on a laptop. Android's player takes the share as it is.
+  static double mpvVolume(double share) =>
+      100 * pow(share.clamp(0.0, 1.0), 1 / 3).toDouble();
+
+  /// Volume from 0.0 to 1.0: the share of the signal that is heard.
   @override
   Future<void> setVolume(double normalized) async {
     if (_disposed) return;
     _volume = normalized.clamp(0.0, 1.0);
-    if (_fade == null) await _player.setVolume(_volume * 100);
+    if (_fade == null) await _player.setVolume(mpvVolume(_volume));
   }
 
   /// Playback speed, used for podcasts (0.5x – 3x).
@@ -260,15 +267,21 @@ class MediaKitAudioEngine
     await refilter();
   }
 
+  /// How many dB above YouTube's normal level songs may stay. That level is
+  /// too quiet for the speakers of a laptop, even at full volume.
+  double get allowance => 5;
+
   /// How many dB to turn [source] down. Loud songs come down to YouTube's
-  /// normal level; quiet ones stay as they are, since lifting them could
-  /// overload the loudest moments.
-  static double levelOf(AudioSource source) {
-    if (source.loudness case final over?) return -over.clamp(0.0, 14.0);
+  /// normal level plus [allowance]; quiet ones stay as they are, since lifting
+  /// them could overload the loudest moments.
+  static double levelOf(AudioSource source, {double allowance = 0}) {
+    if (source.loudness case final over?) {
+      return -(over - allowance).clamp(0.0, 14.0);
+    }
     // Podcasts are quiet as published. Stations and older downloads do not
     // tell how loud they are; most music is about this much too loud.
     final podcast = source.client.isEmpty && !source.live;
-    return podcast ? 0 : -6;
+    return podcast ? 0 : -(6 - allowance).clamp(0.0, 6.0);
   }
 
   String _gain(int i) => '${_levels[i].toStringAsFixed(2)}dB';
@@ -369,8 +382,8 @@ class MediaKitAudioEngine
       }
     });
     try {
-      await p.setVolume(overlap ? 0 : _volume * 100);
-      final level = levelOf(source);
+      await p.setVolume(overlap ? 0 : mpvVolume(_volume));
+      final level = levelOf(source, allowance: allowance);
       if (_levels[i] != level) {
         _levels[i] = level;
         if (levels) await _filterPlayer(i);
@@ -438,7 +451,7 @@ class MediaKitAudioEngine
       index: p.state.playlist.medias.length,
       generation: generation,
     );
-    _nextLevel = levelOf(source);
+    _nextLevel = levelOf(source, allowance: allowance);
     await p.add(
       mk.Media(
         source.uri.toString(),
@@ -479,8 +492,8 @@ class MediaKitAudioEngine
       if (_disposed) return t.cancel();
       n++;
       final k = (n / total).clamp(0.0, 1.0);
-      unawaited(incoming.setVolume(_volume * 100 * k));
-      unawaited(outgoing.setVolume(_volume * 100 * (1 - k)));
+      unawaited(incoming.setVolume(mpvVolume(_volume * k)));
+      unawaited(outgoing.setVolume(mpvVolume(_volume * (1 - k))));
       if (n >= total) {
         t.cancel();
         _fade = null;
@@ -494,7 +507,7 @@ class MediaKitAudioEngine
     _fade?.cancel();
     _fade = null;
     unawaited(_stopOutgoing());
-    if (!_disposed) unawaited(_player.setVolume(_volume * 100));
+    if (!_disposed) unawaited(_player.setVolume(mpvVolume(_volume)));
   }
 
   Future<void> _stopOutgoing() async {
@@ -533,7 +546,7 @@ class MediaKitAudioEngine
       _loaded[i] = false;
       await _players[i].stop();
     }
-    await _player.setVolume(_volume * 100);
+    await _player.setVolume(mpvVolume(_volume));
   }
 
   mk.Player? _clip;
@@ -545,7 +558,7 @@ class MediaKitAudioEngine
     final p = _clip = _create();
     _configureNative(p);
     await p.setAudioDevice(_player.state.audioDevice);
-    await p.setVolume(volume.clamp(0.0, 1.0) * 100);
+    await p.setVolume(mpvVolume(volume));
     final heard = p.stream.position.firstWhere((at) => at > Duration.zero);
     await p.open(await mk.Media.memory(sound));
     await heard.timeout(
