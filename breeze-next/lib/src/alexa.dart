@@ -170,7 +170,7 @@ class AlexaLink extends ChangeNotifier {
     this.grace = const Duration(seconds: 5),
   });
 
-  static const _key = 'alexa';
+  static const _key = 'alexa', _leftKey = 'alexa-left';
   static const _replaced = 4001;
   static const _firstWait = Duration(seconds: 2),
       _maxWait = Duration(minutes: 1);
@@ -197,6 +197,7 @@ class AlexaLink extends ChangeNotifier {
   bool _disposed = false;
 
   Future<void> start() async {
+    unawaited(_sayLeft());
     _token = await vault.read(_key);
     if (_token != null) await _open();
   }
@@ -204,6 +205,7 @@ class AlexaLink extends ChangeNotifier {
   /// Back from the background, or the network is back: a line that looks open
   /// may be long dead, so tries it now, and connects now if there is none.
   void wake() {
+    unawaited(_sayLeft());
     if (_token == null || _phase == AlexaPhase.replaced) return;
     if (_socket != null) return _beat();
     // An attempt that has only just begun needs no second one.
@@ -242,10 +244,41 @@ class AlexaLink extends ChangeNotifier {
   }
 
   Future<void> forget() async {
+    final token = _token;
     _token = null;
+    // Kept until the skill knows: the phone may be offline right now.
+    if (token != null) await vault.write(_leftKey, token);
     await vault.write(_key, null);
     _close();
     _set(AlexaPhase.unpaired);
+    await _sayLeft();
+  }
+
+  bool _saying = false;
+
+  /// Tells the skill that this phone left, so that Alexa offers a new code. If
+  /// it cannot be told now, the next [start] or [wake] does. A phone paired
+  /// since then is safe: the old token no longer counts.
+  Future<void> _sayLeft() async {
+    if (_saying) return;
+    _saying = true;
+    final client = HttpClient()
+      ..connectionTimeout = const Duration(seconds: 10);
+    try {
+      final token = await vault.read(_leftKey);
+      if (token == null) return;
+      final request = await client.postUrl(server.replace(path: '/forget'));
+      request.headers.set('Authorization', 'Bearer $token');
+      final answer = await request.close().timeout(const Duration(seconds: 10));
+      if (answer.statusCode == 204 || answer.statusCode == 401) {
+        await vault.write(_leftKey, null);
+      }
+    } catch (_) {
+      // Offline. It stays noted.
+    } finally {
+      client.close(force: true);
+      _saying = false;
+    }
   }
 
   Future<void> _open() async {

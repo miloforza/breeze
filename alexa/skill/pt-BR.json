@@ -28,7 +28,13 @@
           "slots": [],
           "samples": [
             "conectar", "conectar o celular", "conecta o celular", "conectar celular",
-            "parear", "parear o celular", "me dá o código", "qual é o código", "código"
+            "conectar o app", "conectar o aplicativo", "conectar o breeze", "conecta o breeze", "conectar de novo",
+            "parear", "parear o celular", "parear de novo",
+            "me dá o código", "me dá um código", "qual é o código", "código", "código novo", "um código novo",
+            "preciso do código", "eu preciso do código", "eu preciso de um código", "quero o código",
+            "o código de seis dígitos", "me dá o código de seis dígitos",
+            "preciso do código de seis dígitos", "eu preciso do código de seis dígitos",
+            "eu preciso do código de seis dígitos para conectar o app"
           ]
         },
         {"name": "AMAZON.PauseIntent", "samples": []},

@@ -17,6 +17,8 @@ class Skill {
 
   /// The skill lost this phone, while the socket itself still seems fine.
   bool deaf = false;
+  int forgetStatus = 204;
+  final forgotten = <String?>[];
   Skill(this.server);
   Uri get address => Uri.parse('http://127.0.0.1:${server.port}');
 
@@ -27,6 +29,11 @@ class Skill {
         final code = decodeObject(await utf8.decodeStream(r))['code'];
         r.response.statusCode = code == '123456' ? 200 : 403;
         r.response.write(jsonEncode({'token': 'home.secret'}));
+        return r.response.close();
+      }
+      if (r.uri.path == '/forget') {
+        skill.forgotten.add(r.headers.value('authorization'));
+        r.response.statusCode = skill.forgetStatus;
         return r.response.close();
       }
       skill.tokens.add(r.headers.value('authorization'));
@@ -160,6 +167,35 @@ void main() {
     expect(link.phase, AlexaPhase.replaced);
     await link.forget();
     expect(vault.values['alexa'], isNull);
+  });
+
+  test('the skill hears that a phone left, later if need be', () async {
+    final skill = await Skill.start();
+    final vault = Vault();
+    final link = AlexaLink(
+      server: skill.address,
+      vault: vault,
+      find: (_, _) async => null,
+    );
+    addTearDown(() async {
+      link.dispose();
+      await skill.server.close(force: true);
+    });
+    await link.pair('123456');
+    await until(() => link.phase == AlexaPhase.ready);
+    skill.forgetStatus = 503;
+    await link.forget();
+    expect(link.phase, AlexaPhase.unpaired);
+    expect(vault.values['alexa'], isNull);
+    expect(vault.values['alexa-left'], 'home.secret');
+
+    skill.forgetStatus = 204;
+    link.wake();
+    await until(() => vault.values['alexa-left'] == null);
+    expect(skill.forgotten, ['Bearer home.secret', 'Bearer home.secret']);
+    link.wake();
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    expect(skill.forgotten, hasLength(2));
   });
 
   test('a line only the socket believes in is replaced', () async {

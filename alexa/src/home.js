@@ -33,8 +33,8 @@ export class Home extends DurableObject {
     state.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
   }
 
-  async paired() {
-    return await this.ctx.storage.get('key') !== undefined;
+  async status() {
+    return {paired: await this.ctx.storage.get('key') !== undefined, connected: this.device() !== undefined};
   }
 
   /** Lets one Breeze in. The one paired before is out from then on. */
@@ -45,10 +45,21 @@ export class Home extends DurableObject {
     return secret;
   }
 
-  async fetch(request) {
+  async knows(secret) {
     const key = await this.ctx.storage.get('key');
-    const secret = request.headers.get('X-Breeze-Secret') ?? '';
-    if (!key || await digest(secret) !== key) return new Response('Not paired', {status: 401});
+    return key !== undefined && await digest(secret) === key;
+  }
+
+  /** Alexa offers a new code from then on. False for a phone that is not, or no longer, the paired one. */
+  async forget(secret) {
+    if (!await this.knows(secret)) return false;
+    await this.ctx.storage.delete(['key', 'song']);
+    for (const socket of this.ctx.getWebSockets()) socket.close(4001, 'Disconnected');
+    return true;
+  }
+
+  async fetch(request) {
+    if (!await this.knows(request.headers.get('X-Breeze-Secret') ?? '')) return new Response('Not paired', {status: 401});
     // The newest connection counts: an older one may be a dead one nobody noticed yet.
     for (const socket of this.ctx.getWebSockets()) socket.close(4000, 'Connected again');
     const [client, server] = Object.values(new WebSocketPair());
@@ -134,6 +145,9 @@ export class Codes extends DurableObject {
   async make(home) {
     const now = Date.now();
     const codes = await this.valid(now);
+    // Someone may be typing the last one right now, so it is said again while there is time left.
+    const last = Object.entries(codes).find(([, entry]) => entry.home === home && entry.until > now + Codes.life / 2);
+    if (last) return last[0];
     for (const [code, entry] of Object.entries(codes)) if (entry.home === home) delete codes[code];
     let code;
     do {

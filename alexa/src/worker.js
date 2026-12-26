@@ -11,6 +11,7 @@ export default {
     const {pathname} = new URL(request.url);
     if (pathname === '/alexa' && request.method === 'POST') return alexa(request, env);
     if (pathname === '/pair' && request.method === 'POST') return pair(request, env);
+    if (pathname === '/forget' && request.method === 'POST') return forget(request, env);
     if (pathname === '/device' && request.headers.get('Upgrade') === 'websocket') return device(request, env);
     return new Response('Not found', {status: 404});
   },
@@ -27,12 +28,24 @@ async function pair(request, env) {
 }
 
 function device(request, env) {
-  const [home, secret] = (request.headers.get('Authorization') ?? '').replace(/^Bearer /, '').split('.');
-  if (!homeName.test(home) || !secret) return new Response('Not paired', {status: 401});
+  const {home, secret} = token(request);
+  if (!home) return new Response('Not paired', {status: 401});
   const headers = new Headers(request.headers);
   headers.delete('Authorization');
   headers.set('X-Breeze-Secret', secret);
   return env.HOMES.getByName(home).fetch(new Request(request, {headers}));
+}
+
+/** Breeze was disconnected on the phone. Only the phone that is paired can say so. */
+async function forget(request, env) {
+  const {home, secret} = token(request);
+  const known = home && await env.HOMES.getByName(home).forget(secret);
+  return new Response(null, {status: known ? 204 : 401});
+}
+
+function token(request) {
+  const [home, secret] = (request.headers.get('Authorization') ?? '').replace(/^Bearer /, '').split('.');
+  return homeName.test(home) && secret ? {home, secret} : {};
 }
 
 async function alexa(request, env) {
@@ -94,9 +107,12 @@ async function answer(message, env) {
 
   const intent = request.intent?.name;
   if (['AMAZON.PauseIntent', 'AMAZON.StopIntent', 'AMAZON.CancelIntent'].includes(intent)) return stop;
-  if (intent === 'PairIntent' || !await home.paired()) {
-    return say(speech.code(await env.CODES.getByName('codes').make(name)));
-  }
+  const code = () => env.CODES.getByName('codes').make(name);
+  // Maybe the phone is only offline, maybe it was disconnected. The code covers both: the pairing
+  // there is stays good until the code is used. Open, so that the next words still come here.
+  const asleep = async () => say(speech.asleep(await code()), {ask: true});
+  const {paired, connected} = await home.status();
+  if (intent === 'PairIntent' || !paired) return say(speech.code(await code()));
 
   switch (intent) {
     case 'PlayIntent': {
@@ -104,6 +120,7 @@ async function answer(message, env) {
       if (!query) return say(speech.unclear, {ask: true});
       const {song, problem} = await home.find(query);
       if (song) return say(speech.playing(song.title, song.artist), {directives: [play(song)]});
+      if (problem === 'asleep') return asleep();
       return say(problem === 'nothing' ? speech.nothing(query) : speech[problem]);
     }
     case 'AMAZON.ResumeIntent': {
@@ -117,7 +134,7 @@ async function answer(message, env) {
     case 'AMAZON.HelpIntent': return say(speech.help, {ask: true});
     case 'AMAZON.NextIntent':
     case 'AMAZON.PreviousIntent': return say(speech.oneSong);
-    case undefined: return say(speech.welcome, {ask: true});
-    default: return say(speech.unclear, {ask: true});
+    case undefined: return connected ? say(speech.welcome, {ask: true}) : asleep();
+    default: return connected ? say(speech.unclear, {ask: true}) : asleep();
   }
 }

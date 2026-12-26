@@ -116,7 +116,27 @@ test('says so when Breeze is closed, silent, or finds nothing', async () => {
   assert.match(spoken(await nothing), /Não encontrei xyz &#60;b&#62;/);
   device.socket.close(1000);
   await device.closed;
-  assert.match(spoken(await ask(play('a'), {user: 'quiet'})), /não respondeu/);
+  const away = await ask(play('a'), {user: 'quiet'});
+  assert.match(spoken(away), /não está conectado.*>\d{6}</);
+  assert.equal(away.shouldEndSession, false);
+});
+
+test('without a phone there is a code in every answer, and the old pairing holds until it is used', async () => {
+  const user = 'lost';
+  const {token, device} = await paired(user);
+  assert.match(spoken(await ask({type: 'LaunchRequest'}, {user})), /O que você quer ouvir/);
+  device.socket.close(1000);
+  await device.closed;
+  const said = [];
+  for (const request of [{type: 'LaunchRequest'}, intent('AMAZON.FallbackIntent'), play('a'), intent('PairIntent')]) {
+    said.push(spoken(await ask(request, {user})).match(/>(\d{6})</)?.[1]);
+  }
+  assert.ok(said[0]);
+  assert.equal(new Set(said).size, 1);
+  assert.equal((await connect(token)).status, 101);
+  assert.match(spoken(await ask({type: 'LaunchRequest'}, {user})), /O que você quer ouvir/);
+  assert.equal((await enter(said[0])).status, 200);
+  assert.equal((await connect(token)).status, 401);
 });
 
 test('the Echo is never sent anywhere but YouTube', async () => {
@@ -172,4 +192,17 @@ test('refuses what Amazon did not sign for this skill', async () => {
     'https://s3.amazonaws.com/echo.api/../bucket/good.pem', '']) {
     assert.equal((await send(good, {url: address})).status, 400, address);
   }
+});
+
+test('a phone that disconnects is forgotten, but an earlier one cannot disconnect the next', async () => {
+  const forget = token => mf.dispatchFetch(at('/forget'), {method: 'POST', headers: token && {Authorization: `Bearer ${token}`}});
+  const first = await paired('leaver');
+  const second = await paired('leaver');
+  assert.equal((await forget(first.token)).status, 401);
+  assert.equal((await forget()).status, 401);
+  assert.match(spoken(await ask({type: 'LaunchRequest'}, {user: 'leaver'})), /O que você quer ouvir/);
+  assert.equal((await forget(second.token)).status, 204);
+  assert.equal(await second.device.closed, 4001);
+  assert.match(spoken(await ask({type: 'LaunchRequest'}, {user: 'leaver'})), />\d{6}</);
+  assert.equal((await connect(second.token)).status, 401);
 });
