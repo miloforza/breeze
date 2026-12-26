@@ -881,6 +881,7 @@ class BreezeUiController extends ChangeNotifier
       setReplayStory(false);
     }
     if (value != BreezeRoute.detail) _details.clear();
+    if (value == BreezeRoute.settings) onAccountShown?.call();
     _playlistFromSearch = false;
     _route = value;
     _mobileNavCollapsed = false;
@@ -2450,11 +2451,15 @@ class BreezeUiController extends ChangeNotifier
     _settingsChanged();
   }
 
-  /// Signed out: the account's picture leaves with it.
-  void forgetSyncedAvatar() {
-    if (_syncedAvatar.isEmpty && !_avatarPending) return;
-    setSyncedAvatar(_syncedAvatar.isEmpty ? _profileAvatarPath : null, '');
+  /// Shows the account as signed out, with its picture gone, in one step.
+  void signedOut({String? message}) {
+    _remoteDevices = const [];
+    setSyncedAvatar(null, '');
+    setCloudUser(null, message: message);
   }
+
+  /// The account is about to be looked at: asks whether it is still signed in.
+  void Function()? onAccountShown;
 
   // ---- Discovery: Home, Search, Album / Artist / Playlist / Genre ----
   Future<void> refreshHome() async {

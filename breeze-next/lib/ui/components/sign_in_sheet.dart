@@ -550,7 +550,7 @@ class _BreezeSignInSheetState extends State<BreezeSignInSheet> {
             ),
           ),
           Text(
-            t('Or type this code there: Settings → your account → Add a device.'),
+            t('Or type this code there: Settings → your account → Sign in on a TV or another device.'),
             textAlign: TextAlign.center,
             style: TextStyle(color: palette.inkMuted, fontSize: 12),
           ),

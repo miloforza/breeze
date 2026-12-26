@@ -298,8 +298,8 @@ const Map<String, String> desktopPortuguese = {
   'This code has expired.': 'Este código expirou.',
   'Show password': 'Mostrar senha',
   'Hide password': 'Ocultar senha',
-  'Or type this code there: Settings → your account → Add a device.':
-      'Ou digite este código nele: Configurações → sua conta → Adicionar um dispositivo.',
+  'Or type this code there: Settings → your account → Sign in on a TV or another device.':
+      'Ou digite este código nele: Configurações → sua conta → Entrar em uma TV ou outro dispositivo.',
   'Sign in or create account': 'Entrar ou criar conta',
   'Glass style': 'Estilo do vidro',
   'Headset profile': 'Perfil do fone',

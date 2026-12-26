@@ -145,6 +145,7 @@ class IosHost implements BreezeHost, ApplePhone {
         _leftAt = null;
         if (OpeningStyle.returning(left, DateTime.now())) ui.playOpening();
         if (app.downloads.busy) unawaited(_networkChanged());
+        app.checkAccount();
       },
       onHide: () {
         _leftAt = DateTime.now();

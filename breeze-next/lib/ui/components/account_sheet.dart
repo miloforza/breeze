@@ -53,6 +53,7 @@ class _AccountSheetState extends State<AccountSheet> {
   final _current = TextEditingController(), _next = TextEditingController();
   late BreezeUiController _ui;
   bool _started = false, _busy = false, _password = false, _keep = false;
+  bool _adding = false;
   List<Json>? _devices;
   String? _devicesProblem;
 
@@ -176,6 +177,21 @@ class _AccountSheetState extends State<AccountSheet> {
     } on PlatformException catch (e) {
       return e.message ?? t('Could not scan QR code.');
     }
+  });
+
+  Future<void> _approve(BreezeUiController ui) => _run('pairing', () async {
+    final String code;
+    try {
+      code = pairingCode(_pairing.text);
+    } on FormatException {
+      return t('Type the 6 characters the other device shows.');
+    }
+    final name = await ui.cloud!.approvePairing(code);
+    _pairing.clear();
+    _adding = false;
+    return name.isEmpty
+        ? t('Device approved.')
+        : t('{name} is signed in.', {'name': name});
   });
 
   Future<void> _codes(BreezeUiController ui) => _run('security', () async {
@@ -340,51 +356,26 @@ class _AccountSheetState extends State<AccountSheet> {
             ),
           for (final d in _devices ?? const <Json>[]) _device(ui, d, muted),
           ...note('devices'),
-        ]),
-        card(t('Add a device'), [
-          Text(
-            t(
-              'Choose “Sign in with another device” on the new one, then type its code here.',
+          const SizedBox(height: 8),
+          FilledButton.tonalIcon(
+            key: const ValueKey('account-add-device'),
+            onPressed: () => setState(() => _adding = !_adding),
+            icon: const Icon(Icons.connected_tv_rounded, size: 19),
+            label: Text(
+              t('Sign in on a TV or another device'),
+              textAlign: TextAlign.center,
             ),
-            style: muted,
           ),
-          Row(
-            children: [
-              Expanded(
-                child: TextField(
-                  key: const ValueKey('cloud-approve-code'),
-                  controller: _pairing,
-                  textCapitalization: TextCapitalization.characters,
-                  autocorrect: false,
-                  decoration: InputDecoration(
-                    labelText: t('Device code'),
-                    isDense: true,
-                  ),
-                ),
-              ),
-              if (ui.phone != null)
-                IconButton(
-                  key: const ValueKey('cloud-scan-pairing'),
-                  onPressed: _busy ? null : () => unawaited(_scan(ui)),
-                  icon: const Icon(Icons.qr_code_scanner_rounded),
-                  tooltip: t('Scan QR code'),
-                ),
-              TextButton(
-                key: const ValueKey('cloud-approve'),
-                onPressed: _busy
-                    ? null
-                    : () => unawaited(
-                        _run('pairing', () async {
-                          await ui.cloud!.approvePairing(
-                            pairingCode(_pairing.text),
-                          );
-                          _pairing.clear();
-                          return t('Device approved.');
-                        }),
-                      ),
-                child: Text(t('Approve')),
-              ),
-            ],
+          AnimatedSize(
+            duration: BreezeTokens.motion(
+              context,
+              const Duration(milliseconds: 220),
+            ),
+            curve: Curves.easeOutCubic,
+            alignment: Alignment.topCenter,
+            child: !_adding
+                ? const SizedBox(width: double.infinity)
+                : _addDevice(ui, muted),
           ),
           ...note('pairing'),
         ]),
@@ -522,6 +513,52 @@ class _AccountSheetState extends State<AccountSheet> {
       ],
     );
   }
+
+  Widget _addDevice(BreezeUiController ui, TextStyle muted) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      const SizedBox(height: 10),
+      Text(
+        t(
+          ui.phone == null
+              ? 'Open the sign-in on the TV or other device, then type the code it shows.'
+              : 'Open the sign-in on the TV or other device, then scan or type the code it shows.',
+        ),
+        style: muted,
+      ),
+      if (ui.phone != null) ...[
+        const SizedBox(height: 10),
+        FilledButton.icon(
+          key: const ValueKey('cloud-scan-pairing'),
+          onPressed: _busy ? null : () => unawaited(_scan(ui)),
+          icon: const Icon(Icons.qr_code_scanner_rounded, size: 19),
+          label: Text(t('Scan QR code')),
+        ),
+      ],
+      Row(
+        children: [
+          Expanded(
+            child: TextField(
+              key: const ValueKey('cloud-approve-code'),
+              controller: _pairing,
+              textCapitalization: TextCapitalization.characters,
+              autocorrect: false,
+              onSubmitted: (_) => unawaited(_approve(ui)),
+              decoration: InputDecoration(
+                labelText: t('Device code'),
+                isDense: true,
+              ),
+            ),
+          ),
+          TextButton(
+            key: const ValueKey('cloud-approve'),
+            onPressed: _busy ? null : () => unawaited(_approve(ui)),
+            child: Text(t('Approve')),
+          ),
+        ],
+      ),
+    ],
+  );
 
   Widget _device(BreezeUiController ui, Json d, TextStyle muted) {
     final palette = ui.palette, id = '${d['id']}';

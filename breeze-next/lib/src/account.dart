@@ -239,6 +239,12 @@ class Cloud {
         ..._device,
       });
   Future<void> logout() async {
+    await leave();
+    await finishLogout();
+  }
+
+  /// Signs out on this device alone; [finishLogout] tells the server.
+  Future<void> leave() async {
     final session = await _session();
     // Kept until the server knows: signed out without a connection, this
     // device would stay on the account's list.
@@ -250,7 +256,6 @@ class Cloud {
     }
     await vault.write(_key, null);
     await vault.write('$_key.pkce', null);
-    await finishLogout();
   }
 
   Future<List<String>> _leaving() async => [

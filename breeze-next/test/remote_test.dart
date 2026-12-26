@@ -20,6 +20,13 @@ class _Relay implements Cloud {
   String get relayId => 'my-sign-in';
   @override
   Future<SocketSession> playOn() => SocketSession.connect(uri);
+  var asked = 0;
+  @override
+  Future<Json> me() async {
+    asked++;
+    throw const CloudError(401, 'Session expired or revoked.');
+  }
+
   @override
   dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
 }
@@ -177,6 +184,27 @@ class _Rooms implements Cloud {
 }
 
 void main() {
+  _live('a sign-out by another device is noticed at once', (rig) async {
+    final cloud = rig.relay.cloud as _Relay;
+    // A lost connection says nothing about the sign-in. Coming back to the app
+    // connects again without waiting.
+    await rig.sockets.last.close(1001);
+    await rig.until(() => rig.ui.remoteDevices.isEmpty);
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    rig.relay.wake();
+    await rig.until(() => rig.sockets.length == 2, ms: 1000);
+    rig.devices(null);
+    await rig.until(() => rig.ui.remoteDevices.isNotEmpty, ms: 1000);
+    expect(cloud.asked, 0);
+    // Twice in a row makes no second connection.
+    rig.relay.wake();
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+    expect(rig.sockets, hasLength(2));
+
+    await rig.sockets.last.close(4001, 'Device removed');
+    await rig.until(() => cloud.asked == 1, ms: 1000);
+  });
+
   group('Breeze Together after the internet drops', () {
     late HttpServer server;
     late List<WebSocket> sockets;

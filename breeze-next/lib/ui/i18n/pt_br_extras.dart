@@ -234,13 +234,17 @@ const extrasPortuguese = <String, String>{
   'Could not open the camera.': 'Não foi possível abrir a câmera.',
   'Set an iPhone passcode first.': 'Defina primeiro um código no iPhone.',
   // Account window and Settings
-  'Add a device': 'Adicionar um dispositivo',
+  'Sign in on a TV or another device': 'Entrar em uma TV ou outro dispositivo',
   'App language and music region': 'Idioma do app e região da música',
   'Check for updates or report a problem':
       'Buscar atualizações ou relatar um problema',
   'Choose one to sign it out.': 'Escolha um para desconectá-lo.',
-  'Choose “Sign in with another device” on the new one, then type its code here.':
-      'No dispositivo novo, escolha “Entrar com outro dispositivo” e digite o código dele aqui.',
+  'Open the sign-in on the TV or other device, then scan or type the code it shows.':
+      'Abra a tela de entrar na TV ou no outro dispositivo e escaneie ou digite o código que aparecer.',
+  'Open the sign-in on the TV or other device, then type the code it shows.':
+      'Abra a tela de entrar na TV ou no outro dispositivo e digite o código que aparecer.',
+  'Type the 6 characters the other device shows.':
+      'Digite os 6 caracteres que aparecem no outro dispositivo.',
   'Could not reach Breeze Cloud. Try again.':
       'Não foi possível acessar o Breeze Cloud. Tente de novo.',
   'Device code': 'Código do dispositivo',

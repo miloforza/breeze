@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -26,13 +27,34 @@ class _Server {
   List<int> kept = const [];
   var saves = 0, offline = false;
 
-  Dio get dio => stub((o) {
+  /// This device was signed out by another one.
+  var ended = false;
+  final left = <Object?>[];
+  Completer<void>? hold;
+
+  Dio get dio => _answers()
+    ..interceptors.insert(
+      0,
+      InterceptorsWrapper(
+        onRequest: (o, next) async {
+          if (o.uri.path.endsWith('/auth/logout')) await hold?.future;
+          next.next(o);
+        },
+      ),
+    );
+
+  Dio _answers() => stub((o) {
     final path = o.uri.path;
     Json user() => {'user': {'id': 'u1', 'email': 'a@example.com', 'avatarUrl': url}};
     if (path.endsWith('/auth/login')) {
       return (200, {...user(), 'accessToken': 'a', 'refreshToken': 'r'});
     }
     if (offline) return (503, {'error': 'offline'});
+    if (path.endsWith('/auth/logout')) {
+      left.add(object(o.data)['refreshToken']);
+      return (200, {'ok': true});
+    }
+    if (ended) return (401, {'error': 'Session expired or revoked.'});
     if (path.endsWith('/auth/avatar')) {
       if (o.method == 'DELETE') {
         url = '';
@@ -190,16 +212,52 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  test('signing out takes the account picture along, and leaves an own one', () async {
+  test('signing out takes the picture along at once, whoever does it', () async {
     final server = _Server();
     final app = await _boot(server);
-    app.ui.setProfileAvatarPath('/own.png');
-    app.ui.forgetSyncedAvatar();
-    expect(app.ui.profileAvatarPath, '/own.png');
-    app.ui
-      ..setSyncedAvatar('/account.png', 'https://cloud.example/v1/avatars/1')
-      ..forgetSyncedAvatar();
-    expect(app.ui.profileAvatarPath, isNull);
-    expect(app.ui.syncedAvatar, isEmpty);
+    Future<void> signIn() async {
+      server.ended = false;
+      await app.cloud.login('a@example.com', 'password');
+      app.ui.setCloudUser(await app.cloud.user());
+      // Chosen before pictures were synced: only on this device.
+      final own = File('${app.dataDir.path}/avatar-1.png')..writeAsBytesSync([1]);
+      app.ui.setProfileAvatarPath(own.path);
+    }
+
+    Future<void> gone() async {
+      expect(app.ui.cloudUser, isNull);
+      expect(app.ui.profileAvatarPath, isNull);
+      expect(app.ui.syncedAvatar, isEmpty);
+      expect(app.ui.avatarPending, isFalse);
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect(File('${app.dataDir.path}/avatar-1.png').existsSync(), isFalse);
+    }
+
+    // The server is slow to answer; the window does not wait for it.
+    await signIn();
+    server.hold = Completer<void>();
+    await app.ui.cloud!.signOut().timeout(const Duration(seconds: 1));
+    await gone();
+    expect(server.left, isEmpty);
+    server.hold!.complete();
+    server.hold = null;
+    await app.cloud.finishLogout();
+    expect(server.left, ['r']);
+
+    // Another device did it, and Settings opens.
+    await signIn();
+    server.ended = true;
+    app.ui.setRoute(BreezeRoute.settings);
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+    await gone();
+    expect(app.ui.accountMessage, isNotNull);
+
+    // Without a connection nobody is signed out.
+    await signIn();
+    server.offline = true;
+    app.checkAccount();
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+    expect(app.ui.cloudUser, isNotNull);
+    expect(app.ui.profileAvatarPath, isNotNull);
   });
 }

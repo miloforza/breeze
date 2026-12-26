@@ -733,6 +733,22 @@ void main() {
       expect(key('account-device-tv-000001'), findsNothing);
       expect(find.text('Living room is signed out.'), findsOneWidget);
 
+      // A TV is signed in from here, by its picture code or by typing it.
+      expect(key('cloud-scan-pairing'), findsNothing);
+      await tap('account-add-device');
+      expect(key('cloud-scan-pairing'), findsOneWidget);
+      await tester.enterText(key('cloud-approve-code'), 'abc');
+      await tap('cloud-approve');
+      expect(
+        find.text('Type the 6 characters the other device shows.'),
+        findsOneWidget,
+      );
+      await tester.enterText(key('cloud-approve-code'), 'abc-234');
+      await tap('cloud-approve');
+      expect(account.log.last, 'ABC234');
+      expect(find.text('Living room TV is signed in.'), findsOneWidget);
+      expect(key('cloud-approve-code'), findsNothing);
+
       await tap('account-password');
       await tester.enterText(key('account-password-current'), 'wrong');
       await tester.enterText(key('account-password-new'), 'short');
@@ -768,6 +784,7 @@ void main() {
       ui.setCloudUser(null, message: 'Signed out elsewhere');
       await tester.pumpAndSettle();
       expect(key('account-signed-out'), findsOneWidget);
+      expect(key('account-add-device'), findsNothing);
       expect(tester.takeException(), isNull);
     });
 

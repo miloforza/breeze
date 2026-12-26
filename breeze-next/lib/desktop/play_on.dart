@@ -24,6 +24,12 @@ class PlayOnRelay {
   StreamSubscription<Json>? _messages;
   Timer? _presence, _reconnect, _publishSoon;
   bool _closed = true;
+
+  /// Counts the connections asked for: only the newest one is kept.
+  int _turn = 0;
+
+  /// The server closes with this when another device signed this one out.
+  static const _removed = 4001;
   static const _firstBackoff = Duration(milliseconds: 1500);
   static const _maxBackoff = Duration(seconds: 30);
   Duration _backoff = _firstBackoff;
@@ -71,15 +77,24 @@ class PlayOnRelay {
     await _open();
   }
 
+  /// Back from the background: connects now, not after the next wait.
+  void wake() {
+    if (_closed || _socket != null) return;
+    _reconnect?.cancel();
+    _backoff = _firstBackoff;
+    unawaited(_open().catchError((Object _) {}));
+  }
+
   Future<void> _open() async {
+    final turn = ++_turn;
     final SocketSession socket;
     try {
       socket = await cloud.playOn();
     } catch (_) {
-      _retry();
+      if (turn == _turn) _retry();
       rethrow;
     }
-    if (_closed) return socket.close();
+    if (_closed || turn != _turn) return socket.close();
     _grace?.cancel();
     _socket = socket;
     _backoff = _firstBackoff;
@@ -94,7 +109,10 @@ class PlayOnRelay {
   }
 
   void _lost() {
+    final removed = _socket?.closeCode == _removed;
     _detach();
+    // The server says so once more, and that signs this device out.
+    if (removed) unawaited(cloud.me().then((_) {}, onError: (Object _) {}));
     if (_target.isEmpty) {
       ui.setRemoteDevices(const []);
     } else {
@@ -556,6 +574,7 @@ class PlayOnRelay {
 
   Future<void> close() async {
     _closed = true;
+    _turn++;
     _reconnect?.cancel();
     _release();
     final messages = _messages, socket = _socket;

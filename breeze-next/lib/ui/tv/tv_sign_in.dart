@@ -214,7 +214,7 @@ class _TvSignInState extends State<TvSignIn> {
             children: [
               TvText(
                 t(
-                  'On your phone or PC, open Breeze → Settings → your account → Add a device, then scan this code or type it:',
+                  'On your phone or PC, open Breeze → Settings → your account → Sign in on a TV or another device, then scan this code or type it:',
                 ),
                 size: 17,
                 lines: 4,

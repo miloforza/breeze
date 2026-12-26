@@ -144,6 +144,7 @@ class AndroidHost implements BreezeHost, PhoneActions {
         _leftAt = null;
         if (OpeningStyle.returning(left, DateTime.now())) ui.playOpening();
         unawaited(_refresh());
+        app.checkAccount();
       },
       onHide: () {
         _leftAt = DateTime.now();

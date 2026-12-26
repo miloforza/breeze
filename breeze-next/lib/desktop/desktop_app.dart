@@ -573,6 +573,7 @@ class DesktopBreeze {
       ..onPickAvatar = _pickAvatar
       ..onKeepAvatar = _keepAvatar
       ..onAvatarChanged = (() => unawaited(syncAvatar()))
+      ..onAccountShown = checkAccount
       ..startPositionFor = _startPosition
       ..cloud = _DesktopCloud(this);
   }
@@ -1231,14 +1232,26 @@ class DesktopBreeze {
   /// Another device signed this one out. The library here stays.
   void _signedOutElsewhere() {
     if (_disposing != null) return;
+    _signedOut(message: t('This device was signed out of Breeze Cloud.'));
+  }
+
+  void _signedOut({String? message}) {
     unawaited(_playOn?.close());
-    ui
-      ..setCloudUser(
-        null,
-        message: t('This device was signed out of Breeze Cloud.'),
-      )
-      ..forgetSyncedAvatar()
-      ..setRemoteDevices(const []);
+    final picture = ui.profileAvatarPath;
+    ui.signedOut(message: message);
+    if (picture != null &&
+        File(picture).parent.path == dataDir.path &&
+        picture.split(Platform.pathSeparator).last.startsWith('avatar-')) {
+      unawaited(File(picture).delete().then((_) {}, onError: (Object _) {}));
+    }
+  }
+
+  /// Asks the server whether this device is still signed in, and brings a
+  /// picture chosen elsewhere. Another device may have signed it out.
+  void checkAccount() {
+    if (ui.cloudUser == null || _disposing != null) return;
+    _playOn?.wake();
+    unawaited(syncAvatar());
   }
 
   // ---- Core → UI: track changes, AutoPlay, crossfade, progress ----
@@ -1866,12 +1879,10 @@ class _DesktopCloud implements BreezeCloudActions {
 
   @override
   Future<void> signOut() async {
-    await app._playOn?.close();
-    await cloud.logout();
-    app.ui
-      ..setCloudUser(null)
-      ..forgetSyncedAvatar();
-    app.ui.setRemoteDevices(const []);
+    await cloud.leave();
+    app._signedOut();
+    // The window does not wait for the server.
+    unawaited(cloud.finishLogout());
   }
 
   @override
