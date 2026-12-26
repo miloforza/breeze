@@ -185,6 +185,8 @@ jobs:
               /opt/breeze/install-update "$1" /tmp/new.rpm
               rpm -q "breeze-desktop-$1"
             ' update "$public"
+        env:
+          GH_TOKEN: ${{ github.token }}
 
       - name: Package Flatpak
         if: runner.os == 'Linux'

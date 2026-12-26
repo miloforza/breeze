@@ -5,6 +5,23 @@ import 'package:breeze_next/ui/state/computer_updates.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+/// Build machines share an address, and GitHub soon stops answering those that
+/// ask without a name. Only its API gets to see the token.
+Dio _http() {
+  final token = Platform.environment['GH_TOKEN'] ?? '';
+  return Dio()
+    ..interceptors.add(
+      InterceptorsWrapper(
+        onRequest: (request, next) {
+          if (token.isNotEmpty && request.uri.host == 'api.github.com') {
+            request.headers['Authorization'] = 'Bearer $token';
+          }
+          next.next(request);
+        },
+      ),
+    );
+}
+
 /// A test does not close as Breeze does, so the new one waits 30 seconds.
 Future<bool> _opens() async {
   for (var i = 0; i < 90; i++) {
@@ -30,7 +47,7 @@ void main() {
       final image = File(path);
       final before = await image.length();
       final updates = DesktopUpdates(
-        http: Dio(),
+        http: _http(),
         installedVersion: '0.7.9',
         installed: Installed.appImage,
         folder: image.parent,
@@ -69,7 +86,7 @@ void main() {
       addTearDown(() => folder.delete(recursive: true));
       var closed = false;
       final updates = DesktopUpdates(
-        http: Dio(),
+        http: _http(),
         installedVersion: '0.7.9',
         installed: Installed.values.byName(package),
         folder: folder,
