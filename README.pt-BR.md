@@ -28,9 +28,9 @@ Está tudo nas [Releases do GitHub](https://github.com/miloforza/breeze/releases
 
 **Android e Android TV.** Baixe o **Breeze-Android.apk** e abra. Se pedir, permita que o navegador ou gerenciador de arquivos instale apps desconhecidos. Vai atualizar? Instale por cima do app que já existe e sua biblioteca vem junto. Desinstalar pode apagar os dados locais, então não faça isso.
 
-**Windows.** Baixe o instalador do Windows (`.exe`) e execute. Prefere sem instalar? Pegue o ZIP, extraia tudo e abra o Breeze.
+**Windows.** Baixe o instalador do Windows (`.exe`) e execute. Prefere sem instalar? Pegue o ZIP, extraia tudo e abra o Breeze. Saiu versão nova? Baixe o instalador de novo e execute por cima da antiga.
 
-**Linux.** Baixe o AppImage, marque como executável e abra. Prefere um pacote? Também tem **.deb**, **.rpm** e um arquivo **Flatpak** (o Flatpak ainda não se atualiza sozinho).
+**Linux.** Baixe o AppImage, marque como executável e abra. Prefere um pacote? Também tem **.deb**, **.rpm** e um arquivo **Flatpak**. Saiu versão nova? É só baixar de novo; sua biblioteca continua no lugar.
 
 **Steam Deck.** Baixe o mesmo AppImage no Modo Desktop, adicione à Steam como jogo não Steam e abra pelo Modo Jogo.
 

@@ -28,9 +28,9 @@ Everything lives on [GitHub Releases](https://github.com/miloforza/breeze/releas
 
 **Android and Android TV.** Download **Breeze-Android.apk** and open it. If asked, allow that browser or file manager to install unknown apps. Updating? Install over the existing app and your library comes along. Uninstalling can erase local data, so don’t.
 
-**Windows.** Download the Windows setup (`.exe`) and run it. Prefer no installer? Grab the ZIP, extract all of it and run Breeze.
+**Windows.** Download the Windows setup (`.exe`) and run it. Prefer no installer? Grab the ZIP, extract all of it and run Breeze. New version? Download the setup again and run it over the old one.
 
-**Linux.** Download the AppImage, make it executable and run it. Prefer a package? There’s also a **.deb**, an **.rpm** and a **Flatpak** file (the Flatpak doesn’t update itself yet).
+**Linux.** Download the AppImage, make it executable and run it. Prefer a package? There’s also a **.deb**, an **.rpm** and a **Flatpak** file. New version? Download it again; your library stays put.
 
 **Steam Deck.** Get the same AppImage in Desktop Mode, add it to Steam as a non-Steam game, then launch it from Game Mode.
 
