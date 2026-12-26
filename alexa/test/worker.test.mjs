@@ -17,7 +17,6 @@ before(async () => {
       {type: 'ESModule', path: 'verify.js', contents: source('verify.js')},
       {type: 'ESModule', path: 'speech.js', contents: source('speech.js')},
       {type: 'ESModule', path: 'words.js', contents: source('words.js')},
-      {type: 'ESModule', path: 'sound.js', contents: source('sound.js')},
       // The one thing the test changes: which root counts as Amazon's.
       {type: 'ESModule', path: 'roots.js', contents: `export const roots = [${JSON.stringify(signer.root)}];`},
     ],
@@ -26,7 +25,6 @@ before(async () => {
     bindings: {SKILL_ID: `amzn1.ask.skill.second,${skill}`},
     durableObjects: {HOMES: {className: 'Home', useSQLite: true}, CODES: {className: 'Codes', useSQLite: true}},
     outboundService: request => {
-      if (request.url.startsWith('https://raw.githubusercontent.com/')) return new Response('sound');
       const file = signer.serve(request.url);
       return file ? new Response(file) : new Response('', {status: 404});
     },
@@ -377,26 +375,4 @@ test('an artist or a genre starts a mix', async () => {
   // Its name, and nothing that would stop it.
   const name = await ask(intent('SongIntent'), {user});
   assert.deepEqual([spoken(name), name.directives, name.shouldEndSession], ['<speak>Esta é Song 1, de A.</speak>', undefined, true]);
-});
-
-test('the sound test plays its four sounds and leaves the queue alone', async () => {
-  const {say, event, which, token, first} = await player('sounds');
-  await event('PlaybackStarted', token(first));
-  const one = await say(play('teste de som'));
-  assert.match(spoken(one), /^<speak>Som um\. <audio src="http[^"]+\/sound\/1\.mp3"\/><\/speak>$/);
-  assert.equal(one.shouldEndSession, true);
-  const urls = [spoken(one).match(/src="([^"]+)/)[1]];
-  for (let next = one; next.directives; next = await event('PlaybackNearlyFinished', token(next))) {
-    urls.push(next.directives[0].audioItem.stream.url);
-    assert.deepEqual(await event('PlaybackStarted', token(next)), {});
-  }
-  assert.deepEqual(urls.map(url => url.split('/').at(-1)), ['1.mp3', '2.m4a', '3.m4a', '4.mp3']);
-  for (const url of urls) {
-    const file = await mf.dispatchFetch(url);
-    assert.equal(file.status, 200);
-    assert.match(file.headers.get('Content-Type'), url.endsWith('mp3') ? /^audio\/mpeg$/ : /^audio\/mp4$/);
-  }
-  assert.equal((await mf.dispatchFetch(at('/sound/x'))).status, 404);
-  assert.equal(which(await say(intent('AMAZON.ResumeIntent'))), 0);
-  assert.deepEqual(understand('teste de som do carro'), {query: 'teste de som do carro'});
 });

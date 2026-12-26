@@ -1,7 +1,6 @@
 import {Home, Codes} from './home.js';
 import {Refused, readAlexa} from './verify.js';
 import {speech} from './speech.js';
-import * as test from './sound.js';
 import {understand} from './words.js';
 
 export {Home, Codes};
@@ -15,7 +14,6 @@ export default {
     if (pathname === '/pair' && request.method === 'POST') return pair(request, env);
     if (pathname === '/forget' && request.method === 'POST') return forget(request, env);
     if (pathname === '/device' && request.headers.get('Upgrade') === 'websocket') return device(request, env);
-    if (pathname.startsWith('/sound/') && ['GET', 'HEAD'].includes(request.method)) return test.sound(pathname.slice(7));
     return new Response('Not found', {status: 404});
   },
 };
@@ -60,7 +58,7 @@ async function alexa(request, env, ctx) {
     return new Response('Bad request', {status: 400});
   }
   try {
-    return Response.json({version: '1.0', response: await answer(message, env, ctx, new URL(request.url).origin)});
+    return Response.json({version: '1.0', response: await answer(message, env, ctx)});
   } catch (error) {
     console.error('Failed:', error?.stack ?? error);
     const silent = message.request.type.startsWith('AudioPlayer.');
@@ -120,7 +118,7 @@ async function onward(request, home, ctx) {
   }
 }
 
-async function answer(message, env, ctx, origin) {
+async function answer(message, env, ctx) {
   const {request} = message;
   // The account's id for this skill. Only its hash is kept.
   const user = (message.context?.System ?? message.session).user.userId;
@@ -136,10 +134,6 @@ async function answer(message, env, ctx, origin) {
     };
     // Whether an Echo could play is only ever said here. Which song it was stays out.
     console.log('Echo:', event.kind, event.offset, event.error.replace(/https?:\S+/g, '(link)'));
-    if (test.isSound(event.token)) {
-      const next = event.kind === 'PlaybackNearlyFinished' && test.after(origin, event.token);
-      return next ? {directives: [play(next, event.token)]} : {};
-    }
     await home.report(event);
     return onward(request, home, ctx);
   }
@@ -167,10 +161,6 @@ async function answer(message, env, ctx, origin) {
   const question = text => simple ? say(text === speech.welcome ? text + speech.example : text, {ask: true})
     : say(text, {ask: true, directives: [listen]});
   if (intent === 'PairIntent' || !paired) return say(speech.code(await code()));
-  if (intent === 'SoundTest') {
-    const {ssml, song} = test.first(origin);
-    return say(ssml, {directives: [play(song)]});
-  }
   if (intent === 'SongIntent') {
     // Without a word to the player: Alexa goes on with the music by herself after speaking.
     const song = await home.named(message.context?.AudioPlayer?.token);

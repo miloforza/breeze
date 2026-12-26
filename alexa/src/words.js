@@ -24,7 +24,6 @@ const commands = [
   ['AMAZON.HelpIntent', /^(ajuda|me ajuda|socorro)$/],
   ['PairIntent', /^(conectar?|parear)( (o )?(celular|app|aplicativo|breeze))?( de novo)?$|^((eu )?(me da|qual e|preciso|quero) (d?o |d?e um |um )?|um |o )?codigo( novo| de seis digitos.*)?$/],
   ['SongIntent', /^(qual (e )?(o )?|me (diz|fala) (o )?|o )?nome d(a|essa|esta) (musica|cancao)( .*)?$|^(que|qual) (e )?(essa |esta |a )?(musica|cancao)( e)?( essa| esta)?( tocando)?$|^quem (e que )?(ta |esta )?(canta|cantando)( (essa|esta) musica| isso| agora)?$|^de quem e (essa|esta) musica$|^(o )?que (e que )?(ta|esta) tocando$/],
-  ['SoundTest', /^(teste|testar) (de |do |o )?som$/],
   ['LaunchRequest', /^(abre|abrir|abra) (a |o )?(minha vitrola|vitrola|breeze)$|^(minha )?vitrola$|^(tenta |tente |tentar )?de novo$|^(pronto|abri|ja abri)$/],
 ];
 
