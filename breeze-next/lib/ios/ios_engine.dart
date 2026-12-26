@@ -16,6 +16,10 @@ class IosAudioEngine extends MediaKitAudioEngine {
         second: simulator ? _silent() : null,
       );
 
+  /// Songs come down to YouTube's normal level, as they always did here.
+  @override
+  double get allowance => 0;
+
   static mk.Player _silent() {
     final player = mk.Player(
       configuration: const mk.PlayerConfiguration(osc: false),
