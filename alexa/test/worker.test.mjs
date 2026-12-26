@@ -22,7 +22,7 @@ before(async () => {
     ],
     compatibilityDate: '2026-12-01',
     compatibilityFlags: ['nodejs_compat'],
-    bindings: {SKILL_ID: skill},
+    bindings: {SKILL_ID: `amzn1.ask.skill.second,${skill}`},
     durableObjects: {HOMES: {className: 'Home', useSQLite: true}, CODES: {className: 'Codes', useSQLite: true}},
     outboundService: request => {
       const file = signer.serve(request.url);
@@ -186,6 +186,8 @@ test('refuses what Amazon did not sign for this skill', async () => {
   const headers = signer.sign(good);
   assert.equal((await mf.dispatchFetch(at('/alexa'), {method: 'POST', body: good.replace('"a"', '"b"'), headers})).status, 400);
   assert.equal((await send(message(play('a'), {application: 'another'}))).status, 400);
+  assert.equal((await send(message(play('a'), {application: 'amzn1.ask.skill.second'}))).status, 200);
+  assert.equal((await send(message(play('a'), {application: ''}))).status, 400);
   assert.equal((await send(message(play('a'), {at: Date.now() - 200_000}))).status, 400);
   assert.equal((await send(message(play('a'), {at: Date.now() + 200_000}))).status, 400);
   for (const chain of ['other', 'fake', 'nested']) assert.equal((await send(good, {chain})).status, 400, chain);

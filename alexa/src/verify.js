@@ -50,7 +50,7 @@ export function readChain(text, now) {
 
 /**
  * Reads a request from Alexa, or throws [Refused] when Amazon did not sign it, it is old, or it is
- * for another skill.
+ * for another skill. `skillId` may be several, with commas between them.
  */
 export async function readAlexa(request, {skillId, now = Date.now(), load = fetch}) {
   if (!skillId) throw new Refused('no skill set up');
@@ -75,6 +75,6 @@ export async function readAlexa(request, {skillId, now = Date.now(), load = fetc
   const sent = Date.parse(message.request?.timestamp);
   if (!(Math.abs(now - sent) <= tolerance)) throw new Refused('time');
   const application = (message.context?.System ?? message.session)?.application?.applicationId;
-  if (application !== skillId) throw new Refused('another skill');
+  if (!skillId.split(',').includes(application)) throw new Refused('another skill');
   return message;
 }

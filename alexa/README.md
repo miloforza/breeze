@@ -35,7 +35,7 @@ Only a real Echo can tell. Settings → Alexa in Breeze shows what the Echo answ
 
 ## Trying it
 
-- Deploy with `npm run deploy`, then `npx wrangler secret put SKILL_ID`. Without it, every request
+- Deploy with `npm run deploy`, then `npx wrangler secret put SKILL_ID` (several: with commas). Without it, every request
   is refused. It needs nothing beyond the free plan.
 - Make a custom skill in Portuguese (BR) with its own endpoint, paste `skill/pt-BR.json` into the
   JSON editor, turn on the Audio Player interface, and use `https://…workers.dev/alexa` as the
