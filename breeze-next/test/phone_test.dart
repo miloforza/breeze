@@ -16,6 +16,7 @@ import 'package:breeze_next/ui/components/phone_settings.dart';
 import 'package:breeze_next/ui/components/qr_code.dart';
 import 'package:breeze_next/ui/state/cloud_actions.dart';
 import 'package:breeze_next/ui/state/phone_actions.dart';
+import 'package:breeze_next/ui/state/phone_updates.dart';
 import 'package:breeze_next/ui/theme/opening_style.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart' hide Page;
@@ -58,11 +59,14 @@ class _Phone implements PhoneActions {
   @override
   Set<String> get missingPermissions => {'overlay'};
   @override
-  Future<AppUpdate?> checkUpdate() async => update;
+  Future<AppUpdate?> checkUpdate() async =>
+      offline ? throw StateError('offline') : update;
+  bool offline = false, broken = false;
   @override
   final ValueNotifier<UpdateStatus> updateStatus = ValueNotifier(const UpdateStatus());
   @override
-  Future<void> startUpdate(AppUpdate u) async => log.add('update ${u.version}');
+  Future<void> startUpdate(AppUpdate u) async =>
+      broken ? throw StateError('no') : log.add('update ${u.version}');
   @override
   Future<void> cancelUpdate() async {
     log.add('cancel');
@@ -1515,6 +1519,111 @@ void main() {
       final found = (await all.check(700))!;
       expect((found.version, found.code, found.bytes), ('0.7.1', 701, 20));
       expect(found.url, endsWith('/v0.7.1/Breeze-Android.apk'));
+    });
+  });
+
+  group('Updates found by themselves', () {
+    const newer = AppUpdate(version: '0.7.0-beta.2', url: 'u', sha256: 's');
+    late _Phone phone;
+    late Json? said;
+    late DateTime clock;
+    PhoneUpdates make() => PhoneUpdates(
+      phone: phone,
+      remembered: () => said,
+      remember: (v) => said = v,
+      now: () => clock,
+    );
+    setUp(() {
+      phone = _Phone();
+      said = null;
+      clock = DateTime(2026, 12, 26);
+    });
+
+    test('looks when Breeze opens, but not at every return', () async {
+      final updates = make();
+      await updates.look();
+      expect(updates.noticed, isFalse);
+      phone.update = newer;
+      await updates.look();
+      expect(updates.found, isNull);
+      clock = clock.add(PhoneUpdates.often);
+      await updates.look();
+      expect((updates.noticed, updates.version), (true, '0.7.0-beta.2'));
+      updates.dispose();
+    });
+
+    test('without a connection the next return tries again', () async {
+      phone.offline = true;
+      final updates = make();
+      await updates.look();
+      expect(updates.noticed, isFalse);
+      phone
+        ..offline = false
+        ..update = newer;
+      await updates.look();
+      expect(updates.noticed, isTrue);
+      updates.dispose();
+    });
+
+    test('"Later" lasts a week, also after a restart, for that version', () async {
+      phone.update = newer;
+      final first = make();
+      await first.look();
+      first.later();
+      expect(first.noticed, isFalse);
+      first.dispose();
+      final again = make();
+      await again.look();
+      expect(again.noticed, isFalse);
+      clock = clock.add(const Duration(days: 7));
+      expect(again.noticed, isTrue);
+      again.later();
+      phone.update = const AppUpdate(version: '0.7.0-beta.3', url: 'u', sha256: 's');
+      clock = clock.add(PhoneUpdates.often);
+      await again.look();
+      expect(again.noticed, isTrue);
+      again.dispose();
+    });
+
+    test('a download that cannot start says so', () async {
+      phone
+        ..update = newer
+        ..broken = true;
+      final updates = make();
+      await updates.look();
+      await updates.update();
+      expect((updates.phase, updates.noticed), (UpdatePhase.failed, true));
+      phone.broken = false;
+      await updates.update();
+      expect(phone.log, ['update 0.7.0-beta.2']);
+      expect(updates.phase, UpdatePhase.idle);
+      updates.dispose();
+    });
+
+    testWidgets('the prompt downloads, installs and goes away', (tester) async {
+      final (ui, app) = await phoneApp(tester);
+      phone = app..update = newer;
+      final updates = ui.phoneUpdates = make();
+      ui.setRoute(BreezeRoute.library);
+      await tester.pumpAndSettle();
+      expect(key('update-notice'), findsNothing);
+      await updates.look();
+      await tester.pumpAndSettle();
+      expect(find.text('Breeze Beta 0.7.0-beta.2 is available.'), findsOneWidget);
+      await tester.tap(find.text('Update now'));
+      await tester.pumpAndSettle();
+      expect(phone.log, ['update 0.7.0-beta.2']);
+      phone.updateStatus.value = const UpdateStatus(UpdatePhase.downloading, '0.7.0-beta.2', .42);
+      await tester.pumpAndSettle();
+      expect(find.text('Downloading update… 42%'), findsOneWidget);
+      phone.updateStatus.value = const UpdateStatus(UpdatePhase.ready, '0.7.0-beta.2', 1);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Install update'));
+      await tester.pumpAndSettle();
+      expect(phone.log.last, 'install');
+      await tester.tap(key('update-later'));
+      await tester.pumpAndSettle();
+      expect(key('update-notice'), findsNothing);
     });
   });
 

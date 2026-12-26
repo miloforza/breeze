@@ -35,6 +35,7 @@ import 'cloud_actions.dart';
 import 'computer_updates.dart';
 import 'extras.dart';
 import 'phone_actions.dart';
+import 'phone_updates.dart';
 import 'look_state.dart';
 import 'radio_state.dart';
 import 'remote_playback.dart';
@@ -373,6 +374,9 @@ class BreezeUiController extends ChangeNotifier
 
   /// Windows and Linux; a phone finds its updates through [phone].
   ComputerUpdates? updates;
+
+  /// Android and Android TV: looks for updates by itself.
+  PhoneUpdates? phoneUpdates;
 
   /// Android TV: the TV layout with a remote control. Set before the first
   /// frame and never changed.

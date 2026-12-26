@@ -2,8 +2,12 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../components/artwork_box.dart';
+import '../components/update_notice.dart'
+    show phoneUpdateAction, phoneUpdateText;
 import '../i18n/i18n.dart';
 import '../state/breeze_scope.dart';
+import '../state/phone_actions.dart';
+import '../state/phone_updates.dart';
 import '../state/ui_controller.dart';
 import '../theme/breeze_brand.dart';
 import '../theme/glass_backdrop.dart';
@@ -38,7 +42,10 @@ class TvChoice {
   final String? subtitle;
   final List<({String id, String label, bool selected, VoidCallback run})>
   options;
-  const TvChoice(this.title, this.options, {this.subtitle});
+
+  /// Back closed it with nothing chosen.
+  final VoidCallback? onBack;
+  const TvChoice(this.title, this.options, {this.subtitle, this.onBack});
 }
 
 /// Breeze on a television: a rail on the left, pages with large covers, Now
@@ -130,6 +137,11 @@ class BreezeTvShellState extends State<BreezeTvShell> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     _ui = BreezeScope.of(context);
+    if (_updates != _ui.phoneUpdates) {
+      _updates?.removeListener(_offerUpdate);
+      _updates = _ui.phoneUpdates?..addListener(_offerUpdate);
+    }
+    _offerUpdate();
     if (!_ui.bigPlayerOpen) {
       fullPlayer.value = false;
       _idle?.cancel();
@@ -142,6 +154,7 @@ class BreezeTvShellState extends State<BreezeTvShell> {
 
   @override
   void dispose() {
+    _updates?.removeListener(_offerUpdate);
     FocusManager.instance.removeListener(_focusMoved);
     HardwareKeyboard.instance.removeHandler(_anyKey);
     _idle?.cancel();
@@ -258,6 +271,61 @@ class BreezeTvShellState extends State<BreezeTvShell> {
     _guard();
   }
 
+  // ---- Updates ----
+  PhoneUpdates? _updates;
+
+  /// What was asked last, so that nothing is asked twice.
+  (UpdatePhase, String)? _asked;
+
+  /// Asks about a newer Breeze, once nothing else is open and nobody types.
+  void _offerUpdate() {
+    // Whatever comes of a download is news again.
+    if (_updates?.running ?? false) _asked = null;
+    if (!_mayAsk) return;
+    // The shell may be building right now.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_mayAsk) return;
+      final updates = _updates!, action = phoneUpdateAction(updates);
+      _asked = (updates.phase, updates.version);
+      choose(
+        TvChoice(phoneUpdateText(updates), [
+          (
+            id: 'update',
+            label: action.label,
+            selected: true,
+            run: () {
+              final downloads = updates.phase != UpdatePhase.ready;
+              action.run();
+              if (downloads) {
+                _ui.showToast(
+                  t('You can leave Breeze. The download continues.'),
+                );
+              }
+            },
+          ),
+          (id: 'later', label: t('Later'), selected: false, run: updates.later),
+        ], onBack: updates.later),
+      );
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
+  }
+
+  bool get _mayAsk {
+    final updates = _updates;
+    return updates != null &&
+        updates.noticed &&
+        !updates.running &&
+        _asked != (updates.phase, updates.version) &&
+        _choice == null &&
+        !_sheetOpen &&
+        !_ui.bigPlayerOpen &&
+        _ui.opening == null &&
+        _ui.lookScope == null &&
+        _route != BreezeRoute.search &&
+        // There the update has a row of its own.
+        _route != BreezeRoute.settings;
+  }
+
   // ---- Keys ----
   static const _step = Duration(seconds: 10);
 
@@ -333,8 +401,9 @@ class BreezeTvShellState extends State<BreezeTvShell> {
   bool back() {
     if (_ui.closeLook()) return true;
     if (TvField.leave()) return true;
-    if (_choice != null) {
+    if (_choice case final choice?) {
       closeChoice();
+      choice.onBack?.call();
       return true;
     }
     if (!_sheetOpen && _ui.bigPlayerOpen && fullPlayer.value) {

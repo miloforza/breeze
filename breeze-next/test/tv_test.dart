@@ -4,6 +4,7 @@ import 'package:breeze_next/breeze_next.dart';
 import 'package:breeze_next/ui/components/qr_code.dart';
 import 'package:breeze_next/ui/state/cloud_actions.dart';
 import 'package:breeze_next/ui/state/phone_actions.dart';
+import 'package:breeze_next/ui/state/phone_updates.dart';
 import 'package:breeze_next/ui/state/radio_state.dart';
 import 'package:breeze_next/ui/tv/tv_focus.dart';
 import 'package:dio/dio.dart' show Dio;
@@ -27,6 +28,18 @@ class _Phone implements PhoneActions {
   final ValueNotifier<UpdateStatus> updateStatus = ValueNotifier(
     const UpdateStatus(),
   );
+  AppUpdate? update;
+  final log = <String>[];
+  @override
+  Future<AppUpdate?> checkUpdate() async => update;
+  @override
+  Future<void> startUpdate(AppUpdate u) async {
+    log.add('update ${u.version}');
+    updateStatus.value = UpdateStatus(UpdatePhase.downloading, u.version);
+  }
+
+  @override
+  Future<void> installUpdate() async => log.add('install');
   @override
   dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
 }
@@ -236,6 +249,49 @@ void main() {
     await tester.rest();
     expect(key('breeze-tv-shell'), findsNothing);
     await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('a newer Breeze is offered in a panel, once', (tester) async {
+    Json? said;
+    late PhoneUpdates updates;
+    final (ui, phone) = await tv(
+      tester,
+      before: (ui) => updates = ui.phoneUpdates = PhoneUpdates(
+        phone: ui.phone!,
+        remembered: () => said,
+        remember: (v) => said = v,
+      ),
+    );
+    final before = focused();
+    expect(key('tv-choice'), findsNothing);
+    phone.update = const AppUpdate(version: '0.9.0', url: 'u', sha256: 's');
+    // Not over what is being watched.
+    ui.openBigPlayer();
+    await tester.rest();
+    await updates.look();
+    await tester.rest();
+    expect(key('tv-choice'), findsNothing);
+    ui.closeBigPlayer();
+    await tester.rest();
+    expect(find.text('Breeze Beta 0.9.0 is available.'), findsOneWidget);
+    expect(focused(), 'tv-option-update');
+    await tester.send(ok);
+    expect(phone.log, ['update 0.9.0']);
+    expect(key('tv-choice'), findsNothing);
+    expect(focused(), before);
+
+    // Android's installer was closed: Breeze asks once more, Back is "Later".
+    phone.updateStatus.value = const UpdateStatus(UpdatePhase.ready, '0.9.0');
+    await tester.rest();
+    expect(find.text('Breeze Beta 0.9.0 is ready to install.'), findsOneWidget);
+    await tester.back();
+    expect(key('tv-choice'), findsNothing);
+    expect(said?['version'], '0.9.0');
+    ui.showToast('Something else');
+    await tester.rest();
+    expect(key('tv-choice'), findsNothing);
+    expect(phone.background, 0);
+    await tester.pump(const Duration(seconds: 10));
   });
 
   testWidgets('Home: rows, the rail and pages with the arrows', (tester) async {

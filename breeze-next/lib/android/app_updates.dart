@@ -58,10 +58,13 @@ class AppUpdates {
           size is! int ||
           info['versionName'] != version ||
           !beta && info['packageName'] != 'app.melo.music.next' ||
-          !RegExp(r'^[a-f0-9]{64}$').hasMatch(hash) ||
-          code <= newestCode) {
+          !RegExp(r'^[a-f0-9]{64}$').hasMatch(hash)) {
         continue;
       }
+      // GitHub lists the newest first and codes only grow, so the rest is
+      // older still: nothing more to ask for.
+      if (code <= installedCode) break;
+      if (code <= newestCode) continue;
       newestCode = code;
       newest = AppUpdate(
         version: version,
