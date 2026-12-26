@@ -155,12 +155,19 @@ class AlexaLink extends ChangeNotifier {
   /// The skill stops waiting a little later than this.
   final Duration patience;
   final AlexaKeeper? keeper;
+
+  /// How often the line is tried, and how long an answer may take. The answer
+  /// comes from the skill itself: Cloudflare's edge can go on answering the
+  /// WebSocket's own pings after the skill has lost this phone.
+  final Duration pulse, grace;
   AlexaLink({
     required this.server,
     required this.vault,
     required this.find,
     this.patience = const Duration(seconds: 6),
     this.keeper,
+    this.pulse = const Duration(seconds: 10),
+    this.grace = const Duration(seconds: 5),
   });
 
   static const _key = 'alexa';
@@ -181,7 +188,8 @@ class AlexaLink extends ChangeNotifier {
   String? _token;
   SocketSession? _socket;
   StreamSubscription<Json>? _messages;
-  Timer? _retry;
+  Timer? _retry, _pulse;
+  final _opening = Stopwatch();
   Duration _wait = _firstWait;
 
   /// Counts the connections asked for: only the newest one is kept.
@@ -193,18 +201,17 @@ class AlexaLink extends ChangeNotifier {
     if (_token != null) await _open();
   }
 
-  /// Back from the background: connects now, not after the next wait.
+  /// Back from the background, or the network is back: a line that looks open
+  /// may be long dead, so tries it now, and connects now if there is none.
   void wake() {
-    if (_token == null || _socket != null || _phase == AlexaPhase.replaced) {
+    if (_token == null || _phase == AlexaPhase.replaced) return;
+    if (_socket != null) return _beat();
+    // An attempt that has only just begun needs no second one.
+    if (_opening.isRunning && _opening.elapsed < const Duration(seconds: 3)) {
       return;
     }
     _wait = _firstWait;
     unawaited(_open());
-  }
-
-  /// The network is back. Leaves an attempt that is under way alone.
-  void online() {
-    if (_retry?.isActive ?? false) wake();
   }
 
   /// Takes the code Alexa said. Throws [AlexaRefusedCode] when it is no good.
@@ -245,6 +252,9 @@ class AlexaLink extends ChangeNotifier {
     _close();
     final turn = _turn;
     _set(AlexaPhase.connecting);
+    _opening
+      ..reset()
+      ..start();
     final SocketSession socket;
     try {
       socket = await SocketSession.connect(
@@ -259,8 +269,17 @@ class AlexaLink extends ChangeNotifier {
       return;
     }
     if (turn != _turn) return socket.close();
+    _opening.stop();
     _socket = socket;
-    _wait = _firstWait;
+    socket.onPlain = (text) {
+      if (text != 'pong' || turn != _turn) return;
+      _pulse?.cancel();
+      _pulse = Timer(pulse, _beat);
+      _wait = _firstWait;
+      if (_phase == AlexaPhase.ready) return;
+      _set(AlexaPhase.ready);
+      _note('connected');
+    };
     _messages = socket.messages.listen(
       (message) => _onMessage(socket, message),
       onError: (Object _) {},
@@ -273,8 +292,25 @@ class AlexaLink extends ChangeNotifier {
         _again();
       },
     );
-    _set(AlexaPhase.ready);
-    _note('connected');
+    _beat();
+  }
+
+  /// Asks the skill for a sign of life. Without one the line is dead, whatever
+  /// the socket says, and is replaced right away.
+  void _beat() {
+    try {
+      _socket?.sendPlain('ping');
+    } catch (_) {
+      // Closing already; the timer settles it.
+    }
+    _pulse?.cancel();
+    _pulse = Timer(grace, () {
+      _note('connection dead · no answer');
+      _close();
+      // Waits only when that has just been tried.
+      if (_phase == AlexaPhase.ready) return unawaited(_open());
+      _again();
+    });
   }
 
   void _again() {
@@ -288,6 +324,7 @@ class AlexaLink extends ChangeNotifier {
   void _close() {
     _turn++;
     _retry?.cancel();
+    _pulse?.cancel();
     unawaited(_messages?.cancel());
     _messages = null;
     unawaited(_socket?.close());

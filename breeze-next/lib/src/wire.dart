@@ -124,11 +124,16 @@ class SocketSession {
     try {
       return [if (raw is String) decodeMessage(raw)];
     } on FormatException {
+      onPlain?.call('$raw');
       return const [];
     }
   });
 
+  /// Told about text that is no message, such as `pong`.
+  void Function(String text)? onPlain;
+
   int? get closeCode => _channel.closeCode;
+  void sendPlain(String text) => _channel.sink.add(text);
   void send(Json data) => _channel.sink.add(jsonEncode(data));
   Future<void> close() async {
     // The answer never comes once nobody listens to [messages] any more, or

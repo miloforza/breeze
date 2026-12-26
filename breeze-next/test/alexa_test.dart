@@ -14,6 +14,9 @@ class Skill {
   final sockets = <WebSocket>[];
   final got = StreamController<Json>.broadcast();
   final tokens = <String?>[];
+
+  /// The skill lost this phone, while the socket itself still seems fine.
+  bool deaf = false;
   Skill(this.server);
   Uri get address => Uri.parse('http://127.0.0.1:${server.port}');
 
@@ -29,7 +32,10 @@ class Skill {
       skill.tokens.add(r.headers.value('authorization'));
       final socket = await WebSocketTransformer.upgrade(r);
       skill.sockets.add(socket);
-      socket.listen((m) => skill.got.add(decodeObject('$m')));
+      socket.listen((m) {
+        if (m != 'ping') return skill.got.add(decodeObject('$m'));
+        if (!skill.deaf) socket.add('pong');
+      });
     });
     return skill;
   }
@@ -108,7 +114,7 @@ void main() {
     expect(link.phase, AlexaPhase.unpaired);
     await expectLater(link.pair('000000'), throwsA(isA<AlexaRefusedCode>()));
     await link.pair('123 456');
-    expect(link.phase, AlexaPhase.ready);
+    await until(() => link.phase == AlexaPhase.ready);
     expect(skill.tokens, ['Bearer home.secret']);
     expect(vault.values['alexa'], 'home.secret');
 
@@ -139,10 +145,12 @@ void main() {
     await until(() => link.phase == AlexaPhase.connecting);
     expect(link.notes.first, contains('1011'));
     expect(link.paired, isTrue);
-    link.online();
+    link.wake();
+    // Android often says so twice.
+    link.wake();
     await until(() => link.phase == AlexaPhase.ready);
-    // The network says "online" often: a line that works is left alone.
-    link.online();
+    link.wake();
+    await Future<void>.delayed(const Duration(milliseconds: 50));
     expect(link.phase, AlexaPhase.ready);
     expect(skill.sockets, hasLength(2));
     await skill.sockets.last.close(4001);
@@ -152,6 +160,32 @@ void main() {
     expect(link.phase, AlexaPhase.replaced);
     await link.forget();
     expect(vault.values['alexa'], isNull);
+  });
+
+  test('a line only the socket believes in is replaced', () async {
+    final skill = await Skill.start();
+    final link = AlexaLink(
+      server: skill.address,
+      vault: Vault(),
+      find: (_, _) async => null,
+      pulse: const Duration(milliseconds: 100),
+      grace: const Duration(milliseconds: 100),
+    );
+    addTearDown(() async {
+      link.dispose();
+      await skill.server.close(force: true);
+    });
+    await link.pair('123456');
+    await until(() => link.phase == AlexaPhase.ready);
+    // A working line stays.
+    await Future<void>.delayed(const Duration(milliseconds: 500));
+    expect(skill.sockets, hasLength(1));
+    skill.deaf = true;
+    await until(() => skill.sockets.length == 2);
+    // Never "ready" without an answer from the skill itself.
+    expect(link.phase, AlexaPhase.connecting);
+    skill.deaf = false;
+    await until(() => link.phase == AlexaPhase.ready);
   });
 
   test('a search that takes too long still gets an answer', () async {

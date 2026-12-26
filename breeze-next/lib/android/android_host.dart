@@ -291,7 +291,7 @@ class AndroidHost implements BreezeHost, PhoneActions {
     if (app.ui.alexa case final alexa?) {
       final before = _online;
       _online = (await _map('network'))['connected'] == true;
-      if (_online && !before) alexa.online();
+      if (_online && !before) alexa.wake();
     }
     if (!app.downloads.busy) return;
     if (await downloadGate(wifiOnly: app.ui.wifiOnlyDownloads) !=
