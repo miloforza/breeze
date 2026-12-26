@@ -8,6 +8,8 @@ import '../../src/lyrics.dart';
 import '../../src/models.dart';
 import '../../src/playback.dart' show AudioStats;
 import '../../src/playlist_folders.dart';
+import '../../src/quran.dart';
+import '../../src/quran_text.dart';
 import '../../src/replay.dart';
 import '../../src/romanize.dart' show LyricExtras;
 import '../../src/scrobble.dart';
@@ -100,6 +102,69 @@ mixin BreezeExtras on ChangeNotifier {
             notifyListeners();
           }),
     );
+  }
+
+  // ---- Reading the Quran ----
+  bool _quranArabic = true, _quranRomanized = true, _quranTranslated = true;
+  bool _quranFollowRomanized = false;
+  final _quranSurahs = <String, int>{};
+
+  /// Host: finds the text of a surah.
+  QuranClient? quran;
+
+  /// The three lines of a verse. They have switches of their own, apart from
+  /// those for lyrics. The Arabic comes back when the last one is turned off.
+  bool get quranArabic => _quranArabic;
+  bool get quranRomanized => _quranRomanized;
+
+  /// The page moves with the romanized line instead of the Arabic.
+  bool get quranFollowRomanized => _quranFollowRomanized;
+  void setQuranFollowRomanized(bool value) {
+    _quranFollowRomanized = value;
+    saveExtras();
+  }
+
+  bool get quranTranslated => _quranTranslated;
+
+  void setQuranArabic(bool value) {
+    _quranArabic = value;
+    _readSomething();
+  }
+
+  void _readSomething() {
+    if (!_quranRomanized && !_quranTranslated) _quranArabic = true;
+    saveExtras();
+  }
+
+  void setQuranRomanized(bool value) {
+    _quranRomanized = value;
+    _readSomething();
+  }
+
+  void setQuranTranslated(bool value) {
+    _quranTranslated = value;
+    _readSomething();
+  }
+
+  /// The surah [track] recites. A video does not say so itself: it is the one
+  /// it was found under, or the one picked by the listener.
+  Surah? surahOf(Track track) {
+    final number = track.recitation?.surah ?? _quranSurahs[track.id];
+    return number == null || track.kind != 'quran' ? null : surahs[number - 1];
+  }
+
+  /// Remembers which surah each of [tracks] belongs to; a choice made by hand
+  /// is only changed by hand.
+  void setSurahOf(Iterable<Track> tracks, Surah surah, {bool picked = false}) {
+    for (final t in tracks) {
+      if (t.recitation != null) continue;
+      if (picked) _quranSurahs.remove(t.id);
+      _quranSurahs.putIfAbsent(t.id, () => surah.number);
+    }
+    while (_quranSurahs.length > 400) {
+      _quranSurahs.remove(_quranSurahs.keys.first);
+    }
+    saveExtras();
   }
 
   // ---- Skipping and blocking ----
@@ -328,6 +393,11 @@ mixin BreezeExtras on ChangeNotifier {
     'lyricPeek': _lyricPeek,
     'romanizeLyrics': _romanizeLyrics,
     'translateLyrics': _translateLyrics,
+    'quranArabic': _quranArabic,
+    'quranRomanized': _quranRomanized,
+    'quranFollowRomanized': _quranFollowRomanized,
+    'quranTranslated': _quranTranslated,
+    'quranSurahs': {..._quranSurahs},
     'skipSegments': _skipSegments,
     'skipMore': _skipMore,
     'blockAi': _blockAi,
@@ -347,6 +417,16 @@ mixin BreezeExtras on ChangeNotifier {
     _lyricPeek = s['lyricPeek'] != false;
     _romanizeLyrics = s['romanizeLyrics'] == true;
     _translateLyrics = s['translateLyrics'] == true;
+    _quranArabic = s['quranArabic'] != false;
+    _quranRomanized = s['quranRomanized'] != false;
+    _quranFollowRomanized = s['quranFollowRomanized'] == true;
+    _quranTranslated = s['quranTranslated'] != false;
+    _quranSurahs
+      ..clear()
+      ..addAll({
+        for (final e in object(s['quranSurahs']).entries)
+          if (e.value case final int n when n >= 1 && n <= 114) e.key: n,
+      });
     _skipSegments = s['skipSegments'] != false;
     _skipMore = s['skipMore'] == true;
     _blockAi = s['blockAi'] == true;

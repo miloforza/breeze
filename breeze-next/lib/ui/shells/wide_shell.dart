@@ -607,7 +607,7 @@ class _DesktopRightPanelState extends State<_DesktopRightPanel> {
                   tabs: [
                     (RightPanelTab.player, t('Player'), 'right-tab-player'),
                     (RightPanelTab.queue, t('Queue'), 'right-tab-queue'),
-                    (RightPanelTab.lyrics, t('Lyrics'), 'right-tab-lyrics'),
+                    (RightPanelTab.lyrics, ui.wordsLabel, 'right-tab-lyrics'),
                   ],
                   selected: ui.rightTab,
                   onSelected: ui.setRightTab,
@@ -685,7 +685,7 @@ class _DesktopRightPanelState extends State<_DesktopRightPanel> {
                                             ),
                                             const SizedBox(width: 5),
                                             Text(
-                                              t('Lyrics'),
+                                              ui.wordsLabel,
                                               style: TextStyle(
                                                 color: palette.ink,
                                                 fontSize: 12,

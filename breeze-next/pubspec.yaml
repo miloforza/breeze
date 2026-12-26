@@ -44,6 +44,12 @@ flutter:
     - assets/genres/
     - assets/pack.bin
     - assets/icons/
+    - assets/quran/quran-uthmani.txt
+    - assets/quran/AmiriQuran-OFL.txt
+  fonts:
+    - family: Amiri Quran
+      fonts:
+        - asset: assets/quran/AmiriQuran.ttf
   shaders:
     - shaders/liquid_glass.frag
     - shaders/glass_lens.frag

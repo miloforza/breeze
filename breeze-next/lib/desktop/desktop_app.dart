@@ -9,6 +9,7 @@ import 'package:dio/dio.dart';
 import 'package:drift/drift.dart' show QueryExecutor;
 import 'package:drift/native.dart';
 import 'package:flutter/painting.dart' show FileImage;
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:media_kit/media_kit.dart' as mk;
 import 'package:riverpod/riverpod.dart';
 import 'package:sqlite3/open.dart';
@@ -27,6 +28,7 @@ import '../src/podcasts.dart';
 import '../src/profile.dart';
 import '../src/providers.dart';
 import '../src/queue.dart';
+import '../src/quran_text.dart';
 import '../src/region.dart';
 import '../src/server_address.dart';
 import '../src/search.dart';
@@ -254,6 +256,21 @@ class DesktopBreeze {
         if (entry.status == DownloadStatus.complete || removed) {
           _offlineArtwork(offline, entry.track, removed: removed);
         }
+        // The words and their times belong to a recitation kept offline.
+        if (entry.status == DownloadStatus.complete && !removed) {
+          final surah = ui.surahOf(entry.track);
+          if (surah != null) {
+            unawaited(
+              ui.quran
+                  ?.keep(
+                    surah,
+                    currentLanguage,
+                    code: entry.track.recitation?.code,
+                  )
+                  .catchError((Object _) {}),
+            );
+          }
+        }
       },
     );
     const keyring = SystemKeyring();
@@ -446,6 +463,14 @@ class DesktopBreeze {
   // ---- Hooks: UI → core ----
   void _wireHooks() {
     ui
+      ..quran = QuranClient(
+        http,
+        Directory('${dataDir.path}${Platform.pathSeparator}quran'),
+        () => rootBundle.loadString(
+          'assets/quran/quran-uthmani.txt',
+          cache: false,
+        ),
+      )
       ..onCatalogSearch = _search
       ..onSearchMore = _searchMore
       ..onSearchFilter = _searchFilter
@@ -1259,8 +1284,13 @@ class DesktopBreeze {
     ui.setLyrics(null);
   }
 
-  /// The queue entry whose lyrics were asked for again by its played length.
-  String? _remeasured;
+  /// The queue entry whose lyrics were asked for again by its played length,
+  /// that length, and how often. The first length a player tells may be wrong.
+  ({String? id, int length, int times}) _remeasured = (
+    id: null,
+    length: 0,
+    times: 0,
+  );
 
   /// [length], in seconds, is what the player measured, where that differs
   /// from what the catalogue said.
@@ -1431,6 +1461,83 @@ class DesktopBreeze {
   Future<List<Track>> _radio(Track seed) async =>
       extras.allowed(await catalog.radio(seed));
 
+  /// How many songs were skipped since one last played.
+  int _skippedInARow = 0;
+
+  /// Whether there is a connection at all. Replaced in tests.
+  Future<bool> Function() online = () async {
+    try {
+      final socket = await Socket.connect(
+        'www.youtube.com',
+        443,
+        timeout: const Duration(seconds: 4),
+      );
+      socket.destroy();
+      return true;
+    } catch (_) {
+      return false;
+    }
+  };
+
+  /// [state]'s song could not be played: goes on with the next one, so nobody
+  /// has to pick up the phone on the road. Without a connection, or after
+  /// several in a row, only a downloaded one is worth trying. Not in a room,
+  /// where everyone hears the same, and never away from a radio station.
+  Future<void> _couldNotPlay(PlaybackState state) async {
+    final track = state.track!, error = state.error;
+    final connected = error is NotPlayable || await online();
+    // Something else was started meanwhile.
+    if (_disposing != null || !identical(state, player.state)) return;
+    final tl = container.read(queueProvider), at = tl.current;
+    if (at?.track.id != track.id || track.live) return;
+    final inRoom = _together != null;
+    final ahead = [
+      ...tl.upcoming,
+      if (ui.localRepeatMode == BreezeRepeatMode.all)
+        ...tl.entries.take(tl.index),
+    ];
+    final next = inRoom
+        ? null
+        // Another surah is no stand-in for the one that was chosen.
+        : connected && track.recitation != null
+        ? null
+        : connected && _skippedInARow < 5
+        ? ahead.firstOrNull
+        : ahead.where((e) => ui.isAvailableOffline(e.track.id)).firstOrNull;
+    final forGood = error is NotPlayable && !error.forNow;
+    final title = {'title': track.title};
+    ui.showToast(
+      next == null
+          ? !connected
+                ? t('No connection. Try again when you are back online.')
+                : forGood
+                ? t(
+                    'YouTube doesn’t let Breeze play this one. Try another version.',
+                  )
+                : t('This could not be played right now. Try again later.')
+          : !connected
+          ? t('No connection. Playing your next download.')
+          : forGood
+          ? t('Skipped {title}. YouTube doesn’t let Breeze play it.', title)
+          : t('Skipped {title}. It could not be played right now.', title),
+      stays: const Duration(seconds: 6),
+      action: inRoom
+          ? null
+          : (
+              label: t('Try again'),
+              run: () {
+                final queue = container.read(queueProvider);
+                if (queue.entries.any((e) => e.queueId == at!.queueId)) {
+                  unawaited(ui.selectQueueEntry(at!.queueId));
+                }
+              },
+            ),
+    );
+    if (next == null) return;
+    _skippedInARow++;
+    await container.read(queueProvider.notifier).select(next.queueId);
+  }
+
   void _onPlayback(PlaybackState state) {
     _listening.observe(state);
     final track = state.track;
@@ -1438,18 +1545,29 @@ class DesktopBreeze {
     extras.onPlayback(state, tl);
     if (track == null) return;
     if (state.phase == Phase.playing) ui.offerGlassHint();
+    if (state.phase == Phase.playing) _skippedInARow = 0;
+    if (state.phase == Phase.failed && state.error != null) {
+      unawaited(_couldNotPlay(state));
+    }
     // Lyrics are matched by length, so a song listed without one, or with
     // another edition's, is looked up again once the player has measured it.
     final length = state.duration.inSeconds;
+    final asked = _remeasured.id == tl.current?.queueId ? _remeasured : null;
     if (track.kind == 'music' &&
+        // The song before may still report after the queue has moved on.
+        track.id == tl.current?.track.id &&
         ui.remote == null &&
         state.phase == Phase.playing &&
         length > 0 &&
-        (length - track.duration).abs() > 3 &&
+        (length - (asked?.length ?? track.duration)).abs() > 3 &&
         // Some players report double the length of certain streams.
         (track.duration <= 0 || length < track.duration * 1.8) &&
-        _remeasured != tl.current?.queueId) {
-      _remeasured = tl.current?.queueId;
+        (asked?.times ?? 0) < 3) {
+      _remeasured = (
+        id: tl.current?.queueId,
+        length: length,
+        times: (asked?.times ?? 0) + 1,
+      );
       _findLyrics(track, length: length);
     }
     // A queue saved from last time changes nothing when it starts playing.

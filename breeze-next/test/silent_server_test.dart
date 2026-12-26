@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'package:breeze_next/src/playback.dart' show NotPlayable;
 import 'package:breeze_next/src/youtube_extractor.dart';
 import 'package:dio/dio.dart' show CancelToken;
 import 'package:flutter_test/flutter_test.dart';
@@ -47,8 +48,9 @@ class _Request implements HttpClientRequest {
 /// YouTube answers; its audio server answers with [audio], or never.
 class _YouTube implements HttpClient {
   final int? Function(int probe) audio;
+  final List<String> status;
   int probes = 0, lookups = 0;
-  _YouTube(this.audio);
+  _YouTube(this.audio, {this.status = const ['OK']});
   @override
   Future<HttpClientRequest> postUrl(Uri url) async {
     if (url.path.endsWith('visitor_id')) {
@@ -64,7 +66,7 @@ class _YouTube implements HttpClient {
         _Response(
           200,
           jsonEncode({
-            'playabilityStatus': {'status': 'OK'},
+            'playabilityStatus': {'status': status[lookups % status.length]},
             'streamingData': {
               'adaptiveFormats': [
                 {
@@ -118,6 +120,34 @@ void main() {
       throwsStateError,
     );
     expect(web.probes, 4);
+  });
+
+  test('only a firm no from every client means not playable', () async {
+    Future<List<Object?>> look(List<String> status) => InnerTubeExtractor(
+      _YouTube((_) => 206, status: status),
+      soon,
+    ).call(id, CancelToken());
+    await expectLater(look(['UNPLAYABLE']), throwsA(isA<NotPlayable>()));
+    // This one passes by itself: asking again later helps.
+    await expectLater(
+      look(['LOGIN_REQUIRED']),
+      throwsA(isA<NotPlayable>().having((e) => e.forNow, 'forNow', isTrue)),
+    );
+    // What another way of asking still finds is played.
+    Future<List<Map<String, Object?>>> no(String _, CancelToken _) async =>
+        throw const NotPlayable('no');
+    final found = await FallbackExtractor([
+      (name: 'a', extract: no),
+      (name: 'b', extract: (_, _) async => [{'url': 'b'}]),
+    ]).call(id, CancelToken());
+    expect(found.single['url'], 'b');
+    await expectLater(
+      FallbackExtractor([
+        (name: 'a', extract: no),
+        (name: 'b', extract: (_, _) async => throw StateError('nothing')),
+      ]).call(id, CancelToken()),
+      throwsA(isA<NotPlayable>()),
+    );
   });
 
   test('a song that was skipped meanwhile stays cancelled', () async {

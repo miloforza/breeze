@@ -135,6 +135,9 @@ class TvIconButton extends StatelessWidget {
   final String label;
   final VoidCallback onSelect;
   final bool on, filled;
+
+  /// Without the disc behind it until it has the focus, as in the player.
+  final bool bare;
   final Color? color;
   final double size;
   final String tag;
@@ -145,6 +148,7 @@ class TvIconButton extends StatelessWidget {
     required this.onSelect,
     this.on = false,
     this.filled = false,
+    this.bare = false,
     this.color,
     this.size = 46,
     this.tag = '',
@@ -168,11 +172,17 @@ class TvIconButton extends StatelessWidget {
           shape: BoxShape.circle,
           color: filled
               ? palette.accent
-              : palette.ink.withValues(alpha: on ? 0.20 : 0.10),
+              : palette.ink.withValues(
+                  alpha: bare && !focused
+                      ? 0
+                      : on
+                      ? 0.20
+                      : 0.10,
+                ),
         ),
         child: Icon(
           icon,
-          size: size * 0.5,
+          size: size * (bare ? 0.6 : 0.5),
           color: filled
               ? palette.accentInk
               : color ?? (on ? palette.accent : palette.ink),

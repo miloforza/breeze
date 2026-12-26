@@ -242,6 +242,7 @@ class TvQuran extends StatefulWidget {
 
 class _TvQuranState extends State<TvQuran> with _Finder {
   Surah? _surah;
+  Reciter? _first;
   BreezeTvShellState? _shell;
 
   @override
@@ -260,11 +261,13 @@ class _TvQuranState extends State<TvQuran> with _Finder {
     final browse = ui.onBrowseMode;
     if (browse == null) return;
     _surah = surah;
+    _first = reciter;
     unawaited(
-      find(
-        '${surah.number}',
-        () => browse(surahQuery(surah, reciter), 'quran'),
-      ),
+      find('${surah.number}', () async {
+        final found = await browse(surahQuery(surah, reciter), 'quran');
+        ui.setSurahOf(found, surah);
+        return found;
+      }),
     );
   }
 
@@ -296,6 +299,34 @@ class _TvQuranState extends State<TvQuran> with _Finder {
               label: t('All surahs'),
               icon: Icons.arrow_back_rounded,
               onSelect: close,
+            ),
+          ),
+        ),
+        (_) => TvInset(
+          bottom: 8,
+          child: TvText.small(t('Follow along, word by word'), size: 16),
+        ),
+        for (final r in [?_first, ...reciters.where((r) => r != _first)])
+          (_) => TvInset(
+            child: TvSong(
+              key: ValueKey('tv-recitation-${r.id}'),
+              track: recitationOf(surah, r),
+              loadNetworkImage: widget.loadNetworkImage,
+              onSelect: () => unawaited(
+                ui.playTrack(
+                  recitationOf(surah, r),
+                  contextTracks: recitationsBy(r),
+                ),
+              ),
+            ),
+          ),
+        (_) => TvInset(
+          bottom: 8,
+          child: Padding(
+            padding: const EdgeInsets.only(top: 18),
+            child: TvText.small(
+              t('On YouTube, to read at your own pace'),
+              size: 16,
             ),
           ),
         ),

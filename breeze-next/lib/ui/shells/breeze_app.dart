@@ -147,17 +147,28 @@ class _BreezeAppState extends State<BreezeApp> with WidgetsBindingObserver {
                       const RoomReactions(),
                       if (ui.toast != null)
                         Positioned(
-                          // Below a phone's status bar.
-                          top: tv
-                              ? 32
-                              : 18 +
-                                    (wide
-                                        ? 0
-                                        : MediaQuery.paddingOf(context).top),
-                          left: 16,
-                          right: 16,
-                          child: IgnorePointer(
-                            ignoring: ui.toastAction == null,
+                          top: 0,
+                          left: 0,
+                          right: 0,
+                          child: _SwipeAway(
+                            // Only one with a button takes touches.
+                            enabled: ui.toastAction != null,
+                            message: ui.toast!,
+                            onGone: ui.hideToast,
+                            // Below a phone's status bar.
+                            padding: EdgeInsets.fromLTRB(
+                              16,
+                              tv
+                                  ? 32
+                                  : 18 +
+                                        (wide
+                                            ? 0
+                                            : MediaQuery.paddingOf(
+                                                context,
+                                              ).top),
+                              16,
+                              0,
+                            ),
                             child: Center(
                               child: Material(
                                 key: const ValueKey('breeze-toast'),
@@ -247,6 +258,54 @@ class _BreezeAppState extends State<BreezeApp> with WidgetsBindingObserver {
             ),
           );
         },
+      ),
+    );
+  }
+}
+
+/// Lets a message be pushed off the screen: up, left or right.
+class _SwipeAway extends StatelessWidget {
+  const _SwipeAway({
+    required this.enabled,
+    required this.message,
+    required this.onGone,
+    required this.padding,
+    required this.child,
+  });
+
+  final bool enabled;
+  final String message;
+  final VoidCallback onGone;
+  final EdgeInsets padding;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    // What is beside the message stays tappable.
+    Widget swipe(DismissDirection direction, double threshold, Widget child) =>
+        Dismissible(
+          key: ValueKey((direction, message)),
+          direction: direction,
+          behavior: HitTestBehavior.deferToChild,
+          dismissThresholds: {
+            DismissDirection.up: threshold,
+            DismissDirection.startToEnd: threshold,
+            DismissDirection.endToStart: threshold,
+          },
+          resizeDuration: null,
+          onDismissed: (_) => onGone(),
+          child: child,
+        );
+    return IgnorePointer(
+      ignoring: !enabled,
+      child: swipe(
+        DismissDirection.horizontal,
+        0.2,
+        swipe(
+          DismissDirection.up,
+          0.25,
+          Padding(padding: padding, child: child),
+        ),
       ),
     );
   }

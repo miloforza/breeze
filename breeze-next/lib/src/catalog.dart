@@ -377,6 +377,10 @@ class StreamResolver implements SourceResolver {
   final ExtractAudio extract;
   final int Function() now;
   final _cache = <String, ({int created, int expires, AudioSource source})>{};
+
+  /// Songs YouTube firmly refused, and when. Looked up ahead of time, the
+  /// queue then skips one without a silence.
+  final _refused = <String, ({int at, NotPlayable error})>{};
   StreamResolver(this.extract, {int Function()? now})
     : now = now ?? (() => DateTime.now().millisecondsSinceEpoch);
   @override
@@ -396,7 +400,12 @@ class StreamResolver implements SourceResolver {
         mimeType: track.radio?['hls'] == true ? 'application/x-mpegURL' : '',
       );
     if (track.source == 'podcast')
-      return AudioSource(Uri.parse(track.url), label: 'Original podcast audio');
+      return AudioSource(
+        Uri.parse(track.url),
+        label: track.recitation == null
+            ? 'Original podcast audio'
+            : 'mp3quran.net',
+      );
     if (track.source != 'youtube') throw UnsupportedError(track.source);
     final key = '${track.id}:${quality.name}', entry = _cache[key];
     if (!refresh &&
@@ -404,7 +413,21 @@ class StreamResolver implements SourceResolver {
         now() >= entry.created &&
         now() < entry.expires)
       return entry.source;
-    final formats = await extract(track.id, token);
+    if (_refused[track.id] case final no?
+        when !refresh && now() >= no.at && now() < no.at + 600000) {
+      throw no.error;
+    }
+    final List<Json> formats;
+    try {
+      formats = await extract(track.id, token);
+    } on NotPlayable catch (e) {
+      if (!e.forNow) {
+        if (_refused.length >= 128) _refused.remove(_refused.keys.first);
+        _refused[track.id] = (at: now(), error: e);
+      }
+      rethrow;
+    }
+    _refused.remove(track.id);
     if (token.isCancelled) throw token.cancelError!;
     final choices =
         <({Uri uri, int rate, Map<String, String> headers, Json format})>[];

@@ -1,10 +1,12 @@
 import 'dart:async';
+import 'dart:io';
 import 'package:breeze_next/breeze_next.dart';
 import 'package:breeze_next/ui/components/qr_code.dart';
 import 'package:breeze_next/ui/state/cloud_actions.dart';
 import 'package:breeze_next/ui/state/phone_actions.dart';
 import 'package:breeze_next/ui/state/radio_state.dart';
 import 'package:breeze_next/ui/tv/tv_focus.dart';
+import 'package:dio/dio.dart' show Dio;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart' hide Page;
 import 'package:flutter/services.dart';
@@ -58,6 +60,37 @@ class _Cloud implements BreezeCloudActions {
 
   @override
   dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
+}
+
+/// The Arabic only, and times for recitations that have them.
+class _Quran extends QuranClient {
+  _Quran() : super(Dio(), Directory('nowhere'), () async => '');
+  @override
+  Stream<QuranPage> open(Surah surah, String language, {String? code}) {
+    final verses = uthmaniVerses(
+      File('assets/quran/quran-uthmani.txt').readAsStringSync(),
+      surah.number,
+    );
+    return Stream.value(
+      QuranPage(
+        surah,
+        verses,
+        times: code == null
+            ? null
+            : RecitationTimes([
+                for (final v in verses)
+                  if (v.number > 0)
+                    (
+                      verse: v.number,
+                      word: 1,
+                      ms: v.number * 1000,
+                      endMs: v.number * 1000 + 900,
+                    ),
+              ]),
+        complete: true,
+      ),
+    );
+  }
 }
 
 const up = LogicalKeyboardKey.arrowUp, down = LogicalKeyboardKey.arrowDown;
@@ -278,9 +311,8 @@ void main() {
     expect(focused(), 'tv-play');
     expect(key('live-badge'), findsOneWidget);
     expect(key('tv-scrubber'), findsNothing);
-    await tester.send(up);
-    await tester.send(down, 2);
-    await tester.reach('tv-like', left);
+    await tester.reach('tv-song', up);
+    await tester.reach('tv-like', right);
     await tester.send(ok);
     expect(ui.isFavoriteStation(first), isTrue);
     await tester.back();
@@ -349,25 +381,26 @@ void main() {
       ])
       ..openBigPlayer();
     await tester.rest();
-    await tester.send(down);
-    for (final id in ['tv-like', 'tv-chapters', 'tv-share', 'tv-playon']) {
+    for (final id in ['tv-like', 'tv-chapters', 'tv-eq', 'tv-together']) {
       final r = tester.getRect(key(id));
       expect(r.left, greaterThanOrEqualTo(40), reason: id);
       expect(r.right, lessThanOrEqualTo(920), reason: id);
     }
-    await tester.reach('tv-chapters', right);
+    await tester.reach('tv-chapters', up);
     await tester.send(ok);
     expect(focused(), 'tv-chapter-0');
     await tester.send(down);
     expect(focused(), 'tv-chapter-1');
     await tester.back();
-    await tester.reach('tv-share', right);
+    await tester.reach('tv-song', up);
+    await tester.send(ok);
+    await tester.reach('tv-menu-share', down);
     await tester.send(ok);
     expect(focused(), 'tv-share-close');
     expect(find.text(shareUrlFor(song(3))), findsOneWidget);
     expect(find.byType(BreezeQrCode), findsOneWidget);
     await tester.send(ok);
-    expect(focused(), 'tv-share');
+    expect(focused(), 'tv-song');
     ui.openSheet(BreezeSheetType.stats, track: song(3));
     await tester.rest();
     expect(find.text('Ana Lima'), findsOneWidget);
@@ -412,35 +445,70 @@ void main() {
     expect(key('tv-now-playing'), findsOneWidget);
     expect(focused(), 'tv-play');
     for (final id in [
+      'tv-player-status',
       'tv-player-quality',
-      'tv-shuffle',
-      'tv-previous',
-      'tv-next',
-      'tv-repeat', //
-      'tv-like', 'tv-dislike', 'tv-add', 'tv-eq', 'tv-timer', 'tv-together',
-      'tv-playon', 'tv-tab-queue', 'tv-tab-lyrics', 'tv-full',
+      'tv-song', 'tv-like', 'tv-dislike', //
+      'tv-mode', 'tv-previous', 'tv-next', 'tv-eq',
+      'tv-timer', 'tv-playon', 'tv-together',
+      'tv-tab-queue', 'tv-tab-lyrics', 'tv-full',
     ]) {
       expect(key(id), findsOneWidget, reason: id);
     }
+    // As on the phone: one button for shuffle and repeat, and what belongs to
+    // the song in its menu.
+    for (final id in ['tv-shuffle', 'tv-repeat', 'tv-add', 'tv-share']) {
+      expect(key(id), findsNothing, reason: id);
+    }
     // Everything lies inside the overscan.
-    for (final id in ['tv-play', 'tv-like', 'tv-playon', 'tv-full']) {
+    for (final id in [
+      'tv-play', 'tv-like', 'tv-song', 'tv-timer', 'tv-together', 'tv-full', //
+    ]) {
       final r = tester.getRect(key(id));
       expect(r.left, greaterThanOrEqualTo(40), reason: id);
       expect(r.right, lessThanOrEqualTo(920), reason: id);
       expect(r.bottom, lessThanOrEqualTo(540 - 24), reason: id);
     }
 
-    await tester.send(down);
-    await tester.reach('tv-eq', left);
-    expect(find.text('EQ & Spatial Sound'), findsOneWidget, reason: 'named');
+    await tester.reach('tv-eq', right);
     await tester.send(ok);
     expect(ui.activeSheet, BreezeSheetType.eq);
     await tester.back();
     expect(ui.activeSheet, isNull);
     expect(focused(), 'tv-eq');
 
-    // Across to the queue and back.
-    await tester.reach('tv-playon', right);
+    // Each press goes on to the next of the four.
+    await tester.reach('tv-mode', left);
+    for (final (shuffle, repeat) in [
+      (false, BreezeRepeatMode.one),
+      (false, BreezeRepeatMode.all),
+      (true, BreezeRepeatMode.off),
+      (false, BreezeRepeatMode.off),
+    ]) {
+      await tester.send(ok);
+      expect((ui.shuffle, ui.repeatMode), (shuffle, repeat));
+    }
+
+    // Like and Dislike beside the title, the rest behind it.
+    await tester.reach('tv-song', up);
+    await tester.send(right);
+    expect(focused(), 'tv-like');
+    await tester.send(right);
+    expect(focused(), 'tv-dislike');
+    await tester.reach('tv-song', left);
+    await tester.send(ok);
+    expect(ui.contextMenuTrack?.id, song(3).id);
+    await tester.reach('tv-menu-add-playlist', down);
+    await tester.send(ok);
+    expect(ui.activeSheet, BreezeSheetType.playlist);
+    await tester.back();
+    expect(focused(), 'tv-song');
+
+    // The tools say what they are; then across to the queue and back.
+    await tester.reach('tv-timer', down);
+    expect(find.text('Sleep timer'), findsOneWidget);
+    await tester.reach('tv-together', right);
+    expect(find.text('Sleep timer'), findsNothing);
+    expect(find.text('Breeze Together'), findsOneWidget);
     await tester.send(right);
     expect(
       focused(),
@@ -465,6 +533,74 @@ void main() {
     expect(focused(), 'tv-home-playing');
   });
 
+  testWidgets('Quran: recitations first, and a surah to read', (tester) async {
+    final video = Track.fromJson({...song(40).toJson(), 'kind': 'quran'});
+    final (ui, _) = await tv(tester);
+    ui
+      ..quran = _Quran()
+      ..onBrowseMode = ((_, _) async => [video])
+      ..setModeEnabled('quran', true)
+      ..setQuranReciter('shatri')
+      ..setRoute(BreezeRoute.quran);
+    await tester.rest();
+    await tester.reach('tv-surah-1', down);
+    await tester.send(ok);
+    expect(key('tv-recitation-shatri'), findsOneWidget);
+    await tester.reach('tv-recitation-shatri', down);
+    await tester.send(down);
+    expect(focused(), 'tv-recitation-${reciters.first.id}');
+    expect(ui.surahOf(video)?.number, 1);
+
+    // Timed: it moves by itself, so Down brings the controls back.
+    final timed = recitationOf(surahs[1], reciters.first);
+    unawaited(ui.playTrack(timed));
+    await tester.rest();
+    ui
+      ..setBigPlayerRegion(BigPlayerRegion.lyrics)
+      ..openBigPlayer();
+    await tester.rest();
+    expect(find.text('Read'), findsWidgets);
+    expect(key('quran-reader'), findsOneWidget);
+    await tester.send(down);
+    await tester.reach('tv-quran-translation', right);
+    await tester.send(ok);
+    expect(ui.quranTranslated, isFalse);
+    await tester.send(left);
+    expect(focused(), 'tv-quran-romanized');
+    await tester.send(ok);
+    expect(ui.quranRomanized, isFalse);
+    await tester.send(up);
+    await tester.reach('tv-full', right);
+    await tester.send(ok);
+    expect(focused(), 'tv-full-view');
+    await tester.send(down);
+    expect(focused(), isNot('tv-full-view'));
+
+    // Not timed: Down and Up turn the pages until the top is reached.
+    ui.setSurahOf([video], surahs[1], picked: true);
+    unawaited(ui.playTrack(video));
+    await tester.rest();
+    await tester.tap(key('tv-full'));
+    await tester.rest();
+    expect(focused(), 'tv-full-view');
+    final first = key('quran-arabic-1');
+    expect(first, findsOneWidget);
+    final top = tester.getTopLeft(first).dy;
+    await tester.send(down);
+    expect(focused(), 'tv-full-view');
+    expect(
+      first.evaluate().isEmpty || tester.getTopLeft(first).dy < top,
+      isTrue,
+    );
+    await tester.send(up);
+    expect(tester.getTopLeft(first).dy, closeTo(top, 1));
+    await tester.send(up);
+    expect(focused(), isNot('tv-full-view'));
+    await ui.togglePlayPause();
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 11));
+  });
+
   testWidgets('Now Playing goes back to Play/Pause when left alone', (
     tester,
   ) async {
@@ -472,12 +608,11 @@ void main() {
     await tester.rest();
     await tester.send(ok);
     expect(focused(), 'tv-play');
-    await tester.send(down);
-    await tester.reach('tv-eq', left);
+    await tester.reach('tv-eq', right);
     await tester.pump(const Duration(seconds: 25));
     expect(focused(), 'tv-eq');
     // Every key starts the wait again.
-    await tester.send(right);
+    await tester.send(left);
     final next = focused();
     await tester.pump(const Duration(seconds: 25));
     expect(focused(), next);
@@ -486,10 +621,9 @@ void main() {
     expect(focused(), 'tv-play');
 
     // From the queue too, but never out of an open panel.
-    await tester.reach('tv-next', right);
+    await tester.reach('tv-eq', right);
     await tester.send(right);
-    await tester.send(right);
-    expect(focused(), isNot(startsWith('tv-next')));
+    expect(focused(), isNot('tv-eq'));
     await tester.pump(const Duration(seconds: 31));
     await tester.rest();
     expect(focused(), 'tv-play');

@@ -319,10 +319,44 @@ const extrasPortuguese = <String, String>{
   '{name} is signed in.': '{name} entrou na sua conta.',
   'Sign in here first, then you can approve the other device.':
       'Entre aqui primeiro, depois você pode autorizar o outro dispositivo.',
+  'Not available': 'Indisponível',
+  'Skipped {title}. It could not be played right now.':
+      '{title} foi pulada. Não deu para tocar agora.',
+  'This could not be played right now. Try again later.':
+      'Não deu para tocar agora. Tente de novo mais tarde.',
+  'No connection. Playing your next download.':
+      'Sem conexão. Tocando seu próximo download.',
+  'No connection. Try again when you are back online.':
+      'Sem conexão. Tente de novo quando voltar a internet.',
+  'Skipped {title}. YouTube doesn’t let Breeze play it.':
+      '{title} foi pulada. O YouTube não deixa o Breeze tocá-la.',
+  'YouTube doesn’t let Breeze play this one. Try another version.':
+      'O YouTube não deixa o Breeze tocar esta. Tente outra versão.',
   'App icon': 'Ícone do app',
   'Glass': 'Vidro',
   'Classic': 'Clássico',
   'Night': 'Noite',
   'With dark Home Screen icons, iOS shows a darker version of the one you pick.': 'Com os ícones escuros na Tela de Início, o iOS mostra uma versão mais escura do ícone escolhido.',
   'Could not change the icon. Try again.': 'Não foi possível trocar o ícone. Tente de novo.',
+  'Read': 'Ler',
+  'Follow along, word by word': 'Acompanhe palavra por palavra',
+  'On YouTube, to read at your own pace': 'No YouTube, para ler no seu ritmo',
+  'Show Arabic': 'Mostrar árabe',
+  'Follow the romanized line': 'Acompanhar a linha romanizada',
+  'Back to the current verse': 'Voltar ao versículo atual',
+  'Which surah is this?': 'Qual surata é esta?',
+  'Start this from the Quran page to read along.':
+      'Abra pela página do Alcorão para acompanhar a leitura.',
+  'The verse times could not be loaded. You can still read along.':
+      'Não deu para carregar os tempos dos versículos. Você ainda pode ler.',
+  'Part of the text could not be loaded. Check your connection.':
+      'Não deu para carregar parte do texto. Verifique sua conexão.',
+  'Arabic text and romanization: Tanzil Project, tanzil.net':
+      'Texto em árabe e romanização: Tanzil Project, tanzil.net',
+  'Arabic text: Tanzil Project, tanzil.net':
+      'Texto em árabe: Tanzil Project, tanzil.net',
+  'Translation: {name}, from QuranEnc.com{version}':
+      'Tradução: {name}, de QuranEnc.com{version}',
+  'Recitation and timing: mp3quran.net. The timing is made automatically and can be wrong.':
+      'Recitação e tempos: mp3quran.net. Os tempos são gerados automaticamente e podem ter erros.',
 };

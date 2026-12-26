@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'package:breeze_next/breeze_next.dart';
 import 'package:breeze_next/desktop/desktop_app.dart';
@@ -41,6 +42,10 @@ void main() {
   late _Gapless engine;
   late DesktopBreeze app;
   Object segments = const <Object>[];
+  Object? refuse;
+  Set<String>? refused;
+  var connected = true;
+  var looked = 0;
   late List<Uri> asked;
 
   Future<void> until(bool Function() ok, String what) async {
@@ -64,9 +69,14 @@ void main() {
         asked.add(r.uri);
         return r.uri.host.contains('sponsor') ? (200, segments) : (404, '');
       }),
-      extract: (id, token) async => [audio(id)],
+      extract: (id, token) async {
+        looked++;
+        if (refuse case final no? when refused?.contains(id) ?? true) throw no;
+        return [audio(id)];
+      },
       mediaControls: false,
     );
+    app.online = () async => connected;
   }
 
   Future<void> play(List<Track> tracks) async {
@@ -81,6 +91,9 @@ void main() {
     dir = await Directory.systemTemp.createTemp('breeze-gapless-');
     asked = [];
     segments = const <Object>[];
+    refuse = refused = null;
+    connected = true;
+    looked = 0;
   });
   tearDown(() async {
     await app.dispose();
@@ -110,6 +123,134 @@ void main() {
     expect(engine.log, isNot(contains('stop')), reason: 'never interrupted');
     engine.at(190);
     await until(() => engine.log.lastOrNull == 'next ${song(3).id}', 'and the one after');
+  });
+
+  test('lyrics follow the song on, not the one that still reports', () async {
+    await boot();
+    // As the cards on Home list them: without a length.
+    Track bare(int i) => Track.fromJson({...song(i).toJson(), 'duration': 0});
+    await play([bare(1), bare(2)]);
+    List<String?> titles() => [
+      for (final u in asked)
+        if (u.host == 'lrclib.net' && u.path.endsWith('/get'))
+          '${u.queryParameters['track_name']} ${u.queryParameters['duration']}',
+    ];
+    await until(() => titles().contains('Song 1 200'), 'measured');
+    // The first length was wrong; the right one is looked up as well.
+    engine.length(356);
+    engine.at(2);
+    await until(() => titles().contains('Song 1 356'), 'measured again');
+    asked.clear();
+    // The queue moves on; the player still tells about the song before.
+    final queue = app.container.read(queueProvider.notifier);
+    final list = app.container.read(queueProvider);
+    queue.replace(list.select(list.upcoming.first.queueId));
+    engine.at(2);
+    engine.at(3);
+    await pumpEventQueue();
+    expect(titles().where((t) => t!.startsWith('Song 1')), isEmpty);
+    expect(titles(), contains('Song 2 null'));
+  });
+
+  test('a song YouTube keeps from Breeze says so at once', () async {
+    await boot();
+    refuse = const NotPlayable('UNPLAYABLE');
+    unawaited(app.ui.playTrack(song(1)));
+    await until(() => app.player.state.phase == Phase.failed, 'failed');
+    await pumpEventQueue();
+    expect(looked, 2, reason: 'once more, as it was picked');
+    expect(app.ui.toast, contains('Try another version'));
+    expect(app.ui.statusLabel, 'Not available');
+  });
+
+  test('a playlist goes on past songs YouTube keeps from Breeze', () async {
+    await boot();
+    refuse = const NotPlayable('UNPLAYABLE');
+    refused = {song(2).id, song(3).id};
+    await play([song(1), song(2), song(3), song(4)]);
+    await app.ui.nextTrack();
+    await until(() => app.ui.localTrack?.id == song(4).id, 'skipped both');
+    await until(() => app.player.state.track?.id == song(4).id, 'loaded');
+    expect(app.ui.toast, startsWith('Skipped Song 3'));
+    engine.signals.add(AudioEvent(engine.generation, Signal.ready));
+    await until(() => app.player.state.phase == Phase.playing, 'plays on');
+  });
+
+  test('a skipped song can be tried again at any time', () async {
+    await boot();
+    refuse = const NotPlayable('UNPLAYABLE');
+    refused = {song(2).id};
+    await play([song(1), song(2), song(3)]);
+    await app.ui.nextTrack();
+    await until(() => app.player.state.track?.id == song(3).id, 'skipped');
+    // YouTube changed its mind, right after.
+    refused = {};
+    app.ui.runToastAction();
+    await until(() => app.player.state.source != null &&
+        app.player.state.track?.id == song(2).id, 'found');
+    engine.signals.add(AudioEvent(engine.generation, Signal.ready));
+    await until(() => app.player.state.phase == Phase.playing, 'plays');
+  });
+
+  test('a picked song that does not play is skipped too', () async {
+    await boot();
+    // Any reason will do: YouTube being strict, or a dead podcast link.
+    for (final error in [
+      const NotPlayable('UNPLAYABLE'),
+      const NotPlayable('LOGIN_REQUIRED', forNow: true),
+      StateError('HTTP 404'),
+    ]) {
+      refuse = error;
+      refused = {song(1).id};
+      looked = 0;
+      unawaited(
+        app.ui.playTrack(song(1), contextTracks: [song(1), song(2)]),
+      );
+      await until(() => app.player.state.track?.id == song(2).id, '$error');
+      expect(app.ui.toast, startsWith('Skipped Song 1'));
+    }
+  });
+
+  test('YouTube being strict is not asked over and over', () async {
+    await boot();
+    refuse = const NotPlayable('LOGIN_REQUIRED', forNow: true);
+    unawaited(app.ui.playTrack(song(1)));
+    await until(() => app.player.state.phase == Phase.failed, 'failed');
+    await until(() => app.ui.toast?.contains('right now') ?? false, 'told');
+    expect(looked, 1);
+  });
+
+  test('it does not run through a whole list that is refused', () async {
+    await boot();
+    refuse = const NotPlayable('UNPLAYABLE');
+    app.ui.setRepeatMode(BreezeRepeatMode.all);
+    refused = {for (var i = 1; i < 9; i++) song(i).id};
+    await play([song(0), for (var i = 1; i < 9; i++) song(i)]);
+    await app.ui.nextTrack();
+    await until(
+      () => app.ui.toast?.contains('Try another version') ?? false,
+      'stopped',
+    );
+    expect(app.ui.localTrack?.id, song(6).id);
+    expect(app.player.state.phase, Phase.failed);
+  });
+
+  test('without a connection only a downloaded song is next', () async {
+    await boot();
+    connected = false;
+    refuse = StateError('offline');
+    refused = {song(1).id, song(2).id};
+    final list = [song(1), song(2), song(3)];
+    unawaited(app.ui.playTrack(song(1), contextTracks: list));
+    await until(
+      () => app.ui.toast?.contains('back online') ?? false,
+      'stays, as nothing else would play either',
+    );
+    expect(app.ui.localTrack?.id, song(1).id);
+    app.ui.setDownload(Download(song(3), DownloadStatus.complete));
+    unawaited(app.ui.playTrack(song(1), contextTracks: list));
+    await until(() => app.player.state.track?.id == song(3).id, 'the download');
+    expect(app.ui.toast, contains('next download'));
   });
 
   test('a changed queue replaces what was queued', () async {
@@ -157,7 +298,8 @@ void main() {
     expect(engine.log.where((l) => l.startsWith('seek')), isEmpty);
     engine.at(51);
     await until(() => engine.log.last == 'seek 70', 'skipped');
-    expect(app.ui.toast, isNull);
+    // The glass hint may be there since the music started.
+    expect(app.ui.toast, anyOf(isNull, contains('see-through glass')));
     engine.at(52);
     await pumpEventQueue();
     expect(engine.log.where((l) => l.startsWith('seek')), hasLength(1), reason: 'not skipped again');
