@@ -102,11 +102,15 @@ Uri roomUri(
 class SocketSession {
   final WebSocketChannel _channel;
   SocketSession(this._channel);
-  static Future<SocketSession> connect(Uri uri) async {
+  static Future<SocketSession> connect(
+    Uri uri, {
+    Map<String, String>? headers,
+  }) async {
     if (!['ws', 'wss'].contains(uri.scheme) || uri.host.isEmpty)
       throw const FormatException('Invalid relay URL');
     final channel = IOWebSocketChannel.connect(
       uri,
+      headers: headers,
       pingInterval: const Duration(seconds: 20),
       connectTimeout: const Duration(seconds: 15),
     );

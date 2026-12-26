@@ -133,9 +133,15 @@ class InnerTubeExtractor {
   /// How long an audio server may stay silent before it is tried another way.
   final Duration probeTimeout;
 
+  /// The kind of address to connect from. A stream only plays for the address
+  /// it was given to: one meant for another device at home has to be IPv4,
+  /// which the router shares. An IPv6 address is this device's own.
+  final InternetAddressType family;
+
   InnerTubeExtractor([
     HttpClient? client,
     this.probeTimeout = const Duration(seconds: 4),
+    this.family = InternetAddressType.IPv6,
   ]) : _injectedClient = client;
 
   /// Clears cached `visitorData` tokens and rotates the preferred client so a
@@ -152,7 +158,7 @@ class InnerTubeExtractor {
       final addrs = await InternetAddress.lookup(host);
       if (addrs.isEmpty) return null;
       final picked = addrs.firstWhere(
-        (a) => a.type == InternetAddressType.IPv6,
+        (a) => a.type == family,
         orElse: () => addrs.first,
       );
       if (_hostAddrs.length > 32) _hostAddrs.remove(_hostAddrs.keys.first);

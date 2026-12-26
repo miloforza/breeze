@@ -6,6 +6,7 @@ import 'package:dio/dio.dart' show CancelToken;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:riverpod/riverpod.dart';
+import '../../src/alexa.dart';
 import '../../src/catalog.dart';
 import '../../src/equalizer.dart' as eq;
 import '../../src/headset.dart';
@@ -377,6 +378,9 @@ class BreezeUiController extends ChangeNotifier
 
   /// Android and Android TV: looks for updates by itself.
   PhoneUpdates? phoneUpdates;
+
+  /// Finds songs for an Echo. Only in builds made to try it.
+  AlexaLink? alexa;
 
   /// Android TV: the TV layout with a remote control. Set before the first
   /// frame and never changed.

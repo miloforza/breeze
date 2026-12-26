@@ -16,6 +16,20 @@ const extrasPortuguese = <String, String>{
   'Also on it': 'Também participam',
   'Chapters': 'Capítulos',
   'No chapters here.': 'Sem capítulos aqui.',
+  // Alexa
+  'Ask an Echo for a song': 'Peça uma música a um Echo',
+  'Say “Alexa, abre o Breeze” and type the code it tells you.':
+      'Diga “Alexa, abre o Breeze” e digite o código que ela falar.',
+  'Code': 'Código',
+  'That code is wrong or too old. Ask Alexa for a new one.':
+      'Esse código está errado ou venceu. Peça um novo à Alexa.',
+  'Could not reach the Alexa server. Try again.':
+      'Não foi possível falar com o servidor da Alexa. Tente de novo.',
+  'Ready. Keep Breeze open while you ask for a song.':
+      'Pronto. Deixe o Breeze aberto enquanto pede uma música.',
+  'Connecting to Alexa…': 'Conectando à Alexa…',
+  'Another Breeze was paired with this Alexa.':
+      'Outro Breeze foi conectado a esta Alexa.',
   // Animated covers
   'Animated covers': 'Capas animadas',
   'Some albums have a cover that moves, shown in the big player. The song’s name is looked up on Apple Music, and each clip takes about 2 MB once.':

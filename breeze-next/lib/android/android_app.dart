@@ -9,6 +9,7 @@ import 'package:path_provider/path_provider.dart';
 import '../desktop/desktop_app.dart';
 import '../desktop/downloads.dart';
 import '../desktop/keyring_vault.dart';
+import '../src/alexa.dart';
 import '../src/catalog.dart';
 import '../src/old_app.dart';
 import '../src/platform.dart';
@@ -52,6 +53,23 @@ Future<void> runBreezeAndroid() async {
     },
   );
   app.ui.phoneUpdates = updates;
+  if (alexaAddress.isNotEmpty) {
+    final alexa = AlexaLink(
+      server: Uri.parse(alexaAddress),
+      vault: vault,
+      find: AlexaFinder(
+        app.catalog,
+        InnerTubeExtractor(
+          null,
+          const Duration(seconds: 2),
+          InternetAddressType.IPv4,
+        ).call,
+      ).call,
+    );
+    app.ui.alexa = alexa;
+    alexa.start().ignore();
+    AppLifecycleListener(onResume: alexa.wake);
+  }
   if (!brought) await OldAppImport.startedWithout(app.db, app.ui.settingsJson);
   app.ui
     ..playOpening()

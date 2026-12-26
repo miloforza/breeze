@@ -1,0 +1,48 @@
+{
+  "interactionModel": {
+    "languageModel": {
+      "invocationName": "breeze",
+      "intents": [
+        {
+          "name": "PlayIntent",
+          "slots": [{"name": "query", "type": "AMAZON.SearchQuery"}],
+          "samples": [
+            "toca {query}", "tocar {query}", "toque {query}", "tocasse {query}", "tocando {query}",
+            "toca a música {query}", "tocar a música {query}", "toque a música {query}",
+            "toca uma música de {query}", "tocar uma música de {query}",
+            "toca uma música do {query}", "tocar uma música do {query}",
+            "toca uma música da {query}", "tocar uma música da {query}",
+            "toca músicas de {query}", "tocar músicas de {query}",
+            "toca aquela {query}", "toca aquela música {query}",
+            "toca pra mim {query}", "tocar pra mim {query}",
+            "bota {query}", "botar {query}", "bota pra tocar {query}",
+            "põe {query}", "pôr {query}", "põe pra tocar {query}",
+            "coloca {query}", "colocar {query}", "coloque {query}", "coloca pra tocar {query}",
+            "quero ouvir {query}", "eu quero ouvir {query}", "queria ouvir {query}",
+            "quero escutar {query}", "eu quero escutar {query}", "queria escutar {query}",
+            "ouvir {query}", "escutar {query}", "procura {query}", "procurar {query}"
+          ]
+        },
+        {
+          "name": "PairIntent",
+          "slots": [],
+          "samples": [
+            "conectar", "conectar o celular", "conecta o celular", "conectar celular",
+            "parear", "parear o celular", "me dá o código", "qual é o código", "código"
+          ]
+        },
+        {"name": "AMAZON.PauseIntent", "samples": []},
+        {"name": "AMAZON.ResumeIntent", "samples": []},
+        {"name": "AMAZON.StopIntent", "samples": []},
+        {"name": "AMAZON.CancelIntent", "samples": []},
+        {"name": "AMAZON.HelpIntent", "samples": []},
+        {"name": "AMAZON.StartOverIntent", "samples": []},
+        {"name": "AMAZON.NextIntent", "samples": []},
+        {"name": "AMAZON.PreviousIntent", "samples": []},
+        {"name": "AMAZON.NavigateHomeIntent", "samples": []},
+        {"name": "AMAZON.FallbackIntent", "samples": []}
+      ],
+      "types": []
+    }
+  }
+}

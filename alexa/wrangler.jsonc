@@ -1,0 +1,19 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "breeze-alexa",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "preview_urls": false,
+  // The skill's id is not a secret, but it belongs to one account: set it with
+  // `wrangler secret put SKILL_ID`. Until then every request is refused.
+  "durable_objects": {
+    "bindings": [
+      {"name": "HOMES", "class_name": "Home"},
+      {"name": "CODES", "class_name": "Codes"}
+    ]
+  },
+  // The SQLite kind is the one the free plan has.
+  "migrations": [{"tag": "v1", "new_sqlite_classes": ["Home", "Codes"]}]
+}

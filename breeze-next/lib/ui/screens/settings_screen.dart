@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../src/playback.dart';
 import '../../src/platform.dart' show desktopVersion;
+import '../components/alexa_panel.dart';
 import '../components/app_icon_picker.dart';
 import '../components/glass_menu.dart';
 import '../../src/scrobble.dart';
@@ -566,6 +567,15 @@ class BreezeSettingsScreen extends StatelessWidget {
             () => [PhoneSupport(phone: phone, palette: palette)],
           ),
         ],
+        if (ui.alexa case final alexa?)
+          section(
+            'alexa',
+            Icons.speaker_rounded,
+            'Alexa',
+            t('Ask an Echo for a song'),
+            key: const ValueKey('settings-alexa'),
+            () => [AlexaPanel(alexa: alexa, palette: palette)],
+          ),
         if (ui.updates case final updates?)
           section(
             'updates',

@@ -1,0 +1,279 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'package:dio/dio.dart' show CancelToken;
+import 'package:flutter/foundation.dart';
+import 'catalog.dart';
+import 'json.dart';
+import 'models.dart';
+import 'platform.dart';
+import 'search.dart';
+import 'wire.dart';
+
+/// Where the Alexa skill lives (see `alexa/` in the repository). Empty in every
+/// release: only a build made to try it names one.
+const alexaAddress = String.fromEnvironment('BREEZE_ALEXA');
+
+/// A song an Echo can play.
+typedef AlexaSong = ({Track track, Uri url});
+
+/// Finds the song someone asked an Echo for.
+class AlexaFinder {
+  final Catalog catalog;
+  final ExtractAudio extract;
+  AlexaFinder(this.catalog, this.extract);
+
+  Future<AlexaSong?> call(String query, CancelToken token) async {
+    final overview = catalog
+        .overview(query, token: token)
+        .catchError((Object _) => emptyOverview);
+    final songs = (await catalog.search(query, token: token)).tracks;
+    final ranked = rankSongs(query, songs, top: (await overview).top);
+    // There is time for one more when YouTube refuses the first.
+    for (final track in ranked.take(2)) {
+      try {
+        final url = echoStream(await extract(track.id, token));
+        if (url != null) return (track: track, url: url);
+      } catch (_) {
+        if (token.isCancelled) rethrow;
+      }
+    }
+    return null;
+  }
+}
+
+/// The best stream an Echo can play: AAC in MP4, at most 384 kbps. It does not
+/// know Opus, which Breeze itself often picks.
+Uri? echoStream(List<Json> formats) {
+  Uri? best;
+  var rate = -1;
+  for (final f in formats) {
+    final mime = '${f['mimeType'] ?? ''}'.toLowerCase();
+    final url = Uri.tryParse('${f['url'] ?? ''}');
+    final bits = integer(f['averageBitrate'] ?? f['bitrate']);
+    if (!mime.startsWith('audio/mp4') ||
+        mime.contains('codecs') && !mime.contains('mp4a.40') ||
+        url == null ||
+        url.scheme != 'https' ||
+        bits > 384000 ||
+        bits <= rate) {
+      continue;
+    }
+    best = url;
+    rate = bits;
+  }
+  return best;
+}
+
+enum AlexaPhase { unpaired, connecting, ready, replaced }
+
+class AlexaRefusedCode implements Exception {
+  const AlexaRefusedCode();
+}
+
+/// Keeps a line open to the Alexa skill, and answers with songs.
+class AlexaLink extends ChangeNotifier {
+  final Uri server;
+  final SecureStorage vault;
+  final Future<AlexaSong?> Function(String query, CancelToken token) find;
+
+  /// The skill stops waiting a little later than this.
+  final Duration patience;
+  AlexaLink({
+    required this.server,
+    required this.vault,
+    required this.find,
+    this.patience = const Duration(seconds: 6),
+  });
+
+  static const _key = 'alexa';
+  static const _replaced = 4001;
+  static const _firstWait = Duration(seconds: 2), _maxWait = Duration(minutes: 1);
+
+  AlexaPhase get phase => _phase;
+  AlexaPhase _phase = AlexaPhase.unpaired;
+
+  /// What was asked for and how the Echo fared, newest first.
+  List<String> get notes => List.unmodifiable(_notes);
+  final _notes = <String>[];
+
+  String? _token;
+  SocketSession? _socket;
+  StreamSubscription<Json>? _messages;
+  Timer? _retry;
+  Duration _wait = _firstWait;
+
+  /// Counts the connections asked for: only the newest one is kept.
+  int _turn = 0;
+  bool _disposed = false;
+
+  Future<void> start() async {
+    _token = await vault.read(_key);
+    if (_token != null) await _open();
+  }
+
+  /// Back from the background: connects now, not after the next wait.
+  void wake() {
+    if (_token == null || _socket != null || _phase == AlexaPhase.replaced) {
+      return;
+    }
+    _wait = _firstWait;
+    unawaited(_open());
+  }
+
+  /// Takes the code Alexa said. Throws [AlexaRefusedCode] when it is no good.
+  Future<void> pair(String code) async {
+    final client = HttpClient()
+      ..connectionTimeout = const Duration(seconds: 10);
+    final String token;
+    try {
+      final request = await client.postUrl(server.replace(path: '/pair'));
+      request.headers.contentType = ContentType.json;
+      request.write(jsonEncode({'code': code.replaceAll(RegExp(r'\D'), '')}));
+      final answer = await request.close().timeout(const Duration(seconds: 10));
+      final text = await utf8.decodeStream(answer);
+      if (answer.statusCode == 400 || answer.statusCode == 403) {
+        throw const AlexaRefusedCode();
+      }
+      if (answer.statusCode != 200) {
+        throw HttpException('HTTP ${answer.statusCode}');
+      }
+      token = decodeObject(text)['token'] as String;
+    } finally {
+      client.close(force: true);
+    }
+    await vault.write(_key, token);
+    _token = token;
+    _wait = _firstWait;
+    await _open();
+  }
+
+  Future<void> forget() async {
+    _token = null;
+    await vault.write(_key, null);
+    _close();
+    _set(AlexaPhase.unpaired);
+  }
+
+  Future<void> _open() async {
+    _close();
+    final turn = _turn;
+    _set(AlexaPhase.connecting);
+    final SocketSession socket;
+    try {
+      socket = await SocketSession.connect(
+        server.replace(
+          scheme: server.scheme == 'https' ? 'wss' : 'ws',
+          path: '/device',
+        ),
+        headers: {'Authorization': 'Bearer $_token'},
+      );
+    } catch (_) {
+      if (turn == _turn) _again();
+      return;
+    }
+    if (turn != _turn) return socket.close();
+    _socket = socket;
+    _wait = _firstWait;
+    _messages = socket.messages.listen(
+      (message) => _onMessage(socket, message),
+      onError: (Object _) {},
+      onDone: () {
+        if (turn != _turn) return;
+        final replaced = socket.closeCode == _replaced;
+        _close();
+        if (replaced) return _set(AlexaPhase.replaced);
+        _again();
+      },
+    );
+    _set(AlexaPhase.ready);
+  }
+
+  void _again() {
+    if (_disposed || _token == null) return;
+    _set(AlexaPhase.connecting);
+    _retry?.cancel();
+    _retry = Timer(_wait, () => unawaited(_open()));
+    _wait = _wait * 2 > _maxWait ? _maxWait : _wait * 2;
+  }
+
+  void _close() {
+    _turn++;
+    _retry?.cancel();
+    unawaited(_messages?.cancel());
+    _messages = null;
+    unawaited(_socket?.close());
+    _socket = null;
+  }
+
+  void _onMessage(SocketSession socket, Json message) {
+    switch (message['type']) {
+      case 'find':
+        unawaited(_answer(socket, '${message['id']}', '${message['query']}'));
+      case 'report':
+        final error = '${message['error'] ?? ''}';
+        _note(
+          [
+            '${message['kind']}',
+            if ('${message['title'] ?? ''}'.isNotEmpty) '${message['title']}',
+            if (error.isNotEmpty) error,
+          ].join(' · '),
+        );
+    }
+  }
+
+  Future<void> _answer(SocketSession socket, String id, String query) async {
+    final clock = Stopwatch()..start();
+    final token = CancelToken();
+    AlexaSong? song;
+    var trouble = '';
+    try {
+      song = await find(query, token).timeout(patience);
+    } catch (error) {
+      token.cancel();
+      trouble = ' (${error.runtimeType})';
+    }
+    try {
+      socket.send({
+        'type': 'song',
+        'id': id,
+        if (song != null) ...{
+          'url': '${song.url}',
+          'title': song.track.title,
+          'artist': song.track.artist,
+        },
+      });
+    } catch (_) {
+      trouble = ' (connection lost)';
+    }
+    final found = song == null
+        ? 'nothing'
+        : '${song.track.title} · ${song.track.artist}';
+    _note('“$query” → $found · ${clock.elapsedMilliseconds} ms$trouble');
+  }
+
+  void _note(String text) {
+    if (_disposed) return;
+    final now = DateTime.now();
+    String two(int n) => '$n'.padLeft(2, '0');
+    _notes.insert(
+      0,
+      '${two(now.hour)}:${two(now.minute)}:${two(now.second)}  $text',
+    );
+    if (_notes.length > 30) _notes.removeLast();
+    notifyListeners();
+  }
+
+  void _set(AlexaPhase phase) {
+    if (_disposed || _phase == phase) return;
+    _phase = phase;
+    notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    _close();
+    super.dispose();
+  }
+}
