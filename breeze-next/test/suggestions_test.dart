@@ -231,9 +231,17 @@ void main() {
     addTearDown(() => dir.deleteSync(recursive: true));
     final a = _song('a', 'Alpha'), b = _song('b', 'Beta'), c = _song('c', 'Gamma');
     final talk = _song('g', 'Lex Talks', kind: 'podcasts');
+    // Found with an ordinary search, so only its title says what it is.
+    final recited = Track.fromJson({
+      'id': 'q'.padRight(11, '0'),
+      'title': 'Surah Al Baqarah (سورة البقرة)',
+      'artist': 'Tilawah',
+      'duration': 7000,
+    });
     final db = BreezeDb(NativeDatabase(File('${dir.path}/breeze.db')));
     await db.saveLibrary(
       _library({
+        recited: _heard(3600, completions: 20),
         a: _heard(1200),
         b: _heard(900),
         c: _heard(600),
