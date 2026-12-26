@@ -1,0 +1,238 @@
+import 'dart:async';
+import 'package:flutter/material.dart';
+import '../i18n/i18n.dart';
+import '../state/breeze_scope.dart';
+import '../state/computer_updates.dart';
+import '../state/ui_controller.dart';
+import '../theme/glass_surface.dart';
+import '../theme/tokens.dart';
+
+/// What the updater is doing, in words, or null when there is nothing to say.
+String? updateText(ComputerUpdates updates) {
+  final version = {'app': 'Breeze', 'version': updates.version};
+  return switch (updates.phase) {
+    ComputerUpdatePhase.idle => null,
+    ComputerUpdatePhase.checking => t('Looking for updates…'),
+    ComputerUpdatePhase.upToDate => t('{app} is up to date.', version),
+    ComputerUpdatePhase.checkFailed => t('Could not check for updates.'),
+    ComputerUpdatePhase.available => t(
+      '{app} {version} is available.',
+      version,
+    ),
+    ComputerUpdatePhase.downloading => t('Downloading update… {percent}%', {
+      'percent': (updates.progress * 100).round(),
+    }),
+    ComputerUpdatePhase.ready =>
+      updates.reopens
+          ? t('{app} {version} is ready. Restart when it suits you.', version)
+          : t(
+              '{app} {version} is in place. Close Breeze and open it again.',
+              version,
+            ),
+    ComputerUpdatePhase.damaged => t(
+      'The download did not pass verification. Try again.',
+    ),
+    ComputerUpdatePhase.failed => t(
+      'The update could not be downloaded. Try again.',
+    ),
+  };
+}
+
+/// The one thing to do next, or null while there is only waiting.
+({String label, VoidCallback run})? updateAction(ComputerUpdates updates) =>
+    switch (updates.phase) {
+      ComputerUpdatePhase.checking => null,
+      ComputerUpdatePhase.downloading => (
+        label: t('Cancel'),
+        run: updates.cancel,
+      ),
+      ComputerUpdatePhase.available => (
+        label: t(updates.installsItself ? 'Update now' : 'Download'),
+        run: () => unawaited(updates.update()),
+      ),
+      ComputerUpdatePhase.damaged || ComputerUpdatePhase.failed => (
+        label: t('Try again'),
+        run: () => unawaited(updates.update()),
+      ),
+      ComputerUpdatePhase.ready => (
+        label: t(updates.reopens ? 'Restart Breeze' : 'Close Breeze'),
+        run: () => unawaited(updates.restart()),
+      ),
+      ComputerUpdatePhase.idle ||
+      ComputerUpdatePhase.upToDate ||
+      ComputerUpdatePhase.checkFailed => (
+        label: t('Check for updates'),
+        run: () => unawaited(updates.check()),
+      ),
+    };
+
+/// A small glass card that slides in when a computer has a newer Breeze to
+/// get. Everything behind it stays usable and the music plays on.
+class BreezeUpdateNotice extends StatelessWidget {
+  const BreezeUpdateNotice({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final ui = BreezeScope.of(context), updates = ui.updates;
+    if (updates == null) return const SizedBox.shrink();
+    return ListenableBuilder(
+      listenable: updates,
+      builder: (context, _) {
+        final visible =
+            updates.noticed &&
+            ui.activeSheet == null &&
+            ui.opening == null &&
+            ui.headsetCandidates.isEmpty;
+        final top = MediaQuery.paddingOf(context).top + 14;
+        final still = BreezeTokens.isReducedMotion(context);
+        return TweenAnimationBuilder<double>(
+          tween: Tween(begin: 0, end: visible ? 1 : 0),
+          duration: BreezeTokens.motion(context, BreezeTokens.sheetDuration),
+          curve: visible ? BreezeTokens.springCurve : Curves.easeInCubic,
+          builder: (context, shown, card) => shown <= 0.001
+              ? const SizedBox.shrink()
+              : Stack(
+                  children: [
+                    // Moved by layout, so the glass keeps bending what is
+                    // behind.
+                    Positioned(
+                      top: still ? top : top - (1 - shown) * 180,
+                      left: 12,
+                      right: 12,
+                      child: IgnorePointer(ignoring: !visible, child: card),
+                    ),
+                  ],
+                ),
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 420),
+              child: _card(ui, updates),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _card(BreezeUiController ui, ComputerUpdates updates) {
+    final palette = ui.palette, action = updateAction(updates);
+    final downloading = updates.phase == ComputerUpdatePhase.downloading;
+    return Semantics(
+      liveRegion: !downloading,
+      container: true,
+      child: BreezeGlassSurface(
+        key: const ValueKey('update-notice'),
+        borderRadius: BorderRadius.circular(24),
+        appearance: ui.glassAppearance,
+        themeMode: ui.themeMode,
+        elevatedSheet: true,
+        padding: const EdgeInsets.fromLTRB(14, 8, 8, 8),
+        child: Material(
+          type: MaterialType.transparency,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                children: [
+                  Icon(Icons.system_update_alt_rounded, color: palette.accent),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      updateText(updates) ?? '',
+                      style: TextStyle(
+                        color: palette.ink,
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  if (action != null)
+                    TextButton(
+                      key: const ValueKey('update-action'),
+                      onPressed: action.run,
+                      style: TextButton.styleFrom(
+                        foregroundColor: palette.accent,
+                        textStyle: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      child: Text(action.label),
+                    ),
+                  IconButton(
+                    key: const ValueKey('update-later'),
+                    visualDensity: VisualDensity.compact,
+                    tooltip: t('Later'),
+                    onPressed: updates.later,
+                    icon: Icon(
+                      Icons.close_rounded,
+                      size: 18,
+                      color: palette.inkMuted,
+                    ),
+                  ),
+                ],
+              ),
+              if (downloading)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(0, 6, 6, 4),
+                  child: LinearProgressIndicator(
+                    value: updates.progress,
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The same in Settings.
+class UpdateSettings extends StatelessWidget {
+  final ComputerUpdates updates;
+  final BreezePalette palette;
+  const UpdateSettings({
+    super.key,
+    required this.updates,
+    required this.palette,
+  });
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: updates,
+    builder: (context, _) {
+      final action = updateAction(updates), text = updateText(updates);
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          OutlinedButton.icon(
+            key: const ValueKey('settings-update'),
+            onPressed: action?.run,
+            icon: const Icon(Icons.system_update_alt_rounded, size: 18),
+            label: Text(action?.label ?? t('Check for updates')),
+          ),
+          if (updates.phase == ComputerUpdatePhase.downloading)
+            Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: LinearProgressIndicator(value: updates.progress),
+            ),
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(
+              text ??
+                  t(
+                    updates.installsItself
+                        ? 'Breeze looks for new versions by itself and installs them when you say so.'
+                        : 'Breeze looks for new versions by itself and opens the download for you.',
+                  ),
+              key: const ValueKey('settings-update-note'),
+              style: TextStyle(color: palette.inkMuted, fontSize: 12.5),
+            ),
+          ),
+        ],
+      );
+    },
+  );
+}

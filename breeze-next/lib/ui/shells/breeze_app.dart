@@ -6,6 +6,7 @@ import '../components/glass_sheets.dart';
 import '../components/headset_card.dart';
 import '../components/look_change.dart';
 import '../components/opening_overlay.dart';
+import '../components/update_notice.dart';
 import '../state/breeze_scope.dart';
 import '../state/ui_controller.dart';
 import '../theme/accent.dart';
@@ -135,6 +136,7 @@ class _BreezeAppState extends State<BreezeApp> with WidgetsBindingObserver {
                       ),
                       // The TV shell has panels for a remote instead.
                       if (!tv) ...[
+                        const BreezeUpdateNotice(),
                         const BreezeHeadsetCard(),
                         BreezeGlassSheetOverlay(
                           wide: wide,

@@ -32,6 +32,7 @@ import '../../src/region.dart';
 import '../../src/taste.dart';
 import '../../src/support_page.dart';
 import 'cloud_actions.dart';
+import 'computer_updates.dart';
 import 'extras.dart';
 import 'phone_actions.dart';
 import 'look_state.dart';
@@ -369,6 +370,9 @@ class BreezeUiController extends ChangeNotifier
 
   /// Phone-only features (QR camera, lock screen, updates); null on desktop.
   PhoneActions? phone;
+
+  /// Windows and Linux; a phone finds its updates through [phone].
+  ComputerUpdates? updates;
 
   /// Android TV: the TV layout with a remote control. Set before the first
   /// frame and never changed.

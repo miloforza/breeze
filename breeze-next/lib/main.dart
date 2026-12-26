@@ -2,6 +2,8 @@ import 'dart:io';
 import 'dart:ui' show AppExitResponse, AppExitType, PlatformDispatcher;
 import 'ui/theme/liquid_glass.dart';
 import 'package:flutter/material.dart';
+import 'package:dio/dio.dart' show BaseOptions, Dio;
+import 'package:flutter/foundation.dart' show kReleaseMode;
 import 'package:flutter/services.dart' show ServicesBinding;
 import 'package:path_provider/path_provider.dart';
 import 'android/android_app.dart';
@@ -11,8 +13,13 @@ import 'desktop/big_screen.dart';
 import 'desktop/desktop_app.dart';
 import 'desktop/gamepad.dart';
 import 'desktop/leave.dart';
+import 'desktop/updates.dart';
 import 'desktop/window_state.dart';
 import 'ios/ios_app.dart';
+import 'src/json.dart';
+import 'src/platform.dart' show desktopVersion;
+import 'ui/i18n/i18n.dart';
+import 'ui/state/computer_updates.dart';
 
 /// Started by Android's WorkManager, without a screen, to finish downloads.
 @pragma('vm:entry-point')
@@ -51,10 +58,37 @@ Future<void> main() async {
     bounds.start();
   }
 
+  var putOff = await app.db.state('update');
+  final updates = DesktopUpdates(
+    http: Dio(
+      BaseOptions(
+        connectTimeout: const Duration(seconds: 15),
+        receiveTimeout: const Duration(seconds: 30),
+        headers: {'User-Agent': 'Breeze/$desktopVersion'},
+      ),
+    ),
+    installedVersion: desktopVersion,
+    installed: Installed.find(),
+    folder: Directory('${support.path}${Platform.pathSeparator}updates'),
+    playing: () => app.ui.isPlaying,
+    open: app.ui.openLink,
+    remembered: () => putOff,
+    remember: (Json value) {
+      putOff = value;
+      app.db.saveState('update', value).ignore();
+    },
+    // In Game Mode, Steam has to start Breeze again.
+    reopens: !big,
+    quit: () =>
+        ServicesBinding.instance.exitApplication(AppExitType.cancelable),
+  );
+  app.ui.updates = updates;
+
   Gamepads? gamepads;
   Future<void>? closing;
   Future<void> shutdown() => closing ??= () async {
     try {
+      updates.dispose();
       gamepads?.stop();
       await bounds?.stop();
       window?.hide();
@@ -95,5 +129,23 @@ Future<void> main() async {
   await LiquidGlass.load();
   final shown = BreezeApp(controller: app.ui);
   runApp(big ? BigScreen(child: shown) : shown);
-  if (big) gamepads = Gamepads.start();
+  if (big) {
+    gamepads = Gamepads.start();
+    // The television layout has no card for it.
+    var told = '';
+    updates.addListener(() {
+      if (updates.phase == ComputerUpdatePhase.available &&
+          updates.noticed &&
+          told != updates.version) {
+        told = updates.version;
+        app.ui.showToast(
+          t('Breeze {version} is out. Get it in Settings → Updates.', {
+            'version': told,
+          }),
+          stays: const Duration(seconds: 8),
+        );
+      }
+    });
+  }
+  if (kReleaseMode) updates.start();
 }

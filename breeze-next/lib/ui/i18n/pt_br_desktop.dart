@@ -453,4 +453,22 @@ const Map<String, String> desktopPortuguese = {
   'Hide card': 'Ocultar cartão',
   'Card hidden.': 'Cartão ocultado.',
   'Show hidden cards ({count})': 'Mostrar cartões ocultos ({count})',
+  'Updates': 'Atualizações',
+  'Get the newest Breeze': 'Tenha sempre o Breeze mais novo',
+  'Looking for updates…': 'Buscando atualizações…',
+  'Update now': 'Atualizar agora',
+  'Restart Breeze': 'Reiniciar o Breeze',
+  'Close Breeze': 'Fechar o Breeze',
+  '{app} {version} is ready. Restart when it suits you.':
+      'O {app} {version} está pronto. Reinicie quando quiser.',
+  '{app} {version} is in place. Close Breeze and open it again.':
+      'O {app} {version} já está instalado. Feche o Breeze e abra de novo.',
+  'The download did not pass verification. Try again.':
+      'O arquivo baixado não passou na verificação. Tente de novo.',
+  'Breeze looks for new versions by itself and installs them when you say so.':
+      'O Breeze busca versões novas sozinho e instala quando você quiser.',
+  'Breeze looks for new versions by itself and opens the download for you.':
+      'O Breeze busca versões novas sozinho e abre o download pra você.',
+  'Breeze {version} is out. Get it in Settings → Updates.':
+      'Saiu o Breeze {version}. Atualize em Configurações → Atualizações.',
 };

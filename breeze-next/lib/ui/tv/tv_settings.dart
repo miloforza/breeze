@@ -8,6 +8,7 @@ import '../components/account_sheet.dart' show deviceName, deviceSeen;
 import '../components/profile_avatar.dart';
 import '../components/region_options.dart';
 import '../components/scrobble_sheet.dart' show scrobbleStatus;
+import '../components/update_notice.dart' show updateAction, updateText;
 import '../components/whats_new.dart' show openWebsite, supportBreeze;
 import '../i18n/i18n.dart';
 import '../shells/tv_shell.dart';
@@ -592,6 +593,28 @@ class _TvSettingsState extends State<TvSettings> {
                   ),
                 ),
               ),
+            ),
+          ],
+        ),
+      if (ui.updates case final updates?)
+        section(
+          'updates',
+          t('Updates'),
+          t('Get the newest Breeze'),
+          icon: Icons.system_update_alt_rounded,
+          [
+            ListenableBuilder(
+              listenable: updates,
+              builder: (context, _) {
+                final action = updateAction(updates);
+                return TvTile(
+                  key: const ValueKey('tv-settings-update-computer'),
+                  icon: Icons.system_update_alt_rounded,
+                  title: action?.label ?? t('Check for updates'),
+                  subtitle: updateText(updates),
+                  onSelect: action?.run ?? () {},
+                );
+              },
             ),
           ],
         ),

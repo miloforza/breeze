@@ -28,9 +28,9 @@ Está tudo nas [Releases do GitHub](https://github.com/miloforza/breeze/releases
 
 **Android e Android TV.** Baixe o **Breeze-Android.apk** e abra. Se pedir, permita que o navegador ou gerenciador de arquivos instale apps desconhecidos. Vai atualizar? Instale por cima do app que já existe e sua biblioteca vem junto. Desinstalar pode apagar os dados locais, então não faça isso.
 
-**Windows.** Baixe o instalador do Windows (`.exe`) e execute. Prefere sem instalar? Pegue o ZIP, extraia tudo e abra o Breeze. Saiu versão nova? Baixe o instalador de novo e execute por cima da antiga.
+**Windows.** Baixe o instalador do Windows (`.exe`) e execute. Prefere sem instalar? Pegue o ZIP, extraia tudo e abra o Breeze. Com o instalador, o Breeze avisa quando sai versão nova e se atualiza quando você quiser. Com o ZIP, ele abre o download pra você.
 
-**Linux.** Baixe o AppImage, marque como executável e abra. Prefere um pacote? Também tem **.deb**, **.rpm** e um arquivo **Flatpak**. Saiu versão nova? É só baixar de novo; sua biblioteca continua no lugar.
+**Linux.** Baixe o AppImage, marque como executável e abra. Prefere um pacote? Também tem **.deb**, **.rpm** e um arquivo **Flatpak**. O AppImage se atualiza quando você quiser. Nos outros, o Breeze avisa da versão nova e abre o download; sua biblioteca continua no lugar.
 
 **Steam Deck.** Baixe o mesmo AppImage no Modo Desktop, adicione à Steam como jogo não Steam e abra pelo Modo Jogo.
 
@@ -64,7 +64,7 @@ https://raw.githubusercontent.com/miloforza/breeze/main/altstore-source.json
 
 Com um Apple ID gratuito a assinatura dura 7 dias, então renove antes de vencer. A Apple gosta de dar uma conferida. Prefere outra ferramenta, como o Sideloadly? Baixe o **IPA** e instale por sideload.
 
-No Android, o Breeze pode procurar versões novas sozinho: **Configurações → Ajuda e atualizações → Buscar atualizações**.
+Quer procurar uma versão nova por conta própria? No Android: **Configurações → Ajuda e atualizações → Buscar atualizações**. No computador: **Configurações → Atualizações**.
 
 ## Uma olhadinha na vitrine
 

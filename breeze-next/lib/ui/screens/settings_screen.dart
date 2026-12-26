@@ -10,6 +10,7 @@ import '../components/profile_avatar.dart';
 import '../components/scrobble_sheet.dart';
 import '../components/region_options.dart';
 import '../components/taste_sheets.dart';
+import '../components/update_notice.dart';
 import '../components/whats_new.dart';
 import '../i18n/i18n.dart';
 import '../state/breeze_scope.dart';
@@ -565,6 +566,15 @@ class BreezeSettingsScreen extends StatelessWidget {
             () => [PhoneSupport(phone: phone, palette: palette)],
           ),
         ],
+        if (ui.updates case final updates?)
+          section(
+            'updates',
+            Icons.system_update_alt_rounded,
+            t('Updates'),
+            t('Get the newest Breeze'),
+            key: const ValueKey('settings-updates'),
+            () => [UpdateSettings(updates: updates, palette: palette)],
+          ),
         section(
           'about',
           Icons.info_outline_rounded,

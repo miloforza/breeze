@@ -123,6 +123,26 @@ jobs:
         if: runner.os == 'Linux'
         run: packaging/linux/package.sh "$DESKTOP_VERSION"
 
+      - name: Update an AppImage from GitHub and open it
+        if: runner.os == 'Linux'
+        run: |
+          set -euo pipefail
+          copy="$RUNNER_TEMP/My Breeze.AppImage"
+          cp "build/dist/linux/Breeze-$DESKTOP_VERSION-linux-x86_64.AppImage" "$copy"
+          sudo apt-get install -y -qq fuse3
+          log="$RUNNER_TEMP/update.log"
+          BREEZE_LIVE_UPDATE="$copy" LIBGL_ALWAYS_SOFTWARE=1 \
+            xvfb-run -a -s '-screen 0 1280x800x24' dbus-run-session \
+            flutter test --no-pub --reporter expanded test/live_updates_test.dart | tee "$log"
+          pkill -x breeze_next || true
+          curl --retry 3 -fsSL "$(curl -fsSL -H "Authorization: Bearer $GH_TOKEN" "https://api.github.com/repos/miloforza/breeze/releases?per_page=50" |
+            python3 -c 'import json,sys; print(next(a["browser_download_url"] for r in json.load(sys.stdin) if r["tag_name"].startswith("desktop-v") and not r["draft"] for a in r["assets"] if a["name"] == "SHA256SUMS.txt"))')" |
+            awk '/AppImage$/ {print $1}' > expected
+          [[ "$(sha256sum < "$copy" | cut -d' ' -f1)" == "$(cat expected)" ]]
+          rm expected "$copy"
+        env:
+          GH_TOKEN: ${{ github.token }}
+
       - name: Package Flatpak
         if: runner.os == 'Linux'
         run: |
@@ -170,6 +190,39 @@ jobs:
             [System.Runtime.InteropServices.NativeLibrary]::Free($handle)
           }
           ./packaging/windows/package.ps1 -Version $env:DESKTOP_VERSION
+
+      - name: Update an installed Breeze the way Breeze does it
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          # The first public version for PC is what people update from.
+          $old = "$env:RUNNER_TEMP\old-setup.exe"
+          curl.exe --retry 3 -fsSL -o $old "https://github.com/miloforza/breeze/releases/download/desktop-v0.8.0/Breeze-0.8.0-windows-x64-setup.exe"
+          $hash = (Get-FileHash $old -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($hash -ne '69c39051b722eefd353a52daa488a6c3419cbcd41512d0a1e2130e5b3afe244e') { throw 'Not the public 0.8.0 installer' }
+          Start-Process $old '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -Wait
+          $app = "$env:LOCALAPPDATA\Programs\Breeze Desktop"
+          if (!(Test-Path "$app\unins000.exe")) { throw 'The updater looks for unins000.exe here' }
+          $running = Start-Process "$app\Breeze.exe" -PassThru
+          Start-Sleep 5
+          if ($running.HasExited) { throw 'Breeze 0.8.0 did not stay open' }
+          $setup = "$PWD\build\dist\windows\Breeze-$env:DESKTOP_VERSION-windows-x64-setup.exe"
+          $update = Start-Process $setup '/SILENT','/SUPPRESSMSGBOXES','/NORESTART',"/waitpid=$($running.Id)",'/relaunch=1' -PassThru
+          Start-Sleep 5
+          if ($update.HasExited -or $running.HasExited) { throw 'The installer did not wait for Breeze to close' }
+          Stop-Process $running
+          if (!$update.WaitForExit(120000)) { throw 'The installer did not finish' }
+          Start-Sleep 8
+          $new = Get-Process Breeze -ErrorAction SilentlyContinue
+          if (!$new -or $new.Path -ne "$app\Breeze.exe") { throw 'Breeze did not open again' }
+          foreach ($file in 'Breeze.exe', 'data\app.so') {
+            $a = (Get-FileHash "$app\$file").Hash
+            $b = (Get-FileHash "$PWD\build\windows\x64\runner\Release\$file").Hash
+            if ($a -ne $b) { throw "$file is still the old one" }
+          }
+          $new | Stop-Process
+          "Updated from 0.8.0 to $env:DESKTOP_VERSION and opened again"
 
       - name: Verify platform checksums
         working-directory: breeze-next/build/dist/${{ matrix.platform }}
