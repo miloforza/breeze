@@ -578,12 +578,14 @@ class _Lens extends SnapshotPainter {
       size.width, size.height,
       _rect.left, _rect.top, _rect.width, _rect.height,
       _radius,
-      // Icons stand close to the edge of a menu: bend them only a little.
-      (menu ? 0.20 : 0.30) * side,
-      (menu ? 0.10 : 0.30) * side * _lift,
-      (menu ? 0.07 : 0.05) * _lift,
+      // Lines of a menu are low: a wider, softer curve keeps them readable.
+      (menu ? 0.45 : 0.30) * side,
+      (menu ? 0.24 : 0.30) * side * _lift,
+      0.05 * _lift,
       1 + (menu ? 0.03 : 0.07) * _lift,
-      (menu ? 0.19 : 0.10) * _lift,
+      0.10 * _lift,
+      // Along the way the lens moves; the icons at a menu's side stay clear.
+      menu ? 0.4 : 1.0, menu ? 1.0 : 0.4,
     ];
     for (final (i, v) in values.indexed) {
       shader.setFloat(i, v);

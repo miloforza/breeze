@@ -12,6 +12,7 @@ uniform float uBend;    // how far the rim displaces the labels
 uniform float uChroma;  // colour separation at the rim
 uniform float uZoom;
 uniform float uRim;     // strength of the light on the rim
+uniform vec2 uAcross;   // how much of the bend goes sideways and up or down
 uniform sampler2D uTexture;
 
 out vec4 fragColor;
@@ -36,7 +37,7 @@ void main() {
   float t = clamp(1.0 - inside / max(uEdge, 0.001), 0.0, 1.0);
   float slope = 1.0 - sqrt(max(0.0, 1.0 - t * t));
   vec2 shift = normal * uBend * slope;
-  shift.y *= 0.4;
+  shift *= uAcross;
   vec2 src = centre + p / uZoom;
 
   vec4 green = label(src - shift);
