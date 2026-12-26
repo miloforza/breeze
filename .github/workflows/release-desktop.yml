@@ -1,5 +1,7 @@
 name: Breeze desktop release
 
+# A tag desktop-v<version> becomes a public release for computers.
+# start-desktop-release.yml makes that tag when main gets a new version.
 on:
   push:
     tags: ['desktop-v*']
@@ -7,6 +9,8 @@ on:
     paths:
       - 'breeze-next/**'
       - '.github/workflows/release-desktop.yml'
+  # On a desktop-v* tag this is a release, the same as pushing the tag. On a
+  # branch it builds and tests without publishing.
   workflow_dispatch:
 
 permissions: {}
@@ -42,7 +46,7 @@ jobs:
           set -euo pipefail
           version=$(sed -nE 's/^version: ([0-9]+\.[0-9]+\.[0-9]+)([-+].*)?$/\1/p' pubspec.yaml)
           [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
-          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
             [[ "$GITHUB_REF" == "refs/tags/desktop-v$version" ]]
             git merge-base --is-ancestor HEAD origin/main
             test -s "../release-notes/$GITHUB_REF_NAME.md"
@@ -283,7 +287,9 @@ jobs:
 
   publish:
     needs: build
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/desktop-v')
+    if: startsWith(github.ref, 'refs/tags/desktop-v')
+    # Its required reviewers say yes before anything is public.
+    environment: breeze-desktop-release
     permissions:
       contents: write
     runs-on: ubuntu-24.04

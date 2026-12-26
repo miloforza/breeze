@@ -130,6 +130,7 @@ Json _apple(int i, {String? name, String? feed}) => {
 }
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   test('favourites come from what is heard, liked and skipped', () {
     final a = _song('a', 'Alpha'), b = _song('b', 'Beta'), c = _song('c', 'Gamma');
     final old = _song('d', 'Long ago'), skipped = _song('e', 'Skipped');
