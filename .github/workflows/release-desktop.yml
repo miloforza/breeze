@@ -123,8 +123,6 @@ jobs:
         if: runner.os == 'Linux'
         run: packaging/linux/package.sh "$DESKTOP_VERSION"
 
-      # The Flatpak is made from the AppImage that carries its own libraries.
-      # That AppImage stays in the test artifact; it is not a release file.
       - name: Package Flatpak
         if: runner.os == 'Linux'
         run: |
@@ -132,10 +130,9 @@ jobs:
           # Ubuntu 24.04 blocks the sandbox Flatpak needs unless this is off.
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           flatpak remote-add --user --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
-          packaging/linux/portable.sh "$DESKTOP_VERSION"
           out=build/dist/linux
           name="Breeze-$DESKTOP_VERSION-linux-x86_64"
-          packaging/flatpak/build.sh "$DESKTOP_VERSION" "$out/$name-portable.AppImage" "$out"
+          packaging/flatpak/build.sh "$DESKTOP_VERSION" "$out/$name.AppImage" "$out"
           cd "$out"
           sha256sum "$name.flatpak" >> SHA256SUMS.txt
 
@@ -227,5 +224,5 @@ jobs:
           set -euo pipefail
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
             --verify-tag --latest=false --title "Breeze Desktop ${GITHUB_REF_NAME#desktop-}" \
-            --notes "Windows 10/11 x64 and Linux x86-64. Linux requires GTK 3, libsecret, libmpv.so.2 and SQLite 3. Fedora: gtk3 libsecret mpv-libs sqlite-libs. Ubuntu 24.04: libgtk-3-0t64 libsecret-1-0 libmpv2 libsqlite3-0. Make the AppImage executable before launching. The Flatpak brings the player library with it and uses the GNOME runtime from Flathub." \
+            --notes "Windows 10/11 x64 and Linux x86-64. Not sure which Linux file? Take the AppImage: it runs on the Steam Deck too. Make it executable before launching. Fedora can use the .rpm, Ubuntu 24.04 and Debian 13 or newer the .deb. The Flatpak uses the GNOME runtime from Flathub. The .tar.gz needs GTK 3, libsecret, libmpv.so.2 and SQLite 3 on your system." \
             ./*

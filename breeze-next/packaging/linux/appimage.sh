@@ -1,19 +1,18 @@
 #!/usr/bin/env bash
-# An AppImage that also starts where the player library is not installed, such
-# as on a Steam Deck. Run on Ubuntu 24.04 after package.sh:
-#   packaging/linux/portable.sh X.Y.Z
+# Makes the AppImage from the Linux tarball. It also starts where the player
+# library is not installed, such as on a Steam Deck.
+#   packaging/linux/appimage.sh X.Y.Z Breeze-X.Y.Z-linux-x86_64.tar.gz <out-dir>
 # It carries libmpv, SQLite, libsecret and SDL (controllers) with everything
-# they need. AppRun
-# uses a carried library only when the system has none of that name.
+# they need. AppRun uses a carried library only when the system has none of
+# that name. Release files are made on Ubuntu 24.04.
 set -euo pipefail
 export LC_ALL=C
-cd "$(dirname "$0")/../.."
-version=${1:?Usage: packaging/linux/portable.sh X.Y.Z}
-out="$PWD/build/dist/linux"
-work=$(mktemp -d "$PWD/build/portable.XXXXXXXX")
+version=$1 tarball=$(realpath "$2") out=$(realpath "$3")
+[[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+work=$(mktemp -d "$out/appimage.XXXXXXXX")
 trap 'rm -rf "$work"' EXIT
 name="Breeze-$version-linux-x86_64"
-tar -xzf "$out/$name.tar.gz" -C "$work"
+tar -xzf "$tarball" -C "$work"
 app="$work/$name"
 mkdir "$app/carried"
 cache=$(ldconfig -p)
@@ -45,12 +44,17 @@ LD_LIBRARY_PATH="$dir${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" "$here/breeze_next" 
 RUN
 chmod 755 "$app/AppRun"
 ln -s breeze-desktop.png "$app/.DirIcon"
+
+# Type 2 AppImage = pinned runtime followed by SquashFS at the ELF boundary.
 runtime="$work/runtime"
 curl -fsSL --retry 3 https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-x86_64 -o "$runtime"
 (cd "$work" && echo '2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d  runtime' | sha256sum --check)
-image="$work/$name-portable.AppImage"
+image="$work/$name.AppImage"
 mksquashfs "$app" "$image" -offset "$(stat -c %s "$runtime")" -noappend -all-root -no-progress -quiet
 dd if="$runtime" of="$image" conv=notrunc status=none
 chmod 755 "$image"
+(cd "$work" && "$image" --appimage-extract >/dev/null)
+test -x "$work/squashfs-root/AppRun"
+diff -qr --no-dereference "$app" "$work/squashfs-root"
 mv "$image" "$out/"
-ls -l "$out"
+echo "AppImage extraction verified, carries $(ls "$app/carried" | wc -l) libraries"
