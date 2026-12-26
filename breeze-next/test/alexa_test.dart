@@ -75,9 +75,9 @@ void main() {
     var asked = 0;
     final finder = AlexaFinder(
       Catalog(
-        stub((_) {
+        stub((options) {
           asked++;
-          return (403, const <String, dynamic>{});
+          throw DioException(requestOptions: options);
         }),
         '1',
       ),
