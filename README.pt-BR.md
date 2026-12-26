@@ -176,6 +176,7 @@ A conta Breeze é opcional. Contas novas precisam de convite, e os convites são
 - **A sincronização** guarda playlists, curtidas, não curtidas, faixas ocultas, histórico de reprodução e de busca, feeds seguidos, episódios concluídos, posições para continuar, interesses e preferências de descoberta e autoplay.
 - **Em cada aparelho**, downloads, temas, equalizador, volume, velocidade e crossfade ficam locais.
 - **O Brisar Juntos** compartilha informações da sala e da reprodução pelo Breeze pra manter todo mundo no tempo, mesmo sem login.
+- **As sugestões** são calculadas no seu aparelho, a partir do que você curte e ouve. Pra achar podcasts parecidos, o Breeze procura os nomes dos seus favoritos no Apple Podcasts. Desative **Sugestões personalizadas** nas Configurações pra parar os dois.
 - **Ouvindo online.** Buscas, descoberta, capas, letras, rádio e streaming podem falar com serviços externos, como o YouTube, rádios e hosts de podcast. Eles recebem as requisições e podem ver seu endereço IP.
 - **Relatar um problema** envia sua descrição, versão do app, plataforma, detalhes do aparelho e registros recentes do Breeze quando você toca em **Enviar relato**. Se você estiver conectado, o relato pode ser ligado à sua conta e nome de exibição. Os registros são filtrados contra informações sensíveis, mas ainda podem conter detalhes do que você ouviu. O Breeze agenda a exclusão dos relatos depois de 30 dias.
 

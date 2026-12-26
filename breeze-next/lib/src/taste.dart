@@ -37,7 +37,9 @@ bool _unwanted(Library library, String id) {
       integer(s['skips']) >= 2 && integer(s['completions']) == 0;
 }
 
-typedef TasteArtist = ({String name, List<Track> songs});
+/// [liked] counts the songs that were chosen or really listened to: one that
+/// AutoPlay brought and was half heard is not among them.
+typedef TasteArtist = ({String name, List<Track> songs, int liked});
 
 String _lead(Track t) {
   final name = rows(t.catalog?['artists']).firstOrNull?['name'];
@@ -85,16 +87,32 @@ List<TasteArtist> tasteArtists(
         songs: [
           for (final s in songs..sort((a, b) => b.$1.compareTo(a.$1))) s.$2,
         ],
+        liked: songs
+            .where((s) => s.$1 >= 4 || saved.contains(s.$2.id))
+            .length,
       ),
   ];
 }
 
+/// Loving one song is not loving the artist, nor the genre: "Because you listen
+/// to" needs three of theirs.
+List<TasteArtist> tasteLoved(List<TasteArtist> artists) => [
+  for (final a in artists)
+    if (a.liked >= 3) a,
+];
+
 /// The songs "For you" goes by: one each of up to eight favourite artists,
-/// another one every day. None before there are three: that says too little
+/// another one every day. Artists with a single song only count while there are
+/// not three others. None before there are three at all: that says too little
 /// about what someone likes.
-List<Track> tasteSeeds(List<TasteArtist> artists, int day) => artists.length < 3
-    ? const []
-    : [for (final a in artists.take(8)) tasteSong(a, day)];
+List<Track> tasteSeeds(List<TasteArtist> artists, int day) {
+  final more = [
+    for (final a in artists)
+      if (a.liked > 1) a,
+  ];
+  final by = more.length < 3 ? artists : more;
+  return by.length < 3 ? const [] : [for (final a in by.take(8)) tasteSong(a, day)];
+}
 
 /// One of the artist's best few songs, another one each day.
 Track tasteSong(TasteArtist a, int day) =>

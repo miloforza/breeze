@@ -7,6 +7,7 @@ import '../../src/scrobble.dart';
 import '../../src/share.dart';
 import '../components/scrobble_sheet.dart';
 import '../../src/song_details.dart';
+import '../../src/support_page.dart';
 import '../components/catalog_widgets.dart' show formatDuration;
 import '../components/extra_sheets.dart' show ShareSheet, creditRows;
 import '../components/glass_sheets.dart' show remoteDeviceIcon;
@@ -207,6 +208,22 @@ abstract final class TvSheet {
       subtitle: subtitle,
       child: child,
     );
+    TvPanel code(String title, String link, String note, String close) => side(
+      title,
+      Column(
+        children: [
+          BreezeQrCode(data: link, label: note, size: 240),
+          const SizedBox(height: 12),
+          TvText.small(note, lines: 2),
+          const SizedBox(height: 12),
+          TvButton(
+            key: ValueKey(close),
+            label: t('Close'),
+            onSelect: ui.closeSheet,
+          ),
+        ],
+      ),
+    );
     return switch (ui.activeSheet) {
       BreezeSheetType.together => TvPanel(
         key: const ValueKey('tv-sheet-together'),
@@ -295,25 +312,17 @@ abstract final class TvSheet {
           ],
         ),
       ),
-      BreezeSheetType.support => side(
+      BreezeSheetType.support => code(
         t('Support Breeze'),
-        Column(
-          children: [
-            BreezeQrCode(
-              data: ui.supportPage,
-              label: t('Scan with your phone to support Breeze.'),
-              size: 240,
-            ),
-            const SizedBox(height: 12),
-            TvText.small(t('Scan with your phone to support Breeze.'), lines: 2),
-            const SizedBox(height: 12),
-            TvButton(
-              key: const ValueKey('tv-support-close'),
-              label: t('Close'),
-              onSelect: ui.closeSheet,
-            ),
-          ],
-        ),
+        ui.supportPage,
+        t('Scan with your phone to support Breeze.'),
+        'tv-support-close',
+      ),
+      BreezeSheetType.website => code(
+        t('Breeze website'),
+        breezeWebsite,
+        t('Scan with your phone to open the website.'),
+        'tv-website-close',
       ),
       // Nothing on a TV opens the others.
       _ => side(

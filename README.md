@@ -176,6 +176,7 @@ A Breeze account is optional. New accounts need an invitation, and invitations a
 - **Sync** stores playlists, likes, dislikes, hidden tracks, listening and search history, followed feeds, finished episodes, resume positions, interests and discovery and autoplay preferences.
 - **On each device**, downloads, themes, EQ, volume, playback speed and crossfade stay local.
 - **Together** shares room and playback information through Breeze to keep listeners in time, even when signed out.
+- **Suggestions** are worked out on your device from what you like and listen to. To find similar podcasts, Breeze looks up the names of your favourite ones on Apple Podcasts. Turn off **Personalized suggestions** in Settings to stop both.
 - **Online listening.** Searches, discovery, artwork, lyrics, radio and streaming can contact outside providers such as YouTube, radio stations and podcast hosts. They receive the requests and can see your IP address.
 - **Report a problem** sends your description, app version, platform, device details and recent Breeze logs when you tap **Send report**. If signed in, the report can be linked to your account and display name. Logs are filtered for sensitive information but can still contain listening details. Breeze schedules reports for deletion after 30 days.
 

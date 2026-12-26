@@ -110,6 +110,7 @@ enum BreezeSheetType {
   clearHistory,
   downloadOptions,
   whatsNew,
+  website,
   support,
 }
 

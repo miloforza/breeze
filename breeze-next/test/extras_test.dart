@@ -310,6 +310,8 @@ void main() {
         clientId: '1',
         dial: () async => link,
         spacing: Duration.zero,
+        // Two readings of a real clock can fall on either side of a step.
+        now: () => 1000000,
       )..setEnabled(true);
       discord.update(playing(song(1)));
       await pumpEventQueue();

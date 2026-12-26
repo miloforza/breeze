@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import '../../src/support_page.dart';
 import '../i18n/i18n.dart';
 import '../state/breeze_scope.dart';
 import '../state/ui_controller.dart';
@@ -125,6 +126,11 @@ void supportBreeze(BreezeUiController ui) {
         : unawaited(ui.openLink(ui.supportPage));
   }
 }
+
+/// Opens Breeze's website, or its code on a television.
+void openWebsite(BreezeUiController ui) => ui.isTv
+    ? ui.openSheet(BreezeSheetType.website)
+    : unawaited(ui.openLink(breezeWebsite));
 
 /// "What's new", for every layout.
 class WhatsNew extends StatelessWidget {

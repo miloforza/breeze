@@ -156,15 +156,32 @@ void main() {
   });
 
   test('For you goes by several artists, never by one song', () {
-    TasteArtist artist(int i) => (
+    TasteArtist artist(int i, [int liked = 3]) => (
       name: 'A$i',
       songs: [for (var s = 0; s < 3; s++) _song('s$i$s', 'A$i')],
+      liked: liked,
     );
     expect(tasteSeeds([artist(1), artist(2)], 0), isEmpty);
     final many = [for (var i = 0; i < 12; i++) artist(i)];
     final today = tasteSeeds(many, 0), tomorrow = tasteSeeds(many, 1);
     expect({for (final t in today) t.artist}, hasLength(8));
     expect(today.first.id, isNot(tomorrow.first.id));
+
+    // One loved song is not a loved artist, however often it plays.
+    final single = [artist(0, 1), for (var i = 1; i < 5; i++) artist(i)];
+    expect(tasteSeeds(single, 0).map((t) => t.artist), isNot(contains('A0')));
+    expect(tasteSeeds(single.take(3).toList(), 0), hasLength(3));
+    expect(tasteLoved(single).map((a) => a.name), isNot(contains('A0')));
+    final hit = tasteArtists(
+      _library({
+        _song('z1', 'Funk'): _heard(3600, completions: 20),
+        _song('z2', 'Funk'): _heard(100),
+        _song('z3', 'Funk'): _heard(90),
+      }),
+      now: _now,
+    );
+    expect(hit.single.liked, 1);
+    expect(tasteLoved(hit), isEmpty);
 
     // Kept songs count, five of each artist at most.
     final library = Library.fromJson({
@@ -242,6 +259,9 @@ void main() {
     await db.saveLibrary(
       _library({
         recited: _heard(3600, completions: 20),
+        _song('o', 'One hit'): _heard(3600, completions: 20),
+        for (final (id, artist) in [('a', 'Alpha'), ('b', 'Beta'), ('c', 'Gamma')])
+          for (var i = 1; i < 3; i++) _song('$id$i', artist): _heard(300),
         a: _heard(1200),
         b: _heard(900),
         c: _heard(600),

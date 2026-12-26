@@ -55,6 +55,9 @@ const aboutPortuguese = <String, String>{
   'Breeze is free. If it ever turned one song into three hours for you, there is a support button in Settings → About.':
       'O Breeze é grátis. Se ele já transformou uma música em três horas para você, há um botão de apoio em Configurações → Sobre.',
   'Support Breeze': 'Apoiar o Breeze',
+  'Breeze website': 'Site do Breeze',
+  'Scan with your phone to open the website.':
+      'Escaneie com o celular para abrir o site.',
   'Breeze is free. A coffee on Ko-fi keeps it blowing.':
       'O Breeze é grátis. Um café no Ko-fi mantém o vento soprando.',
   'The Ko-fi page is Coming Soon™. Hold on to that coffee!':

@@ -344,6 +344,7 @@ class _SheetBody extends StatelessWidget {
       BreezeSheetType.downloadOptions => t('Downloads & storage'),
       BreezeSheetType.whatsNew => t("What's new"),
       BreezeSheetType.support => t('Support Breeze'),
+      BreezeSheetType.website => t('Breeze website'),
       // The wordmark is its heading.
       BreezeSheetType.signIn => '',
     };
@@ -439,7 +440,8 @@ class _SheetBody extends StatelessWidget {
           ),
           BreezeSheetType.whatsNew => const WhatsNew(),
           // Only a television shows a code for it.
-          BreezeSheetType.support => const SizedBox.shrink(),
+          BreezeSheetType.support ||
+          BreezeSheetType.website => const SizedBox.shrink(),
           BreezeSheetType.signIn => const BreezeSignInSheet(),
         },
       ],
