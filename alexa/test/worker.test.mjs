@@ -206,3 +206,111 @@ test('a phone that disconnects is forgotten, but an earlier one cannot disconnec
   assert.match(spoken(await ask({type: 'LaunchRequest'}, {user: 'leaver'})), />\d{6}</);
   assert.equal((await connect(second.token)).status, 401);
 });
+
+/** A Breeze that finds everything, except the songs in `bad`. */
+async function player(user, {count = 4, bad = []} = {}) {
+  const {device} = await paired(user), asked = [];
+  const id = n => `track-${String(n).padStart(5, '0')}`;
+  const link = (n, life = 6 * 3600) => `https://a.googlevideo.com/videoplayback?id=${id(n)}&expire=${Math.floor(Date.now() / 1000) + life}`;
+  (async () => {
+    for (;;) {
+      const message = await device.next();
+      asked.push(message);
+      if (message.type === 'find') device.send({type: 'song', id: message.id, track: id(0), title: 'Song 0', artist: 'A', url: link(0)});
+      if (message.type === 'link') {
+        const n = Number(message.track.slice(6));
+        device.send({type: 'song', id: message.id, ...(!bad.includes(n) && {url: link(n)})});
+      }
+      if (message.type === 'more') {
+        const last = Number(message.track.slice(6));
+        device.send({type: 'queue', id: message.id, items: Array.from({length: Math.max(1, count - last + 1)}, (_, i) => ({
+          track: id(last + i), title: `Song ${last + i}`, artist: 'A',
+        }))});
+      }
+    }
+  })();
+  const say = request => ask(request, {user});
+  const event = (kind, token, rest) => say({type: `AudioPlayer.${kind}`, token, offsetInMilliseconds: 0, ...rest});
+  const which = response => Number(response.directives?.[0]?.audioItem?.stream.url.match(/id=track-(\d+)/)?.[1] ?? -1);
+  const token = response => response.directives[0].audioItem.stream.token;
+  const settle = () => new Promise(resolve => setTimeout(resolve, 200));
+  const first = await say(play('a'));
+  await settle();
+  return {device, asked, say, event, which, token, settle, first};
+}
+
+test('goes on to the next song by itself, even with the phone gone', async () => {
+  const {device, asked, event, which, token, settle, first} = await player('radio');
+  assert.equal(which(first), 0);
+  await event('PlaybackStarted', token(first));
+  await settle();
+  assert.equal(asked.filter(message => message.type === 'more' && message.title === 'Song 0').length, 1);
+  device.socket.close(1000);
+  await device.closed;
+  const second = await event('PlaybackNearlyFinished', token(first));
+  assert.equal(which(second), 1);
+  assert.equal(second.outputSpeech, undefined);
+  assert.equal(second.directives[0].playBehavior, 'ENQUEUE');
+  assert.equal(second.directives[0].audioItem.stream.expectedPreviousToken, token(first));
+  await event('PlaybackFinished', token(first));
+  await event('PlaybackStarted', token(second));
+  const third = await event('PlaybackNearlyFinished', token(second));
+  assert.equal(which(third), 2);
+  await event('PlaybackStarted', token(third));
+  // Only so many are ready. The music ends, without a fuss.
+  assert.deepEqual(await event('PlaybackNearlyFinished', token(third)), {});
+});
+
+test('next and previous, by voice', async () => {
+  const {say, event, which, token, settle, first} = await player('voice', {count: 3});
+  await event('PlaybackStarted', token(first));
+  const second = await say(intent('AMAZON.NextIntent'));
+  assert.equal(which(second), 1);
+  assert.equal(second.directives[0].playBehavior, 'REPLACE_ALL');
+  assert.equal(second.outputSpeech, undefined);
+  // The old song stops because of it, which must not move the new one.
+  await event('PlaybackStopped', token(first), {offsetInMilliseconds: 5000});
+  await event('PlaybackStarted', token(second));
+  await settle();
+  await event('PlaybackStopped', token(second), {offsetInMilliseconds: 7000});
+  const resumed = await say(intent('AMAZON.ResumeIntent'));
+  assert.deepEqual([which(resumed), resumed.directives[0].audioItem.stream.offsetInMilliseconds], [1, 7000]);
+  assert.equal(which(await say(intent('AMAZON.PreviousIntent'))), 0);
+  // Before the first there is only the first, from the start.
+  const again = await say(intent('AMAZON.PreviousIntent'));
+  assert.deepEqual([which(again), again.directives[0].audioItem.stream.offsetInMilliseconds], [0, 0]);
+  for (const n of [1, 2, 3]) assert.equal(which(await say(intent('AMAZON.NextIntent'))), n);
+  assert.match(spoken(await say(intent('AMAZON.NextIntent'))), /Ainda não tenho a próxima/);
+});
+
+test('leaves out songs that cannot be played, and gives up when none can', async () => {
+  const {event, which, token, settle, first} = await player('broken', {count: 9, bad: [1, 3]});
+  await event('PlaybackStarted', token(first));
+  await settle();
+  const failed = {error: {type: 'MEDIA_ERROR_UNKNOWN', message: 'x'}};
+  // One fetched ahead fails while the song before it still plays.
+  const second = await event('PlaybackNearlyFinished', token(first));
+  assert.equal(which(second), 2);
+  const other = await event('PlaybackFailed', token(second), {...failed, currentPlaybackState: {token: token(first), playerActivity: 'PLAYING'}});
+  assert.equal(which(other), 4);
+  assert.equal(other.directives[0].audioItem.stream.expectedPreviousToken, token(first));
+  await event('PlaybackStarted', token(other));
+  const next = await event('PlaybackFailed', token(other), failed);
+  assert.deepEqual([which(next), next.directives[0].playBehavior], [5, 'REPLACE_ALL']);
+  await event('PlaybackStarted', token(next));
+  assert.deepEqual(await event('PlaybackFailed', token(next), failed), {});
+});
+
+test('a link that has run out is asked for again', async () => {
+  const {device} = await paired('old link');
+  const answer = ask(play('a'), {user: 'old link'});
+  const old = `https://a.googlevideo.com/x?expire=${Math.floor(Date.now() / 1000) + 60}`;
+  device.send({type: 'song', id: (await device.next()).id, track: 'aaaaaaaaaaa', title: 'T', artist: 'A', url: old});
+  await answer;
+  assert.equal((await device.next()).type, 'more');
+  const resumed = ask(intent('AMAZON.ResumeIntent'), {user: 'old link'});
+  const question = await device.next();
+  assert.deepEqual([question.type, question.track], ['link', 'aaaaaaaaaaa']);
+  device.send({type: 'song', id: question.id, url});
+  assert.equal((await resumed).directives[0].audioItem.stream.url, url);
+});

@@ -8,6 +8,8 @@ The skill is called "minha vitrola" because Alexa takes "abre Breeze" for songs 
 2. The Worker asks the paired Breeze over a WebSocket it keeps open.
 3. Breeze finds the song and answers with a stream link.
 4. The Echo plays the link itself, so "Alexa, para" stops it.
+5. The Worker keeps the queue: Breeze sends related songs, and the links of the next two are fetched
+   while a song plays, so "próxima" and the end of a song do not have to wait for the phone.
 
 The Worker answers only requests Amazon signed for this one skill, and passes on only links to
 YouTube's audio servers. Breeze is paired with a code Alexa says, once per Alexa account.

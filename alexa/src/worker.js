@@ -7,9 +7,9 @@ export {Home, Codes};
 const homeName = /^[0-9a-f]{64}$/;
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const {pathname} = new URL(request.url);
-    if (pathname === '/alexa' && request.method === 'POST') return alexa(request, env);
+    if (pathname === '/alexa' && request.method === 'POST') return alexa(request, env, ctx);
     if (pathname === '/pair' && request.method === 'POST') return pair(request, env);
     if (pathname === '/forget' && request.method === 'POST') return forget(request, env);
     if (pathname === '/device' && request.headers.get('Upgrade') === 'websocket') return device(request, env);
@@ -48,7 +48,7 @@ function token(request) {
   return homeName.test(home) && secret ? {home, secret} : {};
 }
 
-async function alexa(request, env) {
+async function alexa(request, env, ctx) {
   let message;
   try {
     message = await readAlexa(request, {skillId: env.SKILL_ID});
@@ -57,7 +57,7 @@ async function alexa(request, env) {
     return new Response('Bad request', {status: 400});
   }
   try {
-    return Response.json({version: '1.0', response: await answer(message, env)});
+    return Response.json({version: '1.0', response: await answer(message, env, ctx)});
   } catch (error) {
     console.error('Failed:', error?.stack ?? error);
     const silent = message.request.type.startsWith('AudioPlayer.');
@@ -74,12 +74,16 @@ function say(ssml, {ask = false, directives} = {}) {
   };
 }
 
-function play(song) {
+/** Now, or right after the song with the token `after`. The only place that hands an Echo a link. */
+function play(song, after) {
   return {
     type: 'AudioPlayer.Play',
-    playBehavior: 'REPLACE_ALL',
+    playBehavior: after ? 'ENQUEUE' : 'REPLACE_ALL',
     audioItem: {
-      stream: {token: song.token, url: song.url, offsetInMilliseconds: song.offset ?? 0},
+      stream: {
+        token: song.token, url: song.url, offsetInMilliseconds: song.offset ?? 0,
+        ...(after && {expectedPreviousToken: after}),
+      },
       metadata: {title: song.title, subtitle: song.artist},
     },
   };
@@ -87,7 +91,27 @@ function play(song) {
 
 const stop = {directives: [{type: 'AudioPlayer.Stop'}], shouldEndSession: true};
 
-async function answer(message, env) {
+/** The answer to news from the player. It cannot speak there, and only some news may be answered. */
+async function onward(request, home, ctx) {
+  const {token = '', currentPlaybackState: now} = request;
+  switch (request.type) {
+    case 'AudioPlayer.PlaybackStarted':
+      ctx.waitUntil(home.prepare());
+      return {};
+    case 'AudioPlayer.PlaybackNearlyFinished': {
+      const {song} = await home.near(1, token);
+      return song ? {directives: [play(song, token)]} : {};
+    }
+    case 'AudioPlayer.PlaybackFailed': {
+      const playing = now?.playerActivity === 'PLAYING' && now.token !== token ? now.token : undefined;
+      const {song} = await home.instead(token, playing);
+      return song ? {directives: [play(song, playing)]} : {};
+    }
+    default: return {};
+  }
+}
+
+async function answer(message, env, ctx) {
   const {request} = message;
   // The account's id for this skill. Only its hash is kept.
   const user = (message.context?.System ?? message.session).user.userId;
@@ -104,7 +128,7 @@ async function answer(message, env) {
     // Whether an Echo could play is only ever said here. Which song it was stays out.
     console.log('Echo:', event.kind, event.offset, event.error.replace(/https?:\S+/g, '(link)'));
     await home.report(event);
-    return {};
+    return onward(request, home, ctx);
   }
   if (request.type !== 'LaunchRequest' && request.type !== 'IntentRequest') return {};
 
@@ -117,26 +141,37 @@ async function answer(message, env) {
   const {paired, connected} = await home.status();
   if (intent === 'PairIntent' || !paired) return say(speech.code(await code()));
 
+  // Without a word: the music is the answer.
+  const go = ({song, problem}, none) => {
+    if (song) return {directives: [play(song)], shouldEndSession: true};
+    if (problem === 'asleep') return asleep();
+    return problem === 'slow' ? say(speech.slow) : say(none ?? speech.noNext, {ask: true});
+  };
+  const again = async () => {
+    const {song, problem} = await home.song();
+    return go({song: song && {...song, offset: 0}, problem}, speech.noResume);
+  };
+
   switch (intent) {
     case 'PlayIntent': {
       const query = (request.intent.slots?.query?.value ?? '').trim().slice(0, 200);
       if (!query) return say(speech.unclear, {ask: true});
       const {song, problem} = await home.find(query);
-      if (song) return say(speech.playing(song.title, song.artist), {directives: [play(song)]});
+      if (song) {
+        ctx.waitUntil(home.prepare());
+        return say(speech.playing(song.title, song.artist), {directives: [play(song)]});
+      }
       if (problem === 'asleep') return asleep();
       return say(problem === 'nothing' ? speech.nothing(query) : speech[problem]);
     }
-    case 'AMAZON.ResumeIntent': {
-      const song = await home.song();
-      return song ? {directives: [play(song)], shouldEndSession: true} : say(speech.noResume, {ask: true});
-    }
-    case 'AMAZON.StartOverIntent': {
-      const song = await home.song();
-      return song ? {directives: [play({...song, offset: 0})], shouldEndSession: true} : say(speech.noResume, {ask: true});
-    }
+    case 'AMAZON.ResumeIntent': return go(await home.song(), speech.noResume);
+    case 'AMAZON.StartOverIntent': return again();
     case 'AMAZON.HelpIntent': return say(speech.help, {ask: true});
-    case 'AMAZON.NextIntent':
-    case 'AMAZON.PreviousIntent': return say(speech.oneSong);
+    case 'AMAZON.NextIntent': return go(await home.step(1), speech.noNext);
+    case 'AMAZON.PreviousIntent': {
+      const before = await home.step(-1);
+      return before.problem === 'end' ? again() : go(before);
+    }
     // "Abre o Breeze", said again while it is open, ends up as something not understood.
     case 'AMAZON.FallbackIntent':
     case undefined: return connected ? say(speech.welcome, {ask: true}) : asleep();

@@ -7,6 +7,7 @@ import 'catalog.dart';
 import 'json.dart';
 import 'models.dart';
 import 'platform.dart';
+import 'playback.dart' show NotPlayable;
 import 'search.dart';
 import 'wire.dart';
 
@@ -39,6 +40,16 @@ class AlexaFinder {
       }
     }
     return null;
+  }
+
+  /// The stream of a song found before. Null when it has none an Echo plays.
+  Future<Uri?> link(String id, CancelToken token) async {
+    try {
+      return echoStream(await extract(id, token));
+    } on NotPlayable catch (error) {
+      if (error.forNow) rethrow;
+      return null;
+    }
   }
 
   /// YouTube sometimes turns down the first search after a while. Nobody is
@@ -151,6 +162,10 @@ class AlexaLink extends ChangeNotifier {
   final Uri server;
   final SecureStorage vault;
   final Future<AlexaSong?> Function(String query, CancelToken token) find;
+  final Future<Uri?> Function(String id, CancelToken token)? link;
+
+  /// What Breeze would play after this song.
+  final Future<List<Track>> Function(Track seed)? related;
 
   /// The skill stops waiting a little later than this.
   final Duration patience;
@@ -164,6 +179,8 @@ class AlexaLink extends ChangeNotifier {
     required this.server,
     required this.vault,
     required this.find,
+    this.link,
+    this.related,
     this.patience = const Duration(seconds: 6),
     this.keeper,
     this.pulse = const Duration(seconds: 10),
@@ -368,6 +385,10 @@ class AlexaLink extends ChangeNotifier {
     switch (message['type']) {
       case 'find':
         unawaited(_answer(socket, '${message['id']}', '${message['query']}'));
+      case 'link':
+        unawaited(_link(socket, '${message['id']}', '${message['track']}'));
+      case 'more':
+        unawaited(_more(message));
       case 'report':
         final error = '${message['error'] ?? ''}';
         _note(
@@ -397,6 +418,7 @@ class AlexaLink extends ChangeNotifier {
         'id': id,
         if (song != null) ...{
           'url': '${song.url}',
+          'track': song.track.id,
           'title': song.track.title,
           'artist': song.track.artist,
         },
@@ -408,6 +430,55 @@ class AlexaLink extends ChangeNotifier {
         ? 'nothing'
         : '${song.track.title} · ${song.track.artist}';
     _note('“$query” → $found · ${clock.elapsedMilliseconds} ms$trouble');
+  }
+
+  Future<void> _link(SocketSession socket, String id, String track) async {
+    final token = CancelToken();
+    Uri? url;
+    var busy = false;
+    try {
+      url = await link?.call(track, token).timeout(patience);
+    } catch (error) {
+      token.cancel();
+      busy = true;
+      _note('no link for $track (${error.runtimeType})');
+    }
+    try {
+      socket.send({
+        'type': 'song',
+        'id': id,
+        if (url != null) 'url': '$url' else if (busy) 'busy': true,
+      });
+    } catch (_) {
+      // The skill asks again when it needs the song.
+    }
+  }
+
+  /// Sends what comes next. The skill says which queue it is for, and drops it
+  /// when something else was asked for meanwhile.
+  Future<void> _more(Json message) async {
+    final related = this.related;
+    if (related == null) return;
+    try {
+      final seed = Track.fromJson({
+        'id': message['track'],
+        'title': '${message['title']}',
+        'artist': '${message['artist']}',
+      });
+      final tracks = await related(
+        seed,
+      ).catchError((Object _) => related(seed));
+      _socket?.send({
+        'type': 'queue',
+        'id': '${message['id']}',
+        'items': [
+          for (final t in tracks.where((t) => videoId.hasMatch(t.id)).take(30))
+            {'track': t.id, 'title': t.title, 'artist': t.artist},
+        ],
+      });
+    } catch (error) {
+      _note('no songs to go on with (${error.runtimeType})');
+    }
   }
 
   void _note(String text) {

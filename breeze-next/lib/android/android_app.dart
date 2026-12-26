@@ -56,18 +56,22 @@ Future<void> runBreezeAndroid() async {
   );
   app.ui.phoneUpdates = updates;
   if (alexaAddress.isNotEmpty) {
+    final finder = AlexaFinder(
+      app.catalog,
+      InnerTubeExtractor(
+        null,
+        const Duration(seconds: 2),
+        InternetAddressType.IPv4,
+      ).call,
+    );
     final alexa = AlexaLink(
       server: Uri.parse(alexaAddress),
       vault: vault,
       keeper: const AndroidAlexa(),
-      find: AlexaFinder(
-        app.catalog,
-        InnerTubeExtractor(
-          null,
-          const Duration(seconds: 2),
-          InternetAddressType.IPv4,
-        ).call,
-      ).call,
+      find: finder.call,
+      link: finder.link,
+      related: (seed) async =>
+          app.extras.allowed(await app.catalog.radio(seed)),
     );
     app.ui.alexa = alexa;
     unawaited(AndroidAlexa.follow(alexa));

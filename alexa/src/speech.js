@@ -10,7 +10,7 @@ export const speech = {
     `<say-as interpret-as="digits">${code}</say-as>. Repetindo: <say-as interpret-as="digits">${code}</say-as>.`,
   slow: 'O Breeze demorou demais para responder. Tente de novo.',
   noResume: 'Não tem nenhuma música para continuar. O que você quer ouvir?',
-  oneSong: 'Por enquanto eu toco uma música de cada vez.',
+  noNext: 'Ainda não tenho a próxima música. O que você quer ouvir?',
   unclear: 'Não entendi. Diga, por exemplo: toca Marisa Monte.',
   broken: 'Alguma coisa deu errado no Breeze. Tente de novo.',
 };

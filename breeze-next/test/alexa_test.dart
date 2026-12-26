@@ -131,6 +131,7 @@ void main() {
       'type': 'song',
       'id': 'q',
       'url': '$stream',
+      'track': song(1).id,
       'title': 'Song 1',
       'artist': 'Artist 1',
     });
@@ -167,6 +168,52 @@ void main() {
     expect(link.phase, AlexaPhase.replaced);
     await link.forget();
     expect(vault.values['alexa'], isNull);
+  });
+
+  test('sends links and the songs that come next', () async {
+    final skill = await Skill.start();
+    final link = AlexaLink(
+      server: skill.address,
+      vault: Vault(),
+      find: (_, _) async => null,
+      link: (id, _) async => id == song(1).id
+          ? stream
+          : id == song(2).id
+          ? null
+          : throw const SocketException('offline'),
+      related: (seed) async => [seed, song(4), song(5)],
+    );
+    addTearDown(() async {
+      link.dispose();
+      await skill.server.close(force: true);
+    });
+    await link.pair('123456');
+    Future<Json> ask(Json message) {
+      final answer = skill.got.stream.first;
+      skill.say(message);
+      return answer;
+    }
+
+    Json asked(int i) => {'type': 'link', 'id': '$i', 'track': song(i).id};
+    await until(() => skill.sockets.isNotEmpty);
+    expect(await ask(asked(1)), {'type': 'song', 'id': '1', 'url': '$stream'});
+    expect(await ask(asked(2)), {'type': 'song', 'id': '2'});
+    // Out of reach is not the same as impossible to play.
+    expect(await ask(asked(3)), {'type': 'song', 'id': '3', 'busy': true});
+    final queue = await ask({
+      'type': 'more',
+      'id': 'q',
+      'track': song(1).id,
+      'title': 'Song 1',
+      'artist': 'Artist 1',
+    });
+    expect(queue['id'], 'q');
+    expect((queue['items'] as List).last, {
+      'track': song(5).id,
+      'title': 'Song 5',
+      'artist': 'Artist 5',
+    });
+    expect(queue['items'], hasLength(3));
   });
 
   test('the skill hears that a phone left, later if need be', () async {
