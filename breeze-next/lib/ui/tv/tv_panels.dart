@@ -1050,11 +1050,9 @@ class _TvTogetherState extends State<TvTogether> {
               TvTile(
                 key: const ValueKey('tv-together-fresh'),
                 icon: Icons.queue_music_rounded,
-                title: t('Fresh queue'),
+                title: t('Start with a new, empty queue'),
                 subtitle: t(
-                  ui.togetherFresh
-                      ? 'Starts empty. Its songs stay out of your history and recommendations.'
-                      : 'Everyone joins what you are listening to now.',
+                  ui.togetherFresh ? togetherFreshOn : togetherFreshOff,
                 ),
                 on: ui.togetherFresh,
                 onSelect: () => ui.setTogetherFresh(!ui.togetherFresh),

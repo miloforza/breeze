@@ -810,14 +810,57 @@ void main() {
     expect(focused(), isNotNull);
   });
 
+  testWidgets('each part of Breeze has its own recently played', (tester) async {
+    final (ui, _) = await tv(tester);
+    const feed = 'https://example.com/feed';
+    final episode = Track.fromJson({
+      'id': 'pod-${mediaHash('$feed\n1')}',
+      'title': 'An episode',
+      'source': 'podcast',
+      'mediaUrl': 'https://example.com/1.mp3',
+      'podcast': {
+        'feedId': 'feed-${mediaHash(feed)}',
+        'feedUrl': feed,
+        'feedTitle': 'Show',
+        'guid': '1',
+        'mimeType': 'audio/mpeg',
+      },
+    });
+    final recited = recitationOf(surahs[1], reciters.first);
+    final video = Track.fromJson({'id': 'vidSurah--1', 'title': 'Surah Al Baqarah (سورة البقره) Full', 'artist': 'Tilawah'});
+    final song = Track.fromJson({'id': 'aSong-----1', 'title': 'Havana', 'artist': 'Camila'});
+    var library = ui.library;
+    for (final t in [song, episode, recited, video]) {
+      library = library.recordPlay(t);
+    }
+    ui.replaceLibrary(library);
+    expect(ui.recentMusic.map((t) => t.title), contains('Havana'));
+    expect(ui.recentMusic.where((t) => [episode.id, recited.id, video.id].contains(t.id)), isEmpty);
+    expect(ui.recentPodcasts.map((t) => t.id), [episode.id]);
+
+    ui.keepQuranStop(recited, const Duration(minutes: 9), verse: 42);
+    ui.applySettings(ui.settingsJson);
+    expect(ui.quranStop!.at, const Duration(minutes: 9));
+    ui.setRoute(BreezeRoute.podcasts);
+    await tester.rest();
+    if (ui.route == BreezeRoute.podcasts) {
+      expect(key('tv-track-${episode.id}'), findsOneWidget);
+    }
+  });
+
   testWidgets('another device is signed out from the TV', (tester) async {
     final (ui, _) = await tv(tester);
     final cloud = _Cloud(ui);
     ui
       ..cloud = cloud
-      ..setCloudUser({'displayName': 'Mar'})
-      ..setRoute(BreezeRoute.settings);
+      ..setCloudUser({'displayName': 'Mar', 'email': 'mar@example.com'});
     await tester.rest();
+    // Who is signed in shows on Home and in Settings.
+    expect(key('tv-home-avatar'), findsOneWidget);
+    ui.setRoute(BreezeRoute.settings);
+    await tester.rest();
+    expect(key('tv-settings-account'), findsOneWidget);
+    expect(find.text('mar@example.com'), findsOneWidget);
     await tester.reach('tv-settings-devices', down);
     await tester.send(ok);
     await tester.reach('tv-option-phone-001', down);

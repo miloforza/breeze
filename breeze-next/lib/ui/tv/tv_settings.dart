@@ -5,6 +5,7 @@ import '../../src/json.dart';
 import '../../src/playback.dart' show Quality;
 import '../../src/scrobble.dart';
 import '../components/account_sheet.dart' show deviceName, deviceSeen;
+import '../components/profile_avatar.dart';
 import '../components/region_options.dart';
 import '../components/scrobble_sheet.dart' show scrobbleStatus;
 import '../components/whats_new.dart' show supportBreeze;
@@ -188,13 +189,28 @@ class _TvSettingsState extends State<TvSettings> {
         )
       else ...[
         TvTile(
-          key: const ValueKey('tv-settings-sync'),
+          key: const ValueKey('tv-settings-account'),
           tag: tvEntry,
+          leading: BreezeProfileAvatar(
+            avatarPath: ui.profileAvatarPath,
+            avatarUrl: ui.cloudAvatarUrl,
+            displayName: ui.displayProfileName,
+            size: 52,
+            palette: ui.palette,
+          ),
+          title: ui.displayProfileName.isEmpty
+              ? t('Breeze account')
+              : ui.displayProfileName,
+          subtitle: '${ui.cloudUser?['email'] ?? ''}',
+          onSelect: () => unawaited(_devices(ui, shell)),
+        ),
+        TvTile(
+          key: const ValueKey('tv-settings-sync'),
           icon: Icons.cloud_sync_outlined,
           title: t('Sync now'),
           subtitle:
               _cloudNote ??
-              t('Signed in as {name}', {'name': ui.displayProfileName}),
+              t('Your library, playlists and picture sync across devices.'),
           onSelect: () => unawaited(_sync(ui)),
         ),
         TvTile(

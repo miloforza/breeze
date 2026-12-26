@@ -7,6 +7,17 @@ import '../components/glass_menu.dart';
 import '../components/phone_header.dart';
 import '../i18n/i18n.dart';
 import '../state/breeze_scope.dart';
+import '../state/ui_controller.dart';
+
+String quranStopTitle(BreezeUiController ui, Track track) {
+  final surah = ui.surahOf(track);
+  return surah == null ? track.title : '${surah.name} · ${surah.arabic}';
+}
+
+String quranStopNote(({Track track, Duration at, int verse}) stop) =>
+    stop.verse > 0
+    ? t('Verse {number}', {'number': stop.verse})
+    : formatDuration(stop.at.inSeconds);
 
 /// The Quran category: today's recitation, a reciter to follow, and every
 /// surah. Only reachable once the hidden Categories are unlocked.
@@ -80,6 +91,37 @@ class _BreezeQuranScreenState extends State<BreezeQuranScreen> {
               ] else
                 BreezePhoneHeader(loadNetworkImage: widget.loadNetworkImage),
               if (opened == null) ...[
+                if (ui.quranStop case final stop?) ...[
+                  Card(
+                    elevation: 0,
+                    margin: EdgeInsets.zero,
+                    clipBehavior: Clip.antiAlias,
+                    color: palette.surface,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16),
+                      side: BorderSide(color: palette.hairline),
+                    ),
+                    child: ListTile(
+                      key: const ValueKey('quran-continue'),
+                      leading: Icon(
+                        Icons.play_circle_outline_rounded,
+                        color: palette.accent,
+                      ),
+                      title: Text(
+                        quranStopTitle(ui, stop.track),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(color: palette.ink),
+                      ),
+                      subtitle: Text(
+                        '${t('Continue where you stopped')} · ${quranStopNote(stop)}',
+                        style: muted,
+                      ),
+                      onTap: () => unawaited(ui.continueQuran()),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                ],
                 Card(
                   elevation: 0,
                   color: palette.surface,

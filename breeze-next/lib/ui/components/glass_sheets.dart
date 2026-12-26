@@ -736,35 +736,37 @@ class _TogetherSheetContentState extends State<_TogetherSheetContent> {
                   ],
                 ),
                 const SizedBox(height: 14),
-                Text(
-                  t('Start with'),
-                  style: TextStyle(
-                    color: palette.ink,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                BreezeGlassTabs<bool>(
-                  key: const ValueKey('together-queue'),
-                  tabs: [
-                    (false, t('Keep playing'), 'together-queue-keep'),
-                    (true, t('Fresh queue'), 'together-queue-fresh'),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            t('Start with a new, empty queue'),
+                            style: TextStyle(
+                              color: palette.ink,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                          Text(
+                            t(ui.togetherFresh ? togetherFreshOn : togetherFreshOff),
+                            key: const ValueKey('together-queue-note'),
+                            style: TextStyle(
+                              color: palette.inkMuted,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Switch(
+                      key: const ValueKey('together-queue-fresh'),
+                      value: ui.togetherFresh,
+                      onChanged: ui.setTogetherFresh,
+                    ),
                   ],
-                  selected: ui.togetherFresh,
-                  onSelected: ui.setTogetherFresh,
-                  height: 40,
-                  background: _shade(palette),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  t(
-                    ui.togetherFresh
-                        ? 'Starts empty. Its songs stay out of your history and recommendations.'
-                        : 'Everyone joins what you are listening to now.',
-                  ),
-                  key: const ValueKey('together-queue-note'),
-                  style: TextStyle(color: palette.inkMuted, fontSize: 12),
                 ),
                 const SizedBox(height: 14),
                 if (ui.togetherError != null) ...[

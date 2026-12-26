@@ -17,6 +17,7 @@ import '../../src/playback.dart';
 import '../../src/podcasts.dart';
 import '../../src/providers.dart';
 import '../../src/queue.dart';
+import '../../src/quran.dart';
 import '../../src/radio.dart';
 import '../../src/search.dart';
 import '../../src/scrobble.dart';
@@ -136,6 +137,11 @@ enum LibrarySubView {
   downloaded,
   playlist,
 }
+
+/// What starting Breeze Together with a new queue does, on and off.
+const togetherFreshOn =
+    'Stops what you are playing now. Your queue is saved and comes back when the session ends. Songs played here stay out of your history.';
+const togetherFreshOff = 'Off: friends join what you are listening to now.';
 
 /// Reactive UI state controller bridging the headless Riverpod core container
 /// and the shared Desktop / Mobile Flutter shells.
@@ -1412,8 +1418,30 @@ class BreezeUiController extends ChangeNotifier
     await player.load(
       track,
       picked: true,
-      at: startPositionFor?.call(track) ?? Duration.zero,
+      at: _start(track),
       play: true,
+    );
+  }
+
+  /// Where [continueQuran] starts, for that one song.
+  ({String id, Duration at})? _startAt;
+  Duration _start(Track track) {
+    final chosen = _startAt;
+    _startAt = null;
+    if (chosen?.id == track.id) return chosen!.at;
+    return startPositionFor?.call(track) ?? Duration.zero;
+  }
+
+  /// Goes on with the recitation heard last, and with the surahs after it.
+  Future<void> continueQuran() async {
+    final stop = quranStop;
+    if (stop == null) return;
+    final code = stop.track.recitation?.code;
+    final reciter = reciters.where((r) => r.code == code).firstOrNull;
+    _startAt = (id: stop.track.id, at: stop.at);
+    await playTrack(
+      stop.track,
+      contextTracks: reciter == null ? [stop.track] : recitationsBy(reciter),
     );
   }
 
@@ -2442,6 +2470,16 @@ class BreezeUiController extends ChangeNotifier
     _settingsChanged();
     onAvatarChanged?.call();
   }
+
+  /// Whether the picture here was chosen before the account could keep one.
+  bool get avatarOnlyHere =>
+      _cloudUser != null &&
+      _profileAvatarPath != null &&
+      _syncedAvatar.isEmpty &&
+      !_avatarPending;
+
+  /// Gives the picture of this device to the account, for all devices.
+  void shareProfileAvatar() => _shareAvatar();
 
   /// This device and the account now have the same picture.
   void setSyncedAvatar(String? path, String address) {

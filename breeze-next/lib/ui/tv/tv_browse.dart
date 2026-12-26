@@ -4,6 +4,7 @@ import '../../src/catalog.dart';
 import '../../src/models.dart';
 import '../components/artwork_box.dart';
 import '../components/genre_card.dart';
+import '../components/profile_avatar.dart';
 import '../i18n/genre_names.dart';
 import '../i18n/i18n.dart';
 import '../shells/tv_shell.dart';
@@ -197,10 +198,7 @@ class _TvHomeState extends State<TvHome> {
               if (!ui.blocks.blocks(t)) t,
           ]
         : ui.library.tracks.toList();
-    final recent = ui.library.history
-        .where((t) => !ui.blocks.blocks(t))
-        .take(16)
-        .toList();
+    final recent = ui.recentMusic.take(16).toList();
     final track = ui.currentTrack;
     var first = track == null;
     // The first row of covers gets the focus when nothing plays yet.
@@ -223,6 +221,18 @@ class _TvHomeState extends State<TvHome> {
                 here: BreezeRoute.home,
                 onSelect: TvShellScope.of(context).setMode,
               ),
+              if (ui.cloudUser != null) ...[
+                const Spacer(),
+                BreezeProfileAvatar(
+                  key: const ValueKey('tv-home-avatar'),
+                  avatarPath: ui.profileAvatarPath,
+                  avatarUrl: ui.cloudAvatarUrl,
+                  displayName: ui.displayProfileName,
+                  size: 44,
+                  palette: ui.palette,
+                  loadNetworkImage: net,
+                ),
+              ],
             ],
           ),
         ),

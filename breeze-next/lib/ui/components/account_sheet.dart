@@ -313,7 +313,11 @@ class _AccountSheetState extends State<AccountSheet> {
                       style: muted,
                     ),
                   Text(
-                    t('Your picture shows on all your devices.'),
+                    t(
+                      ui.avatarOnlyHere
+                          ? 'This picture is only on this device.'
+                          : 'Your picture shows on all your devices.',
+                    ),
                     style: muted,
                   ),
                 ],
@@ -322,13 +326,20 @@ class _AccountSheetState extends State<AccountSheet> {
           ],
         ),
         if (ui.profileAvatarPath != null)
-          Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton(
-              key: const ValueKey('account-remove-photo'),
-              onPressed: () => ui.removeProfileAvatar(),
-              child: Text(t('Remove photo')),
-            ),
+          Wrap(
+            children: [
+              if (ui.avatarOnlyHere)
+                TextButton(
+                  key: const ValueKey('account-share-photo'),
+                  onPressed: ui.shareProfileAvatar,
+                  child: Text(t('Use on all my devices')),
+                ),
+              TextButton(
+                key: const ValueKey('account-remove-photo'),
+                onPressed: () => ui.removeProfileAvatar(),
+                child: Text(t('Remove photo')),
+              ),
+            ],
           ),
         const SizedBox(height: 14),
         card(t('Your devices'), [

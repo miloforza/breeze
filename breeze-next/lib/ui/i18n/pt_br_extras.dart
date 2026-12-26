@@ -293,6 +293,10 @@ const extrasPortuguese = <String, String>{
   'Word by word, romanization and translation':
       'Palavra por palavra, romanização e tradução',
   'Your devices': 'Seus dispositivos',
+  'Continue where you stopped': 'Continue de onde parou',
+  'Verse {number}': 'Versículo {number}',
+  'This picture is only on this device.': 'Esta foto está só neste dispositivo.',
+  'Use on all my devices': 'Usar em todos os meus dispositivos',
   'Your interests and what Breeze learns':
       'Seus interesses e o que o Breeze aprende',
   'Your picture shows on all your devices.':

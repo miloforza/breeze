@@ -167,6 +167,54 @@ mixin BreezeExtras on ChangeNotifier {
     saveExtras();
   }
 
+  /// Whether [track] recites the Quran. One found by an ordinary search is
+  /// known by its title only.
+  bool recites(Track track) =>
+      track.kind == 'quran' ||
+      _quranSurahs.containsKey(track.id) ||
+      track.kind == 'music' && _recites.hasMatch(track.title);
+  static final _recites = RegExp(
+    r'\bsurah\b|quran recitation|سورة|القرآن',
+    caseSensitive: false,
+  );
+
+  bool _shown(Track t) => !_blocks.blocks(t);
+
+  /// What was played last, apart for each part of Breeze.
+  Iterable<Track> get recentMusic => library.history.where(
+    (t) => t.kind != 'podcasts' && !recites(t) && _shown(t),
+  );
+  Iterable<Track> get recentPodcasts =>
+      library.history.where((t) => t.kind == 'podcasts' && _shown(t));
+
+  Json _quranStop = const {};
+
+  /// The recitation that was heard last, and how far.
+  ({Track track, Duration at, int verse})? get quranStop {
+    if (_quranStop.isEmpty) return null;
+    return (
+      track: Track.fromJson(object(_quranStop['track'])),
+      at: Duration(milliseconds: integer(_quranStop['at'])),
+      verse: integer(_quranStop['verse']),
+    );
+  }
+
+  /// [verse] is 0 where the words of a recitation have no times.
+  void keepQuranStop(Track track, Duration at, {int verse = 0}) {
+    _quranStop = {
+      'track': track.toJson(),
+      'at': at.inMilliseconds,
+      'verse': verse,
+    };
+    saveExtras();
+  }
+
+  void forgetQuranStop() {
+    if (_quranStop.isEmpty) return;
+    _quranStop = const {};
+    saveExtras();
+  }
+
   // ---- Skipping and blocking ----
   bool _skipSegments = true, _skipMore = false, _blockAi = false;
   BlockList _blocks = BlockList();
@@ -398,6 +446,7 @@ mixin BreezeExtras on ChangeNotifier {
     'quranFollowRomanized': _quranFollowRomanized,
     'quranTranslated': _quranTranslated,
     'quranSurahs': {..._quranSurahs},
+    if (_quranStop.isNotEmpty) 'quranStop': _quranStop,
     'skipSegments': _skipSegments,
     'skipMore': _skipMore,
     'blockAi': _blockAi,
@@ -427,6 +476,8 @@ mixin BreezeExtras on ChangeNotifier {
         for (final e in object(s['quranSurahs']).entries)
           if (e.value case final int n when n >= 1 && n <= 114) e.key: n,
       });
+    final stop = object(s['quranStop']);
+    _quranStop = object(stop['track'])['id'] is String ? stop : const {};
     _skipSegments = s['skipSegments'] != false;
     _skipMore = s['skipMore'] == true;
     _blockAi = s['blockAi'] == true;

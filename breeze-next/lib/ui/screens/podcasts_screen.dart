@@ -9,6 +9,7 @@ import '../components/glass_menu.dart';
 import '../components/phone_header.dart';
 import '../i18n/i18n.dart';
 import '../state/breeze_scope.dart';
+import 'home_screen.dart' show HorizontalPeekSection;
 
 /// Podcasts: add an RSS feed, subscribe, pick a playback speed and resume
 /// episodes where they were left.
@@ -107,7 +108,7 @@ class _BreezePodcastsScreenState extends State<BreezePodcastsScreen> {
   Widget build(BuildContext context) {
     final ui = BreezeScope.of(context);
     final palette = ui.palette;
-    final feed = _feed;
+    final feed = _feed, recent = ui.recentPodcasts.take(12).toList();
     final subscribed =
         feed != null &&
         ui.podcastSubscriptions.any((s) => s['id'] == feed.metadata['id']);
@@ -208,6 +209,17 @@ class _BreezePodcastsScreenState extends State<BreezePodcastsScreen> {
           ],
         ),
         const SizedBox(height: 18),
+        if (feed == null && _found.isEmpty && !_loading && recent.isNotEmpty) ...[
+          HorizontalPeekSection(
+            key: const ValueKey('podcasts-recent'),
+            rowId: 'podcasts-recent',
+            title: t('Recently played'),
+            tracks: recent,
+            wide: widget.wide,
+            loadNetworkImage: widget.loadNetworkImage,
+          ),
+          const SizedBox(height: 18),
+        ],
         if (ui.podcastSubscriptions.isNotEmpty) ...[
           Text(
             t('Subscriptions'),

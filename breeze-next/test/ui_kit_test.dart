@@ -390,7 +390,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('together-queue-fresh')));
     await _pumpAnim(tester, 300);
     expect(h.controller.togetherFresh, isTrue);
-    expect(find.textContaining('Starts empty'), findsOneWidget);
+    expect(find.textContaining('Your queue is saved'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('together-start-btn')));
     await _pumpAnim(tester, 100);
     expect(h.controller.togetherActive, isTrue);

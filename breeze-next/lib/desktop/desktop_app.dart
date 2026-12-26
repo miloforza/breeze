@@ -1148,13 +1148,12 @@ class DesktopBreeze {
     if (player.state.track?.live ?? false) await player.clear();
   }
 
-  void _roomClosed({required bool hosting}) {
+  /// A host who started with a new queue gets the own one back, as guests do.
+  void _roomClosed() {
     _together = null;
     final own = _own;
     _own = null;
     if (own == null || _disposing != null) return;
-    // A host goes on with what the room was playing.
-    if (hosting && container.read(queueProvider).current != null) return;
     _givingBack = _show(own.queue, own.at);
   }
 
@@ -1181,7 +1180,7 @@ class DesktopBreeze {
       guestsCanControl: guestsCanControl,
       fresh: ui.togetherFresh,
       onReady: ui.togetherFresh ? _startFresh : _dropLive,
-      onClosed: () => _roomClosed(hosting: true),
+      onClosed: _roomClosed,
     );
   }
 
@@ -1196,7 +1195,7 @@ class DesktopBreeze {
         ui,
         code: code,
         name: _displayName,
-        onClosed: () => _roomClosed(hosting: false),
+        onClosed: _roomClosed,
         // The friends' picks teach nothing here either. Likes still count.
         onFresh: () {
           _listening.sample();
@@ -1628,6 +1627,9 @@ class DesktopBreeze {
         if (host != null) player.crossfade = Duration.zero;
       }
     }
+    if (ui.surahOf(track) != null || ui.recites(track)) {
+      _quranProgress(track, state);
+    }
     // Podcast resume progress (every ~15 s, and on completion).
     if (track.kind == 'podcasts') {
       final now = DateTime.now().millisecondsSinceEpoch;
@@ -1650,6 +1652,51 @@ class DesktopBreeze {
       }
     }
   }
+
+  var _quranSaved = (id: '', at: Duration.zero, phase: Phase.idle);
+
+  /// Keeps where a recitation stopped: every 15 seconds, and when it pauses.
+  void _quranProgress(Track track, PlaybackState state) {
+    if (_together != null) return;
+    if (state.phase == Phase.ended) {
+      // The next surah takes over; after the last there is nothing to go on.
+      if (container.read(queueProvider).upcoming.isEmpty) ui.forgetQuranStop();
+      return;
+    }
+    if (!const [Phase.playing, Phase.paused].contains(state.phase)) return;
+    final at = state.position, saved = _quranSaved;
+    if (at < const Duration(seconds: 5) ||
+        saved.id == track.id &&
+            saved.phase == state.phase &&
+            (at - saved.at).abs() < const Duration(seconds: 15)) {
+      return;
+    }
+    _quranSaved = (id: track.id, at: at, phase: state.phase);
+    final timed = track.recitation, surah = ui.surahOf(track);
+    if (_timesOf != track.id) {
+      _timesOf = track.id;
+      _times = null;
+      if (timed != null && surah != null) {
+        unawaited(
+          ui.quran
+              ?.times(timed.code, surah)
+              .then((times) {
+                if (_timesOf == track.id) _times = times;
+              })
+              .catchError((Object _) {}),
+        );
+      }
+    }
+    ui.keepQuranStop(
+      track,
+      at,
+      verse: max(0, _times?.verseAt(at.inMilliseconds) ?? 0),
+    );
+  }
+
+  /// When each verse of the recitation that plays is heard.
+  RecitationTimes? _times;
+  String _timesOf = '';
 
   /// Writes everything still waiting on a timer (the phone may be killed soon).
   Future<void> flush() async {
@@ -1681,11 +1728,7 @@ class DesktopBreeze {
   }
 
   Future<void> _saveQueue() async {
-    final guest = _together?.hosting == false;
-    final own = guest || container.read(queueProvider).current == null
-        ? _own
-        : null;
-    final now = own ?? _queueNow();
+    final now = _own ?? _queueNow();
     final Timeline tl = now?.queue ?? container.read(queueProvider);
     final start = max(0, tl.index - 50);
     await db.saveState('queue', {

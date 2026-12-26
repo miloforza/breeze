@@ -56,7 +56,6 @@ class _BreezeHomeScreenState extends State<BreezeHomeScreen> {
   Widget build(BuildContext context) {
     final ui = BreezeScope.of(context);
     final palette = ui.palette;
-    final history = ui.library.history.where((t) => !ui.blocks.blocks(t));
     final liked = ui.library.tracks
         .where((t) => ui.reactionFor(t.id) == Reaction.like)
         .toList();
@@ -74,7 +73,7 @@ class _BreezeHomeScreenState extends State<BreezeHomeScreen> {
             : ui.library.tracks.toList());
     final quickPicks = tracks.take(6).toList();
     final mostPlayed = (liked.isNotEmpty ? liked : tracks).take(12).toList();
-    final recentlyPlayed = history.take(12).toList();
+    final recentlyPlayed = ui.recentMusic.take(12).toList();
 
     return ListView(
       key: const ValueKey('home-scroll'),
@@ -190,7 +189,7 @@ class _BreezeHomeScreenState extends State<BreezeHomeScreen> {
           const SizedBox(height: 22),
         ],
         if (recentlyPlayed.isNotEmpty) ...[
-          _HorizontalPeekSection(
+          HorizontalPeekSection(
             rowId: 'recently-played',
             title: t('Recently played'),
             tracks: recentlyPlayed,
@@ -211,7 +210,7 @@ class _BreezeHomeScreenState extends State<BreezeHomeScreen> {
         ],
         for (final (i, section) in sections.indexed)
           if (section.tracks.isNotEmpty && section.tracks != forYou) ...[
-            _HorizontalPeekSection(
+            HorizontalPeekSection(
               rowId: 'home-$i',
               title: section.title,
               tracks: section.tracks,
@@ -229,7 +228,7 @@ class _BreezeHomeScreenState extends State<BreezeHomeScreen> {
             const SizedBox(height: 22),
           ],
         if (mostPlayed.isNotEmpty) ...[
-          _HorizontalPeekSection(
+          HorizontalPeekSection(
             rowId: 'most-played',
             title: liked.isNotEmpty ? t('Liked songs') : t('Most Played'),
             tracks: mostPlayed,
@@ -264,14 +263,16 @@ class _BreezeHomeScreenState extends State<BreezeHomeScreen> {
   }
 }
 
-class _HorizontalPeekSection extends StatefulWidget {
+/// A row of large covers that remembers how far it was moved.
+class HorizontalPeekSection extends StatefulWidget {
   final String rowId;
   final String title;
   final List<Track> tracks;
   final bool wide;
   final bool loadNetworkImage;
 
-  const _HorizontalPeekSection({
+  const HorizontalPeekSection({
+    super.key,
     required this.rowId,
     required this.title,
     required this.tracks,
@@ -280,10 +281,10 @@ class _HorizontalPeekSection extends StatefulWidget {
   });
 
   @override
-  State<_HorizontalPeekSection> createState() => _HorizontalPeekSectionState();
+  State<HorizontalPeekSection> createState() => _HorizontalPeekSectionState();
 }
 
-class _HorizontalPeekSectionState extends State<_HorizontalPeekSection> {
+class _HorizontalPeekSectionState extends State<HorizontalPeekSection> {
   ScrollController? _controller;
 
   @override

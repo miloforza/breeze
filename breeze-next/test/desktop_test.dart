@@ -470,10 +470,14 @@ void main() {
       ui.toggleLike(pick('theirSong-1'));
       expect(ui.reactionFor('theirSong-1'), Reaction.like);
 
-      // Over: the music goes on, and the next song counts again.
+      // Closed right now, the own queue is still the saved one.
+      expect(await saved(), ['mineSong--0', 'mineSong--1', 'mineSong--2']);
+
+      // Over: the own queue is back where it stopped, and songs count again.
       ui.leaveTogetherSession();
       await _until(() => app.together == null, 'left');
-      expect(queue(), ['theirSong-1']);
+      expect(queue(), ['mineSong--0', 'mineSong--1', 'mineSong--2']);
+      expect(ui.startPositionFor!(pick('mineSong--0')), const Duration(seconds: 42));
       await ui.playTrack(pick('laterSong-1'));
       await _until(() => history().contains('laterSong-1'), 'learning again');
       expect(history(), isNot(contains('theirSong-1')));

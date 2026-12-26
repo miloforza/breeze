@@ -439,6 +439,60 @@ void main() {
     });
   });
 
+  test('Breeze knows where a recitation stopped, and goes on there', () async {
+    final dir = await Directory.systemTemp.createTemp('breeze-quran-');
+    final engine = Engine();
+    final app = await DesktopBreeze.boot(
+      dataDir: dir,
+      engine: engine,
+      executor: NativeDatabase.memory(),
+      http: stub((_) => (404, '')),
+      extract: (_, _) async => [],
+      mediaControls: false,
+    );
+    final ui = app.ui..quran = _Shelf();
+    void at(Signal signal, [int ms = 0]) => engine.signals.add(
+      AudioEvent(engine.generation, signal, Duration(milliseconds: ms)),
+    );
+    Future<void> start(Future<void> play) async {
+      await play;
+      final before = engine.log.length;
+      for (var i = 0; i < 100 && !engine.log.any((l) => l.startsWith('open')); i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+      expect(before, greaterThanOrEqualTo(0));
+      at(Signal.ready);
+      await Future<void>.delayed(const Duration(milliseconds: 30));
+    }
+
+    final husary = recitationsBy(_by('husary'));
+    await start(ui.playTrack(husary[111], contextTracks: husary));
+    expect(ui.quranStop, isNull);
+    at(Signal.position, 7000);
+    await Future<void>.delayed(const Duration(milliseconds: 30));
+    expect(ui.quranStop!.track.id, husary[111].id);
+    expect(ui.quranStop!.at, const Duration(seconds: 7));
+
+    // It outlives the app, and is not music.
+    ui.applySettings(decodeObject(jsonEncode(ui.settingsJson)));
+    expect(ui.quranStop!.at, const Duration(seconds: 7));
+    expect(ui.library.history.map((t) => t.id), contains(husary[111].id));
+    expect(ui.recentMusic, isEmpty);
+    expect(ui.recentPodcasts, isEmpty);
+
+    engine.log.clear();
+    await ui.continueQuran();
+    expect(ui.currentTrack!.id, husary[111].id);
+    expect(ui.timeline.entries, hasLength(114));
+    for (var i = 0; i < 100 && !engine.log.contains('seek 7'); i++) {
+      if (engine.log.any((l) => l.startsWith('open'))) at(Signal.ready);
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+    }
+    expect(app.player.state.position, const Duration(seconds: 7));
+    await app.dispose();
+    await dir.delete(recursive: true);
+  });
+
   test('a recitation that fails is not replaced by another surah', () async {
     final dir = await Directory.systemTemp.createTemp('breeze-quran-');
     final app = await DesktopBreeze.boot(

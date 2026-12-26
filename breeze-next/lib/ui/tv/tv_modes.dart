@@ -7,6 +7,7 @@ import '../../src/quran.dart';
 import '../components/catalog_widgets.dart' show formatDuration;
 import '../i18n/i18n.dart';
 import '../screens/podcasts_screen.dart' show subscriptionOf;
+import '../screens/quran_screen.dart' show quranStopNote, quranStopTitle;
 import '../shells/tv_shell.dart';
 import '../state/breeze_scope.dart';
 import '../state/ui_controller.dart';
@@ -119,6 +120,8 @@ class _TvPodcastsState extends State<TvPodcasts> with _Finder {
     final episodes = feed?.episodes ?? found;
     final id = '${feed?.metadata['id']}';
     final subscribed = ui.podcastSubscriptions.any((s) => s['id'] == id);
+    final recent = ui.recentPodcasts.take(16).toList();
+    final again = recent.isNotEmpty && opened == null;
     final rows = <WidgetBuilder>[
       (context) => _header(context, BreezeRoute.podcasts, 'Podcasts'),
       if (feed != null)
@@ -153,6 +156,8 @@ class _TvPodcastsState extends State<TvPodcasts> with _Finder {
           ],
         )
       else ...[
+        if (again)
+          (_) => tvTracks(ui, t('Recently played'), recent, net, entry: true),
         if (ui.podcastSubscriptions.isNotEmpty)
           (_) => TvShelf(
             title: t('Subscriptions'),
@@ -168,7 +173,7 @@ class _TvPodcastsState extends State<TvPodcasts> with _Finder {
                   kind: EntityKind.playlist,
                 ),
                 key: ValueKey('tv-podcast-${sub['id']}'),
-                tag: i == 0 ? tvEntry : '',
+                tag: i == 0 && !again ? tvEntry : '',
                 ui: ui,
                 loadNetworkImage: net,
                 onSelect: () {
@@ -188,7 +193,9 @@ class _TvPodcastsState extends State<TvPodcasts> with _Finder {
             final (topic, label) = _topics[i];
             return TvTopic(
               key: ValueKey('tv-podcast-topic-$topic'),
-              tag: i == 0 && ui.podcastSubscriptions.isEmpty ? tvEntry : '',
+              tag: i == 0 && !again && ui.podcastSubscriptions.isEmpty
+                  ? tvEntry
+                  : '',
               title: t(label),
               color: TvTopic.colors[i % TvTopic.colors.length],
               selected: opened == topic,
@@ -333,10 +340,22 @@ class _TvQuranState extends State<TvQuran> with _Finder {
         if (loading || error != null)
           (_) => TvStatus(loading: loading, error: error, onRetry: retry),
       ] else ...[
+        if (ui.quranStop case final stop?)
+          (_) => TvInset(
+            child: TvTile(
+              key: const ValueKey('tv-quran-continue'),
+              tag: tvEntry,
+              icon: Icons.play_circle_outline_rounded,
+              title: quranStopTitle(ui, stop.track),
+              subtitle:
+                  '${t('Continue where you stopped')} · ${quranStopNote(stop)}',
+              onSelect: () => unawaited(ui.continueQuran()),
+            ),
+          ),
         (_) => TvInset(
           child: TvTile(
             key: const ValueKey('tv-quran-daily'),
-            tag: tvEntry,
+            tag: ui.quranStop == null ? tvEntry : '',
             icon: Icons.nightlight_outlined,
             title: '${daily.surah.name} · ${daily.surah.arabic}',
             subtitle: daily.reciter.name,

@@ -440,13 +440,11 @@ const Map<String, String> desktopPortuguese = {
   'Artists, Songs, Links & More': 'Artistas, músicas, links e mais',
   'Import YouTube playlist': 'Importar playlist do YouTube',
   'Play YouTube link': 'Tocar link do YouTube',
-  'Start with': 'Começar com',
-  'Keep playing': 'Continuar tocando',
-  'Fresh queue': 'Fila nova',
-  'Everyone joins what you are listening to now.':
-      'Todos entram no que você está ouvindo agora.',
-  'Starts empty. Its songs stay out of your history and recommendations.':
-      'Começa vazia. As músicas não entram no seu histórico nem nas recomendações.',
+  'Start with a new, empty queue': 'Começar com uma fila nova e vazia',
+  'Off: friends join what you are listening to now.':
+      'Desligado: seus amigos entram no que você está ouvindo agora.',
+  'Stops what you are playing now. Your queue is saved and comes back when the session ends. Songs played here stay out of your history.':
+      'Para o que você está ouvindo agora. Sua fila fica salva e volta quando a sessão terminar. As músicas tocadas aqui não entram no seu histórico.',
   'Hide card': 'Ocultar cartão',
   'Card hidden.': 'Cartão ocultado.',
   'Show hidden cards ({count})': 'Mostrar cartões ocultos ({count})',
