@@ -8,19 +8,19 @@ Breeze is a music, podcast and radio player for anyone who goes looking for one 
 
 🔒 **Privacy first.** No account needed, no ads, no analytics trackers. Without an account, your library and listening history stay on your device. [The fine print](#accounts-and-privacy).
 
-[Download Breeze](https://github.com/miloforza/breeze/releases) · [Install or update](#install-or-update) · [Recover your account](#recover-your-account) · [Buy Breeze a coffee ☕](https://ko-fi.com/milo42)
+[Download Breeze](#where-it-runs) · [Website](https://getbreeze.pages.dev) · [Install or update](#install-or-update) · [Recover your account](#recover-your-account) · [Buy Breeze a coffee ☕](https://ko-fi.com/milo42)
 
 ## Where it runs
 
-| Platform | Status |
-| --- | --- |
-| Android phones | Home sweet home. |
-| Android TV | Same APK, made for the remote. |
-| iPhone | Yes, really. 🍎 |
-| Windows | Back from its nap. |
-| Linux | Penguins welcome. 🐧 |
-| Steam Deck | Game Mode included. Your backlog can wait. |
-| Mac | Coming Soon™ (the soonest of soons) |
+| Platform | Status | Get it |
+| --- | --- | --- |
+| Android phones | Home sweet home. | [Download the APK](https://github.com/miloforza/breeze/releases/latest/download/Breeze-Android.apk) |
+| Android TV | Same APK, made for the remote. | [Download the APK](https://github.com/miloforza/breeze/releases/latest/download/Breeze-Android.apk) |
+| iPhone | Yes, really. 🍎 | [AltStore](https://getbreeze.pages.dev/altstore) or [SideStore](https://getbreeze.pages.dev/sidestore) |
+| Windows | Back from its nap. | [Pick the setup (.exe)](https://github.com/miloforza/breeze/releases?q=Desktop&expanded=true) |
+| Linux | Penguins welcome. 🐧 | [Pick the AppImage](https://github.com/miloforza/breeze/releases?q=Desktop&expanded=true) |
+| Steam Deck | Game Mode included. Your backlog can wait. | [Pick the AppImage](https://github.com/miloforza/breeze/releases?q=Desktop&expanded=true) |
+| Mac | Coming Soon™ (the soonest of soons) | |
 
 ## Install or update
 

@@ -8,19 +8,19 @@ O Breeze é um player de música, podcast e rádio pra quem vai atrás de uma m�
 
 🔒 **Privacidade em primeiro lugar.** Sem conta obrigatória, sem anúncios, sem rastreadores de análise. Sem conta, sua biblioteca e seu histórico ficam no seu aparelho. [As letras miúdas](#contas-e-privacidade).
 
-[Baixar o Breeze](https://github.com/miloforza/breeze/releases) · [Instalar ou atualizar](#instalar-ou-atualizar) · [Recuperar a conta](#recuperar-a-conta) · [Me paga um café ☕](https://ko-fi.com/milo42)
+[Baixar o Breeze](#onde-roda) · [Site](https://getbreeze.pages.dev) · [Instalar ou atualizar](#instalar-ou-atualizar) · [Recuperar a conta](#recuperar-a-conta) · [Me paga um café ☕](https://ko-fi.com/milo42)
 
 ## Onde roda
 
-| Plataforma | Situação |
-| --- | --- |
-| Celulares Android | Lar, doce lar. |
-| Android TV | O mesmo APK, feito pro controle remoto. |
-| iPhone | Sim, de verdade. 🍎 |
-| Windows | Voltou da soneca. |
-| Linux | Pinguins são bem-vindos. 🐧 |
-| Steam Deck | Com Modo Jogo. Seu backlog que espere. |
-| Mac | Em breve™ (o mais breve dos breves) |
+| Plataforma | Situação | Baixar |
+| --- | --- | --- |
+| Celulares Android | Lar, doce lar. | [Baixe o APK](https://github.com/miloforza/breeze/releases/latest/download/Breeze-Android.apk) |
+| Android TV | O mesmo APK, feito pro controle remoto. | [Baixe o APK](https://github.com/miloforza/breeze/releases/latest/download/Breeze-Android.apk) |
+| iPhone | Sim, de verdade. 🍎 | [AltStore](https://getbreeze.pages.dev/altstore) ou [SideStore](https://getbreeze.pages.dev/sidestore) |
+| Windows | Voltou da soneca. | [Escolha o instalador (.exe)](https://github.com/miloforza/breeze/releases?q=Desktop&expanded=true) |
+| Linux | Pinguins são bem-vindos. 🐧 | [Escolha o AppImage](https://github.com/miloforza/breeze/releases?q=Desktop&expanded=true) |
+| Steam Deck | Com Modo Jogo. Seu backlog que espere. | [Escolha o AppImage](https://github.com/miloforza/breeze/releases?q=Desktop&expanded=true) |
+| Mac | Em breve™ (o mais breve dos breves) | |
 
 ## Instalar ou atualizar
 
