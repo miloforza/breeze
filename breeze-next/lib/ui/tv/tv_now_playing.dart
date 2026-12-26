@@ -1,12 +1,13 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
-import '../../src/equalizer.dart' show SpatialMode;
 import '../../src/models.dart';
 import '../../src/queue.dart';
 import '../../src/romanize.dart' show needsRomanization;
+import '../../src/song_details.dart' show Chapter;
 import '../components/artwork_box.dart';
 import '../components/catalog_widgets.dart' show formatDuration;
 import '../components/chapter_widgets.dart';
+import '../components/mode_button.dart';
 import '../components/station_widgets.dart';
 import '../components/quran_reader.dart';
 import '../components/synced_lyrics_view.dart';
@@ -17,7 +18,7 @@ import '../state/ui_controller.dart';
 import 'tv_focus.dart';
 import 'tv_widgets.dart';
 
-/// Now Playing over the whole television: the cover and every control on the
+/// Now Playing over the whole television: the cover and the controls on the
 /// left, Up Next or the lyrics on the right. [full] leaves only the lyrics, or
 /// only the cover.
 class TvNowPlaying extends StatelessWidget {
@@ -89,6 +90,8 @@ class TvNowPlaying extends StatelessWidget {
   );
 }
 
+/// The same few controls as on the phone. Everything else about the song is in
+/// its menu, behind the title.
 class _Controls extends StatelessWidget {
   final bool loadNetworkImage;
   const _Controls({required this.loadNetworkImage});
@@ -98,75 +101,110 @@ class _Controls extends StatelessWidget {
     final ui = BreezeScope.of(context), palette = ui.palette;
     final track = ui.currentTrack!;
     final reaction = ui.reactionFor(track.id);
-    final sound = ui.audioEnhancementActive;
+    final liked = reaction == Reaction.like;
+    final disliked = reaction == Reaction.dislike;
+    final mode = playbackModeLook(ui);
     return Column(
       mainAxisAlignment: MainAxisAlignment.center,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         // Gives way first where a text is large or a television small.
         Flexible(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxHeight: 214),
-            child: BreezeArtworkBox(
-              track: track,
-              moving: true,
-              borderRadius: 22,
-              loadNetworkImage: loadNetworkImage,
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 250),
+              child: BreezeArtworkBox(
+                track: track,
+                moving: true,
+                borderRadius: 22,
+                loadNetworkImage: loadNetworkImage,
+              ),
             ),
           ),
         ),
         const SizedBox(height: 12),
-        TvText(
-          track.title,
-          key: const ValueKey('tv-player-title'),
-          size: 26,
-          weight: FontWeight.w800,
-        ),
         Row(
           children: [
-            Flexible(
-              child: TvText.small(
-                ui.nowArtist,
-                key: const ValueKey('tv-player-artist'),
-                size: 17,
-              ),
+            Expanded(child: _Title(track: track)),
+            const SizedBox(width: 8),
+            TvIconButton(
+              key: const ValueKey('tv-like'),
+              icon: liked
+                  ? Icons.favorite_rounded
+                  : Icons.favorite_border_rounded,
+              label: t('Like'),
+              on: liked,
+              color: liked ? palette.likePink : null,
+              bare: true,
+              size: 42,
+              onSelect: ui.toggleLike,
             ),
-            const SizedBox(width: 12),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-              decoration: BoxDecoration(
-                color: palette.ink.withValues(alpha: 0.10),
-                borderRadius: BorderRadius.circular(99),
+            if (!track.live) ...[
+              const SizedBox(width: 4),
+              TvIconButton(
+                key: const ValueKey('tv-dislike'),
+                icon: disliked
+                    ? Icons.thumb_down_rounded
+                    : Icons.thumb_down_outlined,
+                label: t('Dislike'),
+                on: disliked,
+                color: disliked ? palette.likePink : null,
+                bare: true,
+                size: 42,
+                onSelect: ui.toggleDislike,
               ),
+            ],
+          ],
+        ),
+        if (ui.chapters.isNotEmpty) const _ChapterLine(),
+        const SizedBox(height: 4),
+        Row(
+          children: [
+            TvText.small(
+              ui.statusLabel,
+              key: const ValueKey('tv-player-status'),
+              size: 13.5,
+              color: ui.isPlaying ? palette.playingGreen : null,
+            ),
+            const SizedBox(width: 10),
+            Expanded(
               child: TvText.small(
-                '${ui.statusLabel} · ${ui.qualityLabel}',
+                ui.qualityLabel,
                 key: const ValueKey('tv-player-quality'),
-                size: 13,
+                size: 13.5,
               ),
             ),
           ],
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 4),
         if (ui.isLive)
           const SizedBox(height: 40, child: BreezeLiveBar(size: 14))
         else
           const _Scrubber(),
-        const SizedBox(height: 8),
+        const SizedBox(height: 4),
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            TvIconButton(
-              key: const ValueKey('tv-shuffle'),
-              icon: Icons.shuffle_rounded,
-              label: t('Shuffle'),
-              on: ui.shuffle,
-              onSelect: ui.toggleShuffle,
+            // As wide as EQ across from it, so that Play stays in the middle.
+            SizedBox(
+              width: _EqPill.width,
+              child: Center(
+                child: TvIconButton(
+                  key: const ValueKey('tv-mode'),
+                  icon: mode.icon,
+                  label: mode.label,
+                  on: mode.on,
+                  bare: true,
+                  onSelect: ui.cyclePlaybackMode,
+                ),
+              ),
             ),
             TvIconButton(
               key: const ValueKey('tv-previous'),
               icon: Icons.skip_previous_rounded,
               label: t('Previous'),
-              size: 52,
+              size: 54,
+              bare: true,
               onSelect: () => unawaited(ui.previousTrack()),
             ),
             TvIconButton(
@@ -184,101 +222,44 @@ class _Controls extends StatelessWidget {
               key: const ValueKey('tv-next'),
               icon: Icons.skip_next_rounded,
               label: t('Next'),
-              size: 52,
+              size: 54,
+              bare: true,
               onSelect: () => unawaited(ui.nextTrack()),
             ),
-            TvIconButton(
-              key: const ValueKey('tv-repeat'),
-              icon: ui.repeatMode == BreezeRepeatMode.one
-                  ? Icons.repeat_one_rounded
-                  : Icons.repeat_rounded,
-              label: t('Repeat'),
-              on: ui.repeatMode != BreezeRepeatMode.off,
-              onSelect: ui.cycleRepeat,
-            ),
+            const _EqPill(),
           ],
         ),
-        const SizedBox(height: 12),
-        _Tools(
-          tools: [
-            (
-              id: 'tv-like',
-              icon: reaction == Reaction.like
-                  ? Icons.favorite_rounded
-                  : Icons.favorite_border_rounded,
-              label: t('Like'),
-              on: reaction == Reaction.like,
-              color: reaction == Reaction.like ? palette.likePink : null,
-              run: ui.toggleLike,
-            ),
-            if (!track.live) (
-              id: 'tv-dislike',
-              icon: reaction == Reaction.dislike
-                  ? Icons.thumb_down_rounded
-                  : Icons.thumb_down_outlined,
-              label: t('Dislike'),
-              on: reaction == Reaction.dislike,
-              color: null,
-              run: ui.toggleDislike,
-            ),
-            if (!track.live) (
-              id: 'tv-add',
-              icon: Icons.playlist_add_rounded,
-              label: t('Add to Playlist'),
-              on: false,
-              color: null,
-              run: () => ui.openSheet(BreezeSheetType.playlist, track: track),
-            ),
-            (
-              id: 'tv-eq',
-              icon: ui.spatialMode == SpatialMode.off
-                  ? Icons.equalizer_rounded
-                  : Icons.surround_sound_rounded,
-              label: t('EQ & Spatial Sound'),
-              on: sound,
-              color: null,
-              run: () => ui.openSheet(BreezeSheetType.eq),
-            ),
-            if (ui.chapters.isNotEmpty)
-              (
-                id: 'tv-chapters',
-                icon: Icons.segment_rounded,
-                label: t('Chapters'),
-                on: false,
-                color: null,
-                run: () => ui.openSheet(BreezeSheetType.chapters),
+        const SizedBox(height: 6),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: _Tool(
+                id: 'tv-timer',
+                icon: Icons.timer_outlined,
+                label: t('Sleep timer'),
+                on: ui.sleepTimerLabel != 'Off',
+                onSelect: () => ui.openSheet(BreezeSheetType.timer),
               ),
-            (
-              id: 'tv-share',
-              icon: Icons.qr_code_2_rounded,
-              label: t('Share'),
-              on: false,
-              color: null,
-              run: () => ui.shareTrack(track),
             ),
-            (
-              id: 'tv-timer',
-              icon: Icons.bedtime_outlined,
-              label: t('Sleep timer'),
-              on: ui.sleepTimerLabel != 'Off',
-              color: null,
-              run: () => ui.openSheet(BreezeSheetType.timer),
+            Expanded(
+              child: _Tool(
+                id: 'tv-playon',
+                icon: Icons.devices_rounded,
+                label: ui.remote?.deviceName ?? t('Play on'),
+                on: ui.remote != null,
+                named: true,
+                onSelect: () => ui.openSheet(BreezeSheetType.playOn),
+              ),
             ),
-            (
-              id: 'tv-together',
-              icon: Icons.groups_2_rounded,
-              label: t('Breeze Together'),
-              on: ui.togetherActive,
-              color: null,
-              run: () => ui.openSheet(BreezeSheetType.together),
-            ),
-            (
-              id: 'tv-playon',
-              icon: Icons.speaker_group_outlined,
-              label: t('Play On'),
-              on: ui.remote != null,
-              color: null,
-              run: () => ui.openSheet(BreezeSheetType.playOn),
+            Expanded(
+              child: _Tool(
+                id: 'tv-together',
+                icon: Icons.groups_2_outlined,
+                label: t('Breeze Together'),
+                on: ui.togetherActive,
+                onSelect: () => ui.openSheet(BreezeSheetType.together),
+              ),
             ),
           ],
         ),
@@ -287,75 +268,224 @@ class _Controls extends StatelessWidget {
   }
 }
 
-typedef _Tool = ({
-  String id,
-  IconData icon,
-  String label,
-  bool on,
-  Color? color,
-  VoidCallback run,
-});
-
-/// A row of small buttons that says what the focused one does.
-class _Tools extends StatefulWidget {
-  final List<_Tool> tools;
-  const _Tools({required this.tools});
+/// The song and who made it. OK opens the song's menu, as holding the title
+/// does on a phone.
+class _Title extends StatelessWidget {
+  final Track track;
+  const _Title({required this.track});
 
   @override
-  State<_Tools> createState() => _ToolsState();
+  Widget build(BuildContext context) {
+    final ui = BreezeScope.of(context), palette = ui.palette;
+    void menu() => ui.openContextMenu(track);
+    return TvFocusable(
+      key: const ValueKey('tv-song'),
+      scale: 1,
+      ring: false,
+      label: '${track.title}, ${ui.nowArtist}, ${t('More options')}',
+      onSelect: menu,
+      onMenu: menu,
+      builder: (context, focused) => ExcludeSemantics(
+        child: _Outlined(
+          focused: focused,
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    TvText(
+                      track.title,
+                      key: const ValueKey('tv-player-title'),
+                      size: 23,
+                      weight: FontWeight.w800,
+                    ),
+                    TvText.small(
+                      ui.nowArtist,
+                      key: const ValueKey('tv-player-artist'),
+                      size: 16,
+                    ),
+                  ],
+                ),
+              ),
+              if (focused) ...[
+                const SizedBox(width: 6),
+                Icon(Icons.more_horiz_rounded, size: 24, color: palette.ink),
+                const SizedBox(width: 4),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
 
-class _ToolsState extends State<_Tools> {
-  String? _at;
+/// Words that show the focus with a frame around them. It reaches past them,
+/// so that they stay in line with what is above and below.
+class _Outlined extends StatelessWidget {
+  final bool focused;
+  final Widget child;
+  const _Outlined({required this.focused, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = BreezeScope.of(context).palette;
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        if (focused)
+          Positioned(
+            left: -10,
+            right: -2,
+            top: 0,
+            bottom: 0,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: palette.ink.withValues(alpha: 0.10),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: palette.accent, width: 3),
+              ),
+            ),
+          ),
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: child,
+        ),
+      ],
+    );
+  }
+}
+
+/// The chapter playing now; OK opens the list of all.
+class _ChapterLine extends StatelessWidget {
+  const _ChapterLine();
+
+  static int _here(BreezeUiController ui) =>
+      Chapter.indexAt(ui.chapters, ui.playback.position);
+
+  @override
+  Widget build(BuildContext context) => PlaybackProgress(
+    select: _here,
+    builder: (context, ui) {
+      final palette = ui.palette, i = _here(ui);
+      final name = i < 0 ? t('Chapters') : ui.chapters[i].title;
+      return TvFocusable(
+        key: const ValueKey('tv-chapters'),
+        scale: 1,
+        ring: false,
+        label: '${t('Chapters')}: $name',
+        onSelect: () => ui.openSheet(BreezeSheetType.chapters),
+        builder: (context, focused) => ExcludeSemantics(
+          child: _Outlined(
+            focused: focused,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.segment_rounded, size: 17, color: palette.accent),
+                const SizedBox(width: 6),
+                Flexible(
+                  child: TvText.small(name, size: 14, color: palette.accent),
+                ),
+                const SizedBox(width: 8),
+              ],
+            ),
+          ),
+        ),
+      );
+    },
+  );
+}
+
+class _EqPill extends StatelessWidget {
+  static const width = 72.0;
+  const _EqPill();
+
+  @override
+  Widget build(BuildContext context) {
+    final ui = BreezeScope.of(context), palette = ui.palette;
+    final on = ui.audioEnhancementActive;
+    return TvFocusable(
+      key: const ValueKey('tv-eq'),
+      round: true,
+      scale: 1.1,
+      label: t('EQ & Spatial Sound'),
+      selected: on ? true : null,
+      onSelect: () => ui.openSheet(BreezeSheetType.eq),
+      builder: (context, _) => ExcludeSemantics(
+        child: Container(
+          width: width,
+          height: 38,
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          decoration: BoxDecoration(
+            color: on
+                ? palette.accent.withValues(alpha: 0.22)
+                : palette.ink.withValues(alpha: 0.10),
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(color: palette.ink.withValues(alpha: 0.18)),
+          ),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(
+              children: [
+                Icon(Icons.tune_rounded, size: 18, color: palette.ink),
+                const SizedBox(width: 6),
+                TvText(t('EQ'), size: 15),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// One of the tools at the bottom, with its name below while it has the focus,
+/// or always if [named].
+class _Tool extends StatefulWidget {
+  final String id, label;
+  final IconData icon;
+  final bool on, named;
+  final VoidCallback onSelect;
+  const _Tool({
+    required this.id,
+    required this.icon,
+    required this.label,
+    required this.on,
+    this.named = false,
+    required this.onSelect,
+  });
+
+  @override
+  State<_Tool> createState() => _ToolState();
+}
+
+class _ToolState extends State<_Tool> {
+  bool _focused = false;
 
   @override
   Widget build(BuildContext context) => Column(
     children: [
-      Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          for (final tool in widget.tools)
-            Focus(
-              canRequestFocus: false,
-              skipTraversal: true,
-              onFocusChange: (on) => setState(() {
-                if (on) {
-                  _at = tool.id;
-                } else if (_at == tool.id) {
-                  _at = null;
-                }
-              }),
-              child: TvIconButton(
-                key: ValueKey(tool.id),
-                icon: tool.icon,
-                label: tool.label,
-                on: tool.on,
-                color: tool.color,
-                size: widget.tools.length > 8 ? 38 : 42,
-                onSelect: tool.run,
-              ),
-            ),
-        ],
+      Focus(
+        canRequestFocus: false,
+        skipTraversal: true,
+        onFocusChange: (on) => setState(() => _focused = on),
+        child: TvIconButton(
+          key: ValueKey(widget.id),
+          icon: widget.icon,
+          label: widget.label,
+          on: widget.on,
+          bare: true,
+          size: 42,
+          onSelect: widget.onSelect,
+        ),
       ),
-      SizedBox(
-        height: 24,
-        // Below its button; the first and last lean inwards.
-        child: Align(
-          alignment: Alignment(
-            widget.tools.length < 2
-                ? 0
-                : 2 *
-                          widget.tools
-                              .indexWhere((x) => x.id == _at)
-                              .clamp(0, widget.tools.length - 1) /
-                          (widget.tools.length - 1) -
-                      1,
-            1,
-          ),
-          child: TvText.small(
-            widget.tools.where((x) => x.id == _at).firstOrNull?.label ?? '',
-            size: 14,
-          ),
+      const SizedBox(height: 2),
+      ExcludeSemantics(
+        child: TvText.small(
+          _focused || widget.named ? widget.label : '',
+          size: 13,
+          align: TextAlign.center,
         ),
       ),
     ],
@@ -429,7 +559,8 @@ class _ScrubberState extends State<_Scrubber> {
               children: [
                 SizedBox(
                   height: 22,
-                  child: ChapterMarks(inset: 0, height: height, child: LayoutBuilder(
+                  // As high as this box, so the marks lie on the bar.
+                  child: ChapterMarks(inset: 0, height: height, child: SizedBox(height: 22, child: LayoutBuilder(
                     builder: (context, box) => Stack(
                       alignment: Alignment.centerLeft,
                       children: [
@@ -466,7 +597,7 @@ class _ScrubberState extends State<_Scrubber> {
                           ),
                       ],
                     ),
-                  )),
+                  ))),
                 ),
                 Row(
                   children: [
@@ -512,7 +643,7 @@ class _Side extends StatelessWidget {
           children: [
             TvButton(
               key: const ValueKey('tv-tab-queue'),
-              label: t('Up Next'),
+              label: t('Queue'),
               selected: !words,
               onSelect: () => show(BigPlayerRegion.queue),
             ),

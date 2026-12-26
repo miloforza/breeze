@@ -311,9 +311,8 @@ void main() {
     expect(focused(), 'tv-play');
     expect(key('live-badge'), findsOneWidget);
     expect(key('tv-scrubber'), findsNothing);
-    await tester.send(up);
-    await tester.send(down, 2);
-    await tester.reach('tv-like', left);
+    await tester.reach('tv-song', up);
+    await tester.reach('tv-like', right);
     await tester.send(ok);
     expect(ui.isFavoriteStation(first), isTrue);
     await tester.back();
@@ -382,25 +381,26 @@ void main() {
       ])
       ..openBigPlayer();
     await tester.rest();
-    await tester.send(down);
-    for (final id in ['tv-like', 'tv-chapters', 'tv-share', 'tv-playon']) {
+    for (final id in ['tv-like', 'tv-chapters', 'tv-eq', 'tv-together']) {
       final r = tester.getRect(key(id));
       expect(r.left, greaterThanOrEqualTo(40), reason: id);
       expect(r.right, lessThanOrEqualTo(920), reason: id);
     }
-    await tester.reach('tv-chapters', right);
+    await tester.reach('tv-chapters', up);
     await tester.send(ok);
     expect(focused(), 'tv-chapter-0');
     await tester.send(down);
     expect(focused(), 'tv-chapter-1');
     await tester.back();
-    await tester.reach('tv-share', right);
+    await tester.reach('tv-song', up);
+    await tester.send(ok);
+    await tester.reach('tv-menu-share', down);
     await tester.send(ok);
     expect(focused(), 'tv-share-close');
     expect(find.text(shareUrlFor(song(3))), findsOneWidget);
     expect(find.byType(BreezeQrCode), findsOneWidget);
     await tester.send(ok);
-    expect(focused(), 'tv-share');
+    expect(focused(), 'tv-song');
     ui.openSheet(BreezeSheetType.stats, track: song(3));
     await tester.rest();
     expect(find.text('Ana Lima'), findsOneWidget);
@@ -445,35 +445,70 @@ void main() {
     expect(key('tv-now-playing'), findsOneWidget);
     expect(focused(), 'tv-play');
     for (final id in [
+      'tv-player-status',
       'tv-player-quality',
-      'tv-shuffle',
-      'tv-previous',
-      'tv-next',
-      'tv-repeat', //
-      'tv-like', 'tv-dislike', 'tv-add', 'tv-eq', 'tv-timer', 'tv-together',
-      'tv-playon', 'tv-tab-queue', 'tv-tab-lyrics', 'tv-full',
+      'tv-song', 'tv-like', 'tv-dislike', //
+      'tv-mode', 'tv-previous', 'tv-next', 'tv-eq',
+      'tv-timer', 'tv-playon', 'tv-together',
+      'tv-tab-queue', 'tv-tab-lyrics', 'tv-full',
     ]) {
       expect(key(id), findsOneWidget, reason: id);
     }
+    // As on the phone: one button for shuffle and repeat, and what belongs to
+    // the song in its menu.
+    for (final id in ['tv-shuffle', 'tv-repeat', 'tv-add', 'tv-share']) {
+      expect(key(id), findsNothing, reason: id);
+    }
     // Everything lies inside the overscan.
-    for (final id in ['tv-play', 'tv-like', 'tv-playon', 'tv-full']) {
+    for (final id in [
+      'tv-play', 'tv-like', 'tv-song', 'tv-timer', 'tv-together', 'tv-full', //
+    ]) {
       final r = tester.getRect(key(id));
       expect(r.left, greaterThanOrEqualTo(40), reason: id);
       expect(r.right, lessThanOrEqualTo(920), reason: id);
       expect(r.bottom, lessThanOrEqualTo(540 - 24), reason: id);
     }
 
-    await tester.send(down);
-    await tester.reach('tv-eq', left);
-    expect(find.text('EQ & Spatial Sound'), findsOneWidget, reason: 'named');
+    await tester.reach('tv-eq', right);
     await tester.send(ok);
     expect(ui.activeSheet, BreezeSheetType.eq);
     await tester.back();
     expect(ui.activeSheet, isNull);
     expect(focused(), 'tv-eq');
 
-    // Across to the queue and back.
-    await tester.reach('tv-playon', right);
+    // Each press goes on to the next of the four.
+    await tester.reach('tv-mode', left);
+    for (final (shuffle, repeat) in [
+      (false, BreezeRepeatMode.one),
+      (false, BreezeRepeatMode.all),
+      (true, BreezeRepeatMode.off),
+      (false, BreezeRepeatMode.off),
+    ]) {
+      await tester.send(ok);
+      expect((ui.shuffle, ui.repeatMode), (shuffle, repeat));
+    }
+
+    // Like and Dislike beside the title, the rest behind it.
+    await tester.reach('tv-song', up);
+    await tester.send(right);
+    expect(focused(), 'tv-like');
+    await tester.send(right);
+    expect(focused(), 'tv-dislike');
+    await tester.reach('tv-song', left);
+    await tester.send(ok);
+    expect(ui.contextMenuTrack?.id, song(3).id);
+    await tester.reach('tv-menu-add-playlist', down);
+    await tester.send(ok);
+    expect(ui.activeSheet, BreezeSheetType.playlist);
+    await tester.back();
+    expect(focused(), 'tv-song');
+
+    // The tools say what they are; then across to the queue and back.
+    await tester.reach('tv-timer', down);
+    expect(find.text('Sleep timer'), findsOneWidget);
+    await tester.reach('tv-together', right);
+    expect(find.text('Sleep timer'), findsNothing);
+    expect(find.text('Breeze Together'), findsOneWidget);
     await tester.send(right);
     expect(
       focused(),
@@ -573,12 +608,11 @@ void main() {
     await tester.rest();
     await tester.send(ok);
     expect(focused(), 'tv-play');
-    await tester.send(down);
-    await tester.reach('tv-eq', left);
+    await tester.reach('tv-eq', right);
     await tester.pump(const Duration(seconds: 25));
     expect(focused(), 'tv-eq');
     // Every key starts the wait again.
-    await tester.send(right);
+    await tester.send(left);
     final next = focused();
     await tester.pump(const Duration(seconds: 25));
     expect(focused(), next);
@@ -587,10 +621,9 @@ void main() {
     expect(focused(), 'tv-play');
 
     // From the queue too, but never out of an open panel.
-    await tester.reach('tv-next', right);
+    await tester.reach('tv-eq', right);
     await tester.send(right);
-    await tester.send(right);
-    expect(focused(), isNot(startsWith('tv-next')));
+    expect(focused(), isNot('tv-eq'));
     await tester.pump(const Duration(seconds: 31));
     await tester.rest();
     expect(focused(), 'tv-play');
