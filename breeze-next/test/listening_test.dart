@@ -361,6 +361,29 @@ void main() {
       await app.dispose();
     });
 
+    test('songs an Echo played reach the account by themselves', () async {
+      DesktopBreeze.elsewhereSyncDelay = const Duration(milliseconds: 50);
+      addTearDown(
+        () => DesktopBreeze.elsewhereSyncDelay = const Duration(minutes: 1),
+      );
+      saved = {};
+      onPull = null;
+      final app = await boot(Engine(), vault: _SignedIn());
+      app.heardElsewhere(song(3), started: true);
+      app.ui.setCloudUser({'id': 'u'});
+      app.ui.setCloudUser({'id': 'gus'});
+      app
+        ..heardElsewhere(song(4), started: true)
+        ..heardElsewhere(song(4), seconds: 90, completed: true);
+      await until(() => object(saved['listeningStats']).containsKey(song(4).id));
+      expect(
+        object(saved['listeningStats'])[song(4).id],
+        allOf(containsPair('plays', 1), containsPair('seconds', 90.0)),
+      );
+      expect(rows(object(saved['history'])['items']).first['id'], song(4).id);
+      await app.dispose();
+    });
+
     test('two devices end up with the same counts', () async {
       final db = BreezeDb(NativeDatabase.memory()), other = BreezeDb(NativeDatabase.memory());
       addTearDown(db.close);

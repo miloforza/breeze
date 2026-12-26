@@ -1461,7 +1461,19 @@ class DesktopBreeze {
   }) {
     if (started && ui.learning) _changeLibrary((l) => l.recordPlay(track));
     _heard(track, seconds: seconds, started: started, completed: completed);
+    if (ui.cloudUser == null || !ui.learning || _disposing != null) return;
+    // Nobody holds this phone to press "Sync now".
+    _elsewhereSync ??= Timer(elsewhereSyncDelay, () {
+      _elsewhereSync = null;
+      // Offline or signed out: the next song tries again.
+      if (ui.cloudUser != null) syncLibrary().ignore();
+    });
   }
+
+  Timer? _elsewhereSync;
+
+  /// Several reports of one song become one sync.
+  static Duration elsewhereSyncDelay = const Duration(minutes: 1);
 
   /// Songs of this listener's taste for an Echo, see [AlexaTaste].
   late final alexaTaste = AlexaTaste(
@@ -1913,7 +1925,7 @@ class DesktopBreeze {
     await _saveQueue().catchError((Object _) {});
     _prefetchToken.cancel();
     _lyricsToken.cancel();
-    for (final t in [_librarySave, _settingsSave, _queueSave, _profileSave, _searchDebounce, _steer]) {
+    for (final t in [_librarySave, _settingsSave, _queueSave, _profileSave, _searchDebounce, _steer, _elsewhereSync]) {
       t?.cancel();
     }
     await db.saveLibrary(ui.library);
