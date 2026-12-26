@@ -242,6 +242,17 @@ class _Controls extends StatelessWidget {
                 onSelect: () => ui.openSheet(BreezeSheetType.timer),
               ),
             ),
+            if (ui.hasSpeed)
+              Expanded(
+                child: _Tool(
+                  id: 'tv-speed',
+                  icon: Icons.speed_rounded,
+                  label: BreezeUiController.speedLabel(ui.playbackRate),
+                  on: (ui.playbackRate - 1).abs() > 0.001,
+                  named: true,
+                  onSelect: ui.cyclePodcastSpeed,
+                ),
+              ),
             Expanded(
               child: _Tool(
                 id: 'tv-playon',

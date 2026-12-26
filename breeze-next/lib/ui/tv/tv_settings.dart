@@ -450,7 +450,7 @@ class _TvSettingsState extends State<TvSettings> {
             'Personalized suggestions',
             ui.library.personalized,
             ui.setPersonalized,
-            'Learns from your likes and listening.',
+            'Learns from your likes and listening, without an account. To find similar podcasts, the names of your favorite ones are looked up on Apple Podcasts.',
           ),
           TvTile(
             key: const ValueKey('tv-settings-clear-history'),

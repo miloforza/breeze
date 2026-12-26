@@ -597,6 +597,9 @@ class Library {
     }, isNew ? null : _views);
   }
 
+  /// How much each song was heard, by its id.
+  Json get listening => object(_state['listeningStats']);
+
   Json get _settings => object(_state['settings']);
   bool get personalized => _settings['personalization'] != false;
 

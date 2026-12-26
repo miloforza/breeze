@@ -180,9 +180,7 @@ class _TvHomeState extends State<TvHome> {
     final ui = BreezeScope.of(context);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      if (ui.onRefreshHome != null && ui.homeSections.isEmpty) {
-        unawaited(ui.refreshHome());
-      }
+      ui.freshenHome();
       if (ui.onFindReleases != null) unawaited(ui.refreshReleases());
     });
   }

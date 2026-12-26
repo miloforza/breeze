@@ -9,6 +9,7 @@ import '../../src/search.dart';
 import '../../src/youtube_extractor.dart';
 import '../components/artwork_box.dart';
 import '../components/catalog_widgets.dart';
+import '../components/filter_chips.dart';
 import '../components/genre_card.dart';
 import '../components/glass_menu.dart';
 import '../components/glass_tabs.dart';
@@ -1242,7 +1243,6 @@ class _InLibrary extends StatelessWidget {
   }
 }
 
-/// One row, which scrolls sideways where it does not fit.
 class _Filters extends StatelessWidget {
   final String selected;
   final ValueChanged<String> onSelected;
@@ -1258,76 +1258,17 @@ class _Filters extends StatelessWidget {
   };
 
   @override
-  Widget build(BuildContext context) {
-    final palette = BreezeScope.of(context).palette;
-    return SizedBox(
-      height: 34,
-      child: SingleChildScrollView(
-        key: const ValueKey('search-filters'),
-        scrollDirection: Axis.horizontal,
-        child: Row(
-          children: [
-            for (final filter in BreezeUiController.searchFilters)
-              Padding(
-                padding: const EdgeInsets.only(right: 8),
-                child: Semantics(
-                  button: true,
-                  selected: filter == selected,
-                  child: Builder(
-                    builder: (chip) => Material(
-                      color: filter == selected
-                          ? palette.ink
-                          : palette.surfaceElevated,
-                      shape: StadiumBorder(
-                        side: BorderSide(
-                          color: filter == selected
-                              ? Colors.transparent
-                              : palette.hairline,
-                        ),
-                      ),
-                      child: InkWell(
-                        key: ValueKey(
-                          'search-filter-${filter.isEmpty ? 'top' : filter}',
-                        ),
-                        customBorder: const StadiumBorder(),
-                        onTap: () {
-                          onSelected(filter);
-                          // One at the edge comes fully into view.
-                          unawaited(
-                            Scrollable.ensureVisible(
-                              chip,
-                              alignment: 0.5,
-                              duration: BreezeTokens.motion(
-                                chip,
-                                const Duration(milliseconds: 220),
-                              ),
-                              curve: Curves.easeOutCubic,
-                            ),
-                          );
-                        },
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 14),
-                          child: Center(
-                            child: Text(
-                              t(_names[filter]!),
-                              style: TextStyle(
-                                color: filter == selected
-                                    ? palette.canvas
-                                    : palette.ink,
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-          ],
+  Widget build(BuildContext context) => BreezeFilterChips(
+    key: const ValueKey('search-filters'),
+    options: [
+      for (final filter in BreezeUiController.searchFilters)
+        (
+          value: filter,
+          label: t(_names[filter]!),
+          id: 'search-filter-${filter.isEmpty ? 'top' : filter}',
         ),
-      ),
-    );
-  }
+    ],
+    selected: selected,
+    onSelected: onSelected,
+  );
 }

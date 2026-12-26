@@ -18,6 +18,45 @@ class Feed {
   Feed(this.metadata, this.episodes, [this.chapters = const {}]);
 }
 
+/// The address a show on YouTube Music is kept under. Subscriptions go by an
+/// address in every version of Breeze, and this one opens in a browser too.
+String youtubeShowUrl(String id) =>
+    'https://music.youtube.com/playlist?list=${id.substring(4)}';
+
+/// The address of a suggested show: on YouTube Music, or its own feed.
+String? showAddress(CatalogEntity show) => show.id.startsWith('MPSP')
+    ? youtubeShowUrl(show.id)
+    : show.id.startsWith('https://')
+    ? show.id
+    : null;
+
+/// The show such an address, or a link to a YouTube playlist, stands for.
+String? youtubeShowOf(String url) {
+  final u = Uri.tryParse(url.trim()), list = u?.queryParameters['list'] ?? '';
+  return u != null &&
+          RegExp(r'^(www\.|m\.|music\.)?youtube\.com$').hasMatch(u.host) &&
+          RegExp(r'^PL[\w-]{1,150}$').hasMatch(list)
+      ? 'MPSP$list'
+      : null;
+}
+
+Future<Feed> youtubeShow(Catalog catalog, String id) async {
+  final show = await catalog.podcastShow(id), url = youtubeShowUrl(id);
+  return Feed({
+    'id': 'feed-${mediaHash(url)}',
+    'url': url,
+    'title': clip(show.title, 300),
+    'author': clip(show.author, 200),
+    'image': show.image,
+    'description': clip(show.description, 1000),
+    'episodeCount': show.episodes.length,
+    'etag': '',
+    'lastModified': '',
+    'metadataCached': false,
+    'updatedAt': DateTime.now().millisecondsSinceEpoch,
+  }, show.episodes);
+}
+
 String _text(XmlElement e, String name, [int length = 1000]) => clip(
   e.childElements
           .where((x) => x.name.local.toLowerCase() == name)

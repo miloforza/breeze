@@ -23,7 +23,11 @@ Future<Uint8List> _picture(int w, int h) async {
 
 /// The account's side: one picture, with a new address each time.
 class _Server {
-  var url = '';
+  var url = '', name = 'Sam';
+
+  /// The name was changed less than 30 days ago.
+  var tooSoon = false;
+  final names = <String>[];
   List<int> kept = const [];
   var saves = 0, offline = false;
 
@@ -45,7 +49,9 @@ class _Server {
 
   Dio _answers() => stub((o) {
     final path = o.uri.path;
-    Json user() => {'user': {'id': 'u1', 'email': 'a@example.com', 'avatarUrl': url}};
+    Json user() => {
+      'user': {'id': 'u1', 'email': 'a@example.com', 'displayName': name, 'avatarUrl': url},
+    };
     if (path.endsWith('/auth/login')) {
       return (200, {...user(), 'accessToken': 'a', 'refreshToken': 'r'});
     }
@@ -65,7 +71,15 @@ class _Server {
       return (200, user());
     }
     if (path.contains('/v1/avatars/')) return (200, kept);
-    if (path.endsWith('/auth/me')) return (200, user());
+    if (path.endsWith('/auth/me')) {
+      if (o.method != 'PUT') return (200, user());
+      final asked = '${object(o.data)['displayName']}';
+      names.add(asked);
+      if (asked == 'Rude') return (400, {'error': 'Choose another name.'});
+      if (tooSoon) return (429, {'cooldown': true, 'error': 'Too soon.'});
+      name = asked;
+      return (200, user());
+    }
     return (404, {'error': 'no'});
   });
 }
@@ -136,6 +150,58 @@ void main() {
     await asking;
     await Future<void>.delayed(const Duration(milliseconds: 50));
     expect(phone.ui.profileAvatarPath, isNull);
+  });
+
+  test('a name changed on one device shows on the other', () async {
+    final server = _Server();
+    final phone = await _boot(server), tv = await _boot(server);
+    for (final app in [phone, tv]) {
+      await app.cloud.login('a@example.com', 'password');
+      app.ui.setCloudUser(await app.cloud.user());
+      await app.syncAvatar();
+    }
+    Future<void> settle() async {
+      await Future<void>.delayed(const Duration(milliseconds: 60));
+      await phone.syncAvatar();
+    }
+
+    // One from before, kept only on the TV, makes way for the new one.
+    tv.ui.applySettings({...tv.ui.settingsJson, 'profileName': 'Living room'});
+    expect(tv.ui.displayProfileName, 'Living room');
+
+    server.offline = true;
+    phone.ui.setProfileName('Mar');
+    await settle();
+    expect(phone.ui.namePending, isTrue);
+    expect(phone.ui.displayProfileName, 'Mar');
+    server.offline = false;
+    await phone.syncAvatar();
+    expect(phone.ui.namePending, isFalse);
+    expect((server.name, phone.ui.displayProfileName), ('Mar', 'Mar'));
+    tv.ui.onAccountChanged!();
+    await Future<void>.delayed(const Duration(milliseconds: 60));
+    expect(tv.ui.displayProfileName, 'Mar');
+
+    // Saving it as it is does not use up the one change in 30 days.
+    phone.ui.setProfileName('Mar');
+    await settle();
+    expect(server.names, ['Mar']);
+
+    // Too soon, or one the account refuses: it stays on this device, is not
+    // asked for again, and the picture still goes through.
+    server.tooSoon = true;
+    phone.ui.setProfileName('Marina');
+    await settle();
+    expect(phone.ui.displayProfileName, 'Marina');
+    expect(phone.ui.namePending, isFalse);
+    expect(server.name, 'Mar');
+    server.tooSoon = false;
+    phone.ui.setProfileName('Rude');
+    await phone.ui.setProfilePicture(await _picture(60, 60));
+    await settle();
+    expect(server.names, ['Mar', 'Marina', 'Rude']);
+    expect((phone.ui.namePending, phone.ui.avatarPending), (false, false));
+    expect(server.saves, 1);
   });
 
   testWidgets('a picture is moved and zoomed before it is kept', (tester) async {

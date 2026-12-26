@@ -29,6 +29,7 @@ import '../theme/opening_style.dart';
 import '../theme/tokens.dart';
 import '../../src/blocks.dart';
 import '../../src/region.dart';
+import '../../src/taste.dart';
 import '../../src/support_page.dart';
 import 'cloud_actions.dart';
 import 'extras.dart';
@@ -309,6 +310,10 @@ class BreezeUiController extends ChangeNotifier
 
   /// Finds listening for a Podcasts or Quran topic.
   Future<List<Track>> Function(String query, String mode)? onBrowseMode;
+
+  /// What the Podcasts page suggests, and shows by name.
+  Future<List<CatalogSection>> Function()? onPodcastPage;
+  Future<List<CatalogEntity>> Function(String query)? onFindShows;
   Future<void> Function(
     List<int> bands,
     bool enabled, {
@@ -1571,6 +1576,13 @@ class BreezeUiController extends ChangeNotifier
 
   static const podcastSpeeds = [0.75, 1.0, 1.25, 1.5, 1.75, 2.0];
 
+  /// Music and recitations always play as recorded.
+  bool get hasSpeed => currentTrack?.kind == 'podcasts';
+
+  /// `1×`, `1.25×`.
+  static String speedLabel(double rate) =>
+      '${rate.toStringAsFixed(2).replaceFirst(RegExp(r'\.?0+$'), '')}×';
+
   void cyclePodcastSpeed() => setPlaybackRate(
     podcastSpeeds.where((s) => s > playbackRate + 0.001).firstOrNull ??
         podcastSpeeds.first,
@@ -2421,6 +2433,17 @@ class BreezeUiController extends ChangeNotifier
   }
 
   void setCloudUser(Json? user, {String? message}) {
+    String name(Json? u) => '${u?['displayName'] ?? ''}'.trim();
+    // Renamed on another device: that is newer than a name kept only here.
+    if (_cloudUser != null &&
+        _cloudUser!['id'] == user?['id'] &&
+        name(user).isNotEmpty &&
+        name(user) != name(_cloudUser) &&
+        !_namePending &&
+        _profileName.isNotEmpty) {
+      _profileName = '';
+      _settingsChanged();
+    }
     _cloudUser = user;
     _accountMessage = message;
     notifyListeners();
@@ -2429,8 +2452,25 @@ class BreezeUiController extends ChangeNotifier
   void setProfileName(String name) {
     final clean = name.trim();
     final bounded = clean.length > 40 ? clean.substring(0, 40) : clean;
-    if (_profileName == bounded) return;
+    final pending =
+        _cloudUser != null &&
+        bounded.isNotEmpty &&
+        bounded != '${_cloudUser!['displayName'] ?? ''}'.trim();
+    if (_profileName == bounded && _namePending == pending && !pending) return;
     _profileName = bounded;
+    _namePending = pending;
+    _settingsChanged();
+    if (pending) onAvatarChanged?.call();
+  }
+
+  /// Whether the account still has to hear of the name chosen here.
+  bool get namePending => _namePending;
+  bool _namePending = false;
+
+  /// The account took the name, or, with [here], it stays on this device.
+  void setSyncedName({bool here = false}) {
+    _namePending = false;
+    if (!here) _profileName = '';
     _settingsChanged();
   }
 
@@ -2460,6 +2500,8 @@ class BreezeUiController extends ChangeNotifier
   /// Whether the account still has to hear of the picture chosen here.
   bool get avatarPending => _avatarPending;
   bool _avatarPending = false;
+
+  /// Host: a picture or name was chosen here that the account has to hear of.
   void Function()? onAvatarChanged;
 
   /// Host: the server says that the account's picture or name changed.
@@ -2494,6 +2536,7 @@ class BreezeUiController extends ChangeNotifier
 
   /// Shows the account as signed out, with its picture gone, in one step.
   void signedOut({String? message}) {
+    _namePending = false;
     _remoteDevices = const [];
     setSyncedAvatar(null, '');
     setCloudUser(null, message: message);
@@ -2503,6 +2546,20 @@ class BreezeUiController extends ChangeNotifier
   void Function()? onAccountShown;
 
   // ---- Discovery: Home, Search, Album / Artist / Playlist / Genre ----
+  DateTime? _homeAt;
+
+  /// Home as it is shown: asked for when there is none yet, and again after a
+  /// few hours, by when more was listened to.
+  void freshenHome() {
+    final at = _homeAt;
+    if (onRefreshHome == null) return;
+    if (_homeSections.isEmpty ||
+        at != null &&
+            DateTime.now().difference(at) > const Duration(hours: 3)) {
+      unawaited(refreshHome());
+    }
+  }
+
   Future<void> refreshHome() async {
     if (onRefreshHome == null || _homeLoading) return;
     _homeLoading = true;
@@ -2515,10 +2572,52 @@ class BreezeUiController extends ChangeNotifier
         await onRefreshHome!();
         // Another country was picked meanwhile.
       } while (region != _musicRegion);
+      _homeAt = DateTime.now();
     } catch (e) {
       _homeError = '$e';
     } finally {
       _homeLoading = false;
+      notifyListeners();
+    }
+  }
+
+  List<CatalogSection> _podcastPage = const [];
+  bool _podcastsLoading = false;
+  String? _podcastsError;
+  DateTime? _podcastsAt;
+  String _podcastsFor = '';
+
+  List<CatalogSection> get podcastPage =>
+      blocks.filter(_podcastPage, ai: blockAi ? aiFilter : null);
+  bool get podcastsLoading => _podcastsLoading;
+  String? get podcastsError => _podcastsError;
+
+  /// Suggested shows and episodes. Kept for an hour, unless [again] or when
+  /// other podcasts became the favourites.
+  Future<void> loadPodcasts({bool again = false}) async {
+    final ask = onPodcastPage, at = _podcastsAt;
+    if (ask == null || _podcastsLoading) return;
+    final taste = tasteShows(
+      _library,
+      now: DateTime.now().millisecondsSinceEpoch,
+    ).take(3).join('\n');
+    if (!again &&
+        at != null &&
+        taste == _podcastsFor &&
+        DateTime.now().difference(at) < const Duration(hours: 1)) {
+      return;
+    }
+    _podcastsLoading = true;
+    _podcastsError = null;
+    notifyListeners();
+    try {
+      _podcastPage = await ask();
+      _podcastsAt = DateTime.now();
+      _podcastsFor = taste;
+    } catch (e) {
+      _podcastsError = '$e';
+    } finally {
+      _podcastsLoading = false;
       notifyListeners();
     }
   }
@@ -3129,6 +3228,7 @@ class BreezeUiController extends ChangeNotifier
     'songSort': _songSort.name,
     'device': _activeDeviceName,
     'profileName': _profileName,
+    'namePending': _namePending,
     'profileAvatarPath': _profileAvatarPath,
     'syncedAvatar': _syncedAvatar,
     'avatarPending': _avatarPending,
@@ -3307,6 +3407,7 @@ class BreezeUiController extends ChangeNotifier
     if (s['device'] is String) _activeDeviceName = s['device'] as String;
     if (s['profileName'] is String) {
       _profileName = (s['profileName'] as String).trim();
+      _namePending = s['namePending'] == true;
     }
     if (s['profileAvatarPath'] is String &&
         (s['profileAvatarPath'] as String).trim().isNotEmpty) {

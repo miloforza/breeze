@@ -45,9 +45,7 @@ class _BreezeHomeScreenState extends State<BreezeHomeScreen> {
     if (!_requested) {
       _requested = true;
       final ui = BreezeScope.of(context);
-      if (ui.homeSections.isEmpty && ui.onRefreshHome != null) {
-        unawaited(ui.refreshHome());
-      }
+      ui.freshenHome();
       if (ui.onFindReleases != null) unawaited(ui.refreshReleases());
     }
   }
@@ -209,11 +207,16 @@ class _BreezeHomeScreenState extends State<BreezeHomeScreen> {
           const SizedBox(height: 22),
         ],
         for (final (i, section) in sections.indexed)
-          if (section.tracks.isNotEmpty && section.tracks != forYou) ...[
+          // The first few of the first row are at the top already.
+          if (section.tracks.isNotEmpty &&
+              (section.tracks != forYou ||
+                  section.tracks.length > quickPicks.length + 3)) ...[
             HorizontalPeekSection(
               rowId: 'home-$i',
               title: section.title,
-              tracks: section.tracks,
+              tracks: section.tracks == forYou
+                  ? section.tracks.sublist(quickPicks.length)
+                  : section.tracks,
               wide: wide,
               loadNetworkImage: loadNetworkImage,
             ),

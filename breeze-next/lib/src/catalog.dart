@@ -53,6 +53,14 @@ int seconds(String s) {
   return s.split(':').fold(0, (n, part) => 60 * n + (int.tryParse(part) ?? 0));
 }
 
+/// `2 hr 33 min`, as podcast episodes say it.
+int _spokenSeconds(String s) =>
+    RegExp(r'(\d+)\s*(h|m|s)').allMatches(s).fold(
+      0,
+      (n, m) =>
+          n + int.parse(m[1]!) * switch (m[2]) { 'h' => 3600, 'm' => 60, _ => 1 },
+    );
+
 CatalogPage parseCatalog(Json page, String filter, {String? seed}) {
   final tracks = <Track>[],
       entities = <Json>[],
@@ -114,6 +122,8 @@ CatalogPage parseCatalog(Json page, String filter, {String? seed}) {
     final meta = [
       ...flex.skip(1),
       r['subtitle'],
+      // The show of a podcast episode.
+      r['secondTitle'],
       r['straplineTextOne'],
       r['straplineTextTwo'],
       r['shortBylineText'],
@@ -155,13 +165,20 @@ CatalogPage parseCatalog(Json page, String filter, {String? seed}) {
         meta,
       ]).map((j) => j['text'] ?? j['simpleText']).whereType<String>().join(' '),
     );
+    final length = object(
+      object(r['playbackProgress'])['musicPlaybackProgressRenderer'],
+    )['durationText'];
     final t = Track.fromJson({
       'id': id,
       'title': title,
       'artist':
           show?['title'] ??
           (artists.isEmpty ? 'YouTube Music' : artists.values.join(', ')),
-      'duration': seconds(time?[0] ?? ''),
+      'duration': time != null
+          ? seconds(time[0]!)
+          : episode
+          ? _spokenSeconds(_text(length))
+          : 0,
       'thumbnail': image.isEmpty
           ? 'https://i.ytimg.com/vi/$id/hqdefault.jpg'
           : image,
@@ -1038,6 +1055,73 @@ extension CatalogDiscovery on Catalog {
       ].where((s) => s.trim().isNotEmpty).join(' · '),
       thumbnail: largeArt(_lastUrl(h['thumbnail'])),
       tracks: tracks,
+    );
+  }
+
+  /// YouTube Music's own podcast page: popular shows and episodes, and then
+  /// episodes by theme. A theme with next to nothing in it is left out.
+  Future<List<CatalogSection>> podcasts({CancelToken? token}) async => [
+    for (final s in parseSections(
+      await browseRaw('FEmusic_podcasts', token: token),
+    ))
+      if (s.title.isNotEmpty && s.tracks.length + s.entities.length >= 4) s,
+  ].take(30).toList();
+
+  /// One show and its newest episodes. [id] starts with `MPSP`.
+  Future<
+    ({
+      String title,
+      String author,
+      String description,
+      String image,
+      List<Track> episodes,
+    })
+  >
+  podcastShow(String id, {int limit = 60, CancelToken? token}) async {
+    final first = await browseRaw(id, token: token);
+    final h = _header(first), title = _text(h['title']).trim();
+    final episodes = <String, Track>{};
+    var page = parseCatalog(first, 'browse');
+    while (true) {
+      final before = episodes.length;
+      for (final t in page.tracks) {
+        if (t.kind == 'podcasts') {
+          episodes[t.id] ??= Track.fromJson({
+            ...t.toJson(),
+            if (title.isNotEmpty) 'artist': title,
+            'podcast': {
+              'provider': 'youtube-music',
+              'evidence': 'catalog-episode',
+              'show': {'id': id, 'title': title},
+            },
+          });
+        }
+      }
+      final next = page.continuation;
+      // Nothing new on it: the end, or the same page again.
+      if (next == null ||
+          episodes.length == before ||
+          episodes.length >= limit) {
+        break;
+      }
+      page = parseCatalog(
+        await _request('browse', const {}, continuation: next, token: token),
+        'browse',
+      );
+    }
+    if (title.isEmpty || episodes.isEmpty) {
+      throw const FormatException('No podcast there');
+    }
+    return (
+      title: title,
+      author: _text(h['straplineTextOne']).trim(),
+      description: _text(
+        object(
+          object(h['description'])['musicDescriptionShelfRenderer'],
+        )['description'],
+      ).trim(),
+      image: _lastUrl(h['thumbnail']),
+      episodes: episodes.values.toList(),
     );
   }
 
