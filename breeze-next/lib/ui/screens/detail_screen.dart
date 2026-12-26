@@ -118,6 +118,7 @@ class BreezeDetailScreen extends StatelessWidget {
           wide: wide,
           loadNetworkImage: loadNetworkImage,
           tracks: page.topSongs,
+          canFollow: Library.canFollow(page.id) && page.name.isNotEmpty,
         ),
         if (page.topSongs.isNotEmpty) ...[
           const SizedBox(height: 18),
@@ -244,6 +245,7 @@ class _Header extends StatelessWidget {
   final List<Track> tracks;
   final VoidCallback? onSubtitleTap;
   final String? saveName;
+  final bool canFollow;
 
   /// A picture of ours, see `GenreCard`, in place of a cover.
   final String? art;
@@ -258,6 +260,7 @@ class _Header extends StatelessWidget {
     this.tracks = const [],
     this.onSubtitleTap,
     this.saveName,
+    this.canFollow = false,
     this.art,
   });
 
@@ -325,32 +328,47 @@ class _Header extends StatelessWidget {
             ),
           ),
         ],
-        if (tracks.isNotEmpty) ...[
+        if (tracks.isNotEmpty || canFollow) ...[
           const SizedBox(height: 14),
           Wrap(
             spacing: 10,
             runSpacing: 8,
             alignment: wide ? WrapAlignment.start : WrapAlignment.center,
             children: [
-              FilledButton.icon(
-                key: const ValueKey('detail-play'),
-                onPressed: () => unawaited(
-                  ui.playTrack(tracks.first, contextTracks: tracks),
+              if (tracks.isNotEmpty) ...[
+                FilledButton.icon(
+                  key: const ValueKey('detail-play'),
+                  onPressed: () => unawaited(
+                    ui.playTrack(tracks.first, contextTracks: tracks),
+                  ),
+                  icon: const Icon(Icons.play_arrow_rounded),
+                  label: Text(t('Play')),
                 ),
-                icon: const Icon(Icons.play_arrow_rounded),
-                label: Text(t('Play')),
-              ),
-              OutlinedButton.icon(
-                key: const ValueKey('detail-shuffle'),
-                onPressed: () {
-                  final shuffled = [...tracks]..shuffle();
-                  unawaited(
-                    ui.playTrack(shuffled.first, contextTracks: shuffled),
-                  );
-                },
-                icon: const Icon(Icons.shuffle_rounded),
-                label: Text(t('Shuffle')),
-              ),
+                OutlinedButton.icon(
+                  key: const ValueKey('detail-shuffle'),
+                  onPressed: () {
+                    final shuffled = [...tracks]..shuffle();
+                    unawaited(
+                      ui.playTrack(shuffled.first, contextTracks: shuffled),
+                    );
+                  },
+                  icon: const Icon(Icons.shuffle_rounded),
+                  label: Text(t('Shuffle')),
+                ),
+              ],
+              if (canFollow)
+                OutlinedButton.icon(
+                  key: const ValueKey('detail-follow'),
+                  onPressed: () => ui.toggleFollow(entity.id, title),
+                  icon: Icon(
+                    ui.library.follows(entity.id)
+                        ? Icons.check_rounded
+                        : Icons.person_add_alt_1_rounded,
+                  ),
+                  label: Text(
+                    ui.library.follows(entity.id) ? t('Following') : t('Follow'),
+                  ),
+                ),
               if (saveName != null)
                 OutlinedButton.icon(
                   key: const ValueKey('detail-save'),

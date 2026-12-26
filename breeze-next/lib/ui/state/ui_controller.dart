@@ -1785,6 +1785,18 @@ class BreezeUiController extends ChangeNotifier
     _setLibrary(_library.react(t, next));
   }
 
+  /// Release Radar looks for new music from everyone followed.
+  void toggleFollow(String id, String name) {
+    if (_library.follows(id)) {
+      _setLibrary(_library.unfollow(id));
+    } else if (Library.canFollow(id) && name.trim().isNotEmpty) {
+      _setLibrary(_library.follow(id, name));
+    } else {
+      return;
+    }
+    unawaited(refreshReleases());
+  }
+
   /// The phone's share sheet, a code to scan on a TV, or the clipboard.
   void shareTrack([Track? target]) {
     final t = target ?? currentTrack;
