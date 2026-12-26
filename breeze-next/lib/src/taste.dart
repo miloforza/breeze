@@ -48,8 +48,12 @@ String _lead(Track t) {
 }
 
 /// The favourite artists, each with their songs, best first: heard the most
-/// lately, liked, or kept in playlists.
-List<TasteArtist> tasteArtists(Library library, {required int now}) {
+/// lately, liked, or kept in playlists. What [skip] knows is not music.
+List<TasteArtist> tasteArtists(
+  Library library, {
+  required int now,
+  bool Function(Track track)? skip,
+}) {
   if (!library.personalized) return const [];
   final found = <String, (String, double, List<(double, Track)>)>{};
   final saved = {
@@ -59,7 +63,7 @@ List<TasteArtist> tasteArtists(Library library, {required int now}) {
   final kept = <String, int>{};
   for (final t in library.tracks) {
     if (t.kind != 'music' || t.source != 'youtube') continue;
-    if (_unwanted(library, t.id)) continue;
+    if (_unwanted(library, t.id) || (skip?.call(t) ?? false)) continue;
     final name = _lead(t), key = name.toLowerCase();
     var weight = _weight(library, t.id, now);
     // Kept songs count too, but a long list does not decide everything.

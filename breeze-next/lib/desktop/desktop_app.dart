@@ -919,7 +919,11 @@ class DesktopBreeze {
 
   Future<void> _refreshHome() async {
     final library = ui.library, now = DateTime.now(), day = tasteDay(now);
-    final artists = tasteArtists(library, now: now.millisecondsSinceEpoch);
+    final artists = tasteArtists(
+      library,
+      now: now.millisecondsSinceEpoch,
+      skip: ui.recites,
+    );
     final turns = tasteTurns(artists, day);
     final radios = <String, Future<List<Track>>>{};
     Future<List<Track>> like(Track song) =>
