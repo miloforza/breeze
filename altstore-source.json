@@ -11,7 +11,16 @@
       "subtitle": "Music, podcasts and radio",
       "localizedDescription": "A music, podcast and radio player for anyone who goes looking for one song and comes back with the entire discography.",
       "iconURL": "https://raw.githubusercontent.com/miloforza/breeze/main/public/breeze-icon.png",
-      "versions": [],
+      "versions": [
+        {
+          "version": "0.8.0",
+          "buildVersion": "800",
+          "date": "2026-12-26",
+          "downloadURL": "https://github.com/miloforza/breeze/releases/download/v0.8.0/Breeze-0.8.0.ipa",
+          "size": 27982472,
+          "minOSVersion": "15.0"
+        }
+      ],
       "appPermissions": {
         "entitlements": [],
         "privacy": {
