@@ -459,8 +459,7 @@ const Map<String, String> desktopPortuguese = {
   'Update now': 'Atualizar agora',
   'Restart Breeze': 'Reiniciar o Breeze',
   'Close Breeze': 'Fechar o Breeze',
-  '{app} {version} is ready. Restart when it suits you.':
-      'O {app} {version} está pronto. Reinicie quando quiser.',
+  '{app} {version} is ready.': 'O {app} {version} está pronto.',
   '{app} {version} is in place. Close Breeze and open it again.':
       'O {app} {version} já está instalado. Feche o Breeze e abra de novo.',
   'The download did not pass verification. Try again.':

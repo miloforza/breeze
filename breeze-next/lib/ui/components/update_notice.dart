@@ -24,7 +24,7 @@ String? updateText(ComputerUpdates updates) {
     }),
     ComputerUpdatePhase.ready =>
       updates.reopens
-          ? t('{app} {version} is ready. Restart when it suits you.', version)
+          ? t('{app} {version} is ready.', version)
           : t(
               '{app} {version} is in place. Close Breeze and open it again.',
               version,
@@ -178,6 +178,8 @@ class BreezeUpdateNotice extends StatelessWidget {
                   padding: const EdgeInsets.fromLTRB(0, 6, 6, 4),
                   child: LinearProgressIndicator(
                     value: updates.progress,
+                    color: palette.accent,
+                    backgroundColor: palette.hairline,
                     borderRadius: BorderRadius.circular(4),
                   ),
                 ),
@@ -216,7 +218,11 @@ class UpdateSettings extends StatelessWidget {
           if (updates.phase == ComputerUpdatePhase.downloading)
             Padding(
               padding: const EdgeInsets.only(top: 10),
-              child: LinearProgressIndicator(value: updates.progress),
+              child: LinearProgressIndicator(
+                value: updates.progress,
+                color: palette.accent,
+                backgroundColor: palette.hairline,
+              ),
             ),
           Padding(
             padding: const EdgeInsets.only(top: 8),
