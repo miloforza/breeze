@@ -114,6 +114,7 @@ class _Broken extends Engine {
 }
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   group('the text', () {
     test('is Tanzil’s, unchanged, with its notice', () {
       expect(

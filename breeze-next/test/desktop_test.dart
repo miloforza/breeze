@@ -112,6 +112,7 @@ Future<void> _until(bool Function() ok, String what) async {
 }
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   group('Album / Artist pages', () {
     test('album browse parses title, artist link, numbered tracks', () async {
       final catalog = Catalog(_youtubeMusic(), '1.20261201.01.00');
