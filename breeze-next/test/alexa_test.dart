@@ -154,10 +154,112 @@ void main() {
     expect((one.track.id, one.mix, one.next.length), (song(3).id, '', 0));
   });
 
+  test('asking for music brings what they like, or what is popular', () async {
+    var library = Library.empty();
+    final asked = <String>[];
+    final taste = AlexaTaste(
+      library: () => library,
+      radio: (seed) async {
+        asked.add(seed.id);
+        if (seed.id == song(2).id) return Completer<List<Track>>().future;
+        return [for (var i = 20; i < 40; i++) song(i)];
+      },
+      search: (query) async => [for (var i = 50; i < 60; i++) song(i)],
+      popular: () async => [for (var i = 80; i < 99; i++) song(i)],
+      allowed: (tracks) => [
+        for (final t in tracks)
+          if (t.id != song(21).id) t,
+      ],
+      patience: const Duration(milliseconds: 50),
+    );
+    final finder = AlexaFinder(
+      Songs(),
+      (_, _) async => [
+        {
+          'mimeType': 'audio/mp4; codecs="mp4a.40.2"',
+          'bitrate': 1,
+          'url': '$stream',
+        },
+      ],
+      taste: taste.call,
+    );
+    Future<AlexaSong> ask(String said) async =>
+        (await finder(said, CancelToken()))!;
+    int number(Track t) => int.parse(t.id);
+
+    var found = await ask('música');
+    expect(found.mix, 'as músicas mais tocadas');
+    expect(number(found.track), inInclusiveRange(80, 98));
+
+    library = library.follow('UCx', 'Artist 50');
+    found = await ask('qualquer coisa');
+    expect(found.mix, 'músicas do seu gosto');
+    expect(number(found.track), inInclusiveRange(50, 59));
+
+    final plays = AlexaPlays((
+      track, {
+      double seconds = 0,
+      bool started = false,
+      bool completed = false,
+    }) {
+      if (started) library = library.recordPlay(track);
+      library = library.recordListening(
+        track,
+        seconds: seconds,
+        started: started,
+        completed: completed,
+        now: DateTime.now().millisecondsSinceEpoch,
+      );
+    });
+    for (final i in [1, 2, 3, 4, 21]) {
+      plays
+        ..report(song(i), 'PlaybackStarted', 0)
+        ..report(song(i), 'PlaybackStopped', 100000)
+        // Another song's news does not count here.
+        ..report(song(9), 'PlaybackStopped', 100000)
+        ..report(song(i), 'PlaybackStarted', 100000)
+        ..report(song(i), 'PlaybackFinished', 700000);
+    }
+    final heard = library.listening[song(1).id] as Json;
+    expect(
+      (heard['plays'], heard['seconds'], heard['completions'], heard['skips']),
+      (1, 700.0, 1, 0),
+    );
+    expect(library.listening, isNot(contains(song(9).id)));
+    expect(library.history.length, 5);
+
+    for (final said in [
+      'algo que eu gosto', 'uma música que eu gosto', 'que eu gosto', //
+      'músicas que eu gosto de ouvir', 'uma música qualquer', 'uma música aí',
+      'minhas músicas', 'umas músicas', 'alguma coisa', 'me surpreenda',
+    ]) {
+      asked.clear();
+      found = await ask(said);
+      expect(found.mix, 'músicas do seu gosto', reason: said);
+      expect(asked, isNotEmpty, reason: said);
+      final all = [found.track, ...found.next].map(number).toSet();
+      expect(all, containsAll([20, 22]));
+      expect(all.intersection({1, 2, 3, 4}), isNotEmpty);
+      expect(all, isNot(contains(21)));
+    }
+    for (final said in [
+      'som de cristal',
+      'alguma coisa acontece',
+      'música de amor nunca mais',
+    ]) {
+      expect((await ask(said)).mix, isEmpty, reason: said);
+    }
+  });
+
   test('pairs, finds a song, and keeps what the Echo said', () async {
     final skill = await Skill.start();
     final vault = Vault();
+    final heard = <Track>[];
     final link = AlexaLink(
+      plays: AlexaPlays(
+        (track, {seconds = 0, started = false, completed = false}) =>
+            heard.add(track),
+      ),
       server: skill.address,
       vault: vault,
       find: (query, _) async => query == 'nada'
@@ -204,11 +306,23 @@ void main() {
 
     skill.say({
       'type': 'report',
+      'kind': 'PlaybackStarted',
+      'track': song(2).id,
+      'title': 'Song 2',
+      'artist': 'Artist 2',
+      'offset': 0,
+    });
+    await until(() => heard.isNotEmpty);
+    // With everything Breeze knew about it.
+    expect(heard.single.catalog, isNotNull);
+
+    skill.say({
+      'type': 'report',
       'kind': 'PlaybackFailed',
       'title': 'Song 1',
       'error': 'MEDIA_ERROR_UNKNOWN: x',
     });
-    await until(() => link.notes.length == 5);
+    await until(() => link.notes.length == 6);
     expect(link.notes.first, contains('PlaybackFailed · Song 1 · MEDIA_ERROR'));
 
     // Lost: back by itself. Replaced: not until it is paired again.

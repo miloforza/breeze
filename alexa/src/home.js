@@ -226,11 +226,12 @@ export class Home extends DurableObject {
 
   /** What the Echo said about playing. Breeze shows it, so a failure can be understood. */
   async report(event) {
-    let title = '';
+    let song = {title: ''};
     await this.change(queue => {
       const at = queue.items.findIndex(item => item.token === event.token);
       if (at < 0) return;
-      title = queue.items[at].title;
+      const {track, title, artist} = queue.items[at];
+      song = {track, title, artist};
       if (event.kind === 'PlaybackStarted') move(queue, event.token, event.offset);
       // News of a song that has been left behind already no longer counts.
       if (event.token !== queue.items[queue.index].token) return;
@@ -239,7 +240,7 @@ export class Home extends DurableObject {
       if (event.kind === 'PlaybackFinished') queue.offset = queue.failures = 0;
     });
     try {
-      this.device()?.send(JSON.stringify({type: 'report', ...event, title}));
+      this.device()?.send(JSON.stringify({type: 'report', ...event, ...song}));
     } catch {
       // Breeze went away. Playing does not need it any more.
     }

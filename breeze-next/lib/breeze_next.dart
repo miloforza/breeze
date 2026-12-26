@@ -1,6 +1,7 @@
 export 'src/account.dart';
 export 'src/ai_music.dart';
 export 'src/alexa.dart';
+export 'src/alexa_taste.dart';
 export 'src/blocks.dart';
 export 'src/catalog.dart';
 export 'src/equalizer.dart';

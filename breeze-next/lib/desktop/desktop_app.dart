@@ -13,6 +13,7 @@ import 'package:flutter/services.dart' show rootBundle;
 import 'package:media_kit/media_kit.dart' as mk;
 import 'package:riverpod/riverpod.dart';
 import 'package:sqlite3/open.dart';
+import '../src/alexa_taste.dart';
 import '../src/account.dart';
 import '../src/catalog.dart';
 import '../src/equalizer.dart' show SpatialMode;
@@ -1450,6 +1451,32 @@ class DesktopBreeze {
     if (waiting != null) return waiting.add(change);
     ui.replaceLibrary(change(ui.library), persist: persist, quiet: quiet);
   }
+
+  /// A song this Breeze found, but something else played: an Echo.
+  void heardElsewhere(
+    Track track, {
+    double seconds = 0,
+    bool started = false,
+    bool completed = false,
+  }) {
+    if (started && ui.learning) _changeLibrary((l) => l.recordPlay(track));
+    _heard(track, seconds: seconds, started: started, completed: completed);
+  }
+
+  /// Songs of this listener's taste for an Echo, see [AlexaTaste].
+  late final alexaTaste = AlexaTaste(
+    library: () => ui.library,
+    radio: catalog.radio,
+    search: (query) async => (await catalog.search(query)).tracks,
+    popular: () async {
+      final region = ui.musicRegion;
+      return (await catalog.charts(
+        region == autoRegion ? BreezeRadio.homeCountry() : region,
+      )).songs;
+    },
+    allowed: extras.allowed,
+    skip: ui.recites,
+  );
 
   void _heard(
     Track track, {

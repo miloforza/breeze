@@ -93,7 +93,7 @@ test('one song by voice, then stop and continue', async () => {
     {directives: [{type: 'AudioPlayer.Stop'}], shouldEndSession: true});
   assert.deepEqual(await ask({type: 'AudioPlayer.PlaybackStopped', token: stream.token, offsetInMilliseconds: 4200}, {user: 'one'}), {});
   const report = await device.next();
-  assert.deepEqual([report.type, report.kind, report.offset, report.title], ['report', 'PlaybackStopped', 4200, 'Ainda Bem']);
+  assert.deepEqual([report.type, report.kind, report.offset, report.title, report.artist], ['report', 'PlaybackStopped', 4200, 'Ainda Bem', 'Marisa & Monte']);
 
   const resumed = await ask(intent('AMAZON.ResumeIntent'), {user: 'one'});
   assert.equal(resumed.directives[0].audioItem.stream.offsetInMilliseconds, 4200);

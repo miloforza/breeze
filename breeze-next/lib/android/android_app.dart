@@ -11,6 +11,7 @@ import '../desktop/desktop_app.dart';
 import '../desktop/downloads.dart';
 import '../desktop/keyring_vault.dart';
 import '../src/alexa.dart';
+import '../src/alexa_taste.dart';
 import '../src/catalog.dart';
 import '../src/old_app.dart';
 import '../src/platform.dart';
@@ -63,6 +64,7 @@ Future<void> runBreezeAndroid() async {
         const Duration(seconds: 2),
         InternetAddressType.IPv4,
       ).call,
+      taste: app.alexaTaste.call,
     );
     final alexa = AlexaLink(
       server: Uri.parse(alexaAddress),
@@ -72,6 +74,7 @@ Future<void> runBreezeAndroid() async {
       link: finder.link,
       related: (seed) async =>
           app.extras.allowed(await app.catalog.radio(seed)),
+      plays: AlexaPlays(app.heardElsewhere),
     );
     app.ui.alexa = alexa;
     unawaited(AndroidAlexa.follow(alexa));

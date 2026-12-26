@@ -4,6 +4,7 @@ import 'dart:io';
 import 'dart:math';
 import 'package:dio/dio.dart' show CancelToken;
 import 'package:flutter/foundation.dart';
+import 'alexa_taste.dart';
 import 'catalog.dart';
 import 'json.dart';
 import 'models.dart';
@@ -61,16 +62,34 @@ final _better = {
   RegExp('animada|festa|dancar'): 'brazilian summer hits',
 };
 
+/// Music, whichever: "toca música", "qualquer coisa", "algo que eu gosto".
+final _anything = RegExp(
+  r'^((umas?|as|algumas?) )?(musicas?|cancao|cancoes|som)( (ai|qualquer|legal|legais|boas?|pra mim|para mim))*$|'
+  r'^(uma |musica )?qualquer( (coisa|uma|musica))?( ai)?$|^(algo|alguma coisa|uma coisa)( (ai|legal|boa|bom))?$|'
+  r'^((umas?|as|algumas?|alguma|uma) )?(algo|coisa|musicas?|o)? ?(de )?que eu (gosto|goste|curto|curta|adoro|amo|ouco|escuto)( de (ouvir|escutar))?$|'
+  r'^((as|umas) )?minhas musicas( (favoritas|preferidas))?$|^(as )?minhas (favoritas|preferidas)$|'
+  r'^((umas?|as) )?(musicas? )?(d?o )?meu gosto$|^me surpreend[ae]$',
+);
+
 /// Finds the song someone asked an Echo for.
 class AlexaFinder {
   final Catalog catalog;
   final ExtractAudio extract;
   final Random random;
-  AlexaFinder(this.catalog, this.extract, [Random? random])
+
+  /// Songs for someone who only asked for music.
+  final Future<AlexaMix> Function(CancelToken token)? taste;
+  AlexaFinder(this.catalog, this.extract, {this.taste, Random? random})
     : random = random ?? Random();
 
   Future<AlexaSong?> call(String query, CancelToken token) async {
     final plain = searchWords(query).join(' ');
+    if (taste case final taste? when _anything.hasMatch(plain)) {
+      final mix = await taste(token);
+      final song = await _first(mix.songs, token);
+      if (song != null) return song.named(mix.name);
+      return (await _first(await _ofGenre('mpb', token), token))?.named('MPB');
+    }
     final genre = plain.replaceFirst(_lead, '');
     if (_genre.hasMatch(genre)) {
       final song = await _first(await _ofGenre(genre, token), token);
@@ -89,7 +108,7 @@ class AlexaFinder {
     final seen = await overview;
     final artist = _artist({_name(plain), _name(genre)}, seen, songs);
     if (artist != null) {
-      final own = _unlike([
+      final own = unlikeSongs([
         for (final s in songs)
           if (_name(s.artist).contains(artist.key)) s,
       ]);
@@ -108,18 +127,6 @@ class AlexaFinder {
       tries: 2,
     );
     return song == null ? null : AlexaSong(song.track, song.url);
-  }
-
-  /// Without other recordings of the same song.
-  static List<Track> _unlike(List<Track> tracks) {
-    final seen = <String>{};
-    return [
-      for (final t in tracks)
-        if (seen.add(
-          searchWords(t.title.split(RegExp(r'(?<=.)[(\[]')).first).join(' '),
-        ))
-          t,
-    ];
   }
 
   /// The same for "AC/DC" and "acdc", and for "Zezé & Luciano" and "Zezé e Luciano".
@@ -165,7 +172,7 @@ class AlexaFinder {
           limit: 100,
           token: token,
         );
-        final songs = _unlike([
+        final songs = unlikeSongs([
           for (final t in list.tracks)
             if (videoId.hasMatch(t.id)) t,
         ])..shuffle(random);
@@ -325,6 +332,9 @@ class AlexaLink extends ChangeNotifier {
   /// What Breeze would play after this song.
   final Future<List<Track>> Function(Track seed)? related;
 
+  /// Hears what the Echo played, and for how long.
+  final AlexaPlays? plays;
+
   /// The skill stops waiting a little later than this.
   final Duration patience;
   final AlexaKeeper? keeper;
@@ -339,6 +349,7 @@ class AlexaLink extends ChangeNotifier {
     required this.find,
     this.link,
     this.related,
+    this.plays,
     this.patience = const Duration(seconds: 6),
     this.keeper,
     this.pulse = const Duration(seconds: 10),
@@ -548,6 +559,7 @@ class AlexaLink extends ChangeNotifier {
       case 'more':
         unawaited(_more(message));
       case 'report':
+        _played(message);
         final error = '${message['error'] ?? ''}';
         _note(
           [
@@ -570,6 +582,7 @@ class AlexaLink extends ChangeNotifier {
       token.cancel();
       trouble = ' (${error.runtimeType})';
     }
+    if (song != null) _remember(song.track);
     try {
       socket.send({
         'type': 'song',
@@ -592,10 +605,38 @@ class AlexaLink extends ChangeNotifier {
     _note('“$query” → $found · ${clock.elapsedMilliseconds} ms$trouble');
   }
 
-  static List<Json> _items(List<Track> tracks) => [
-    for (final t in tracks.where((t) => videoId.hasMatch(t.id)).take(40))
-      {'track': t.id, 'title': t.title, 'artist': t.artist},
-  ];
+  List<Json> _items(List<Track> tracks) {
+    final list = tracks.where((t) => videoId.hasMatch(t.id)).take(40).toList()
+      ..forEach(_remember);
+    return [
+      for (final t in list)
+        {'track': t.id, 'title': t.title, 'artist': t.artist},
+    ];
+  }
+
+  /// The songs sent lately, with all that is known about them.
+  final _sent = <String, Track>{};
+  void _remember(Track track) {
+    _sent
+      ..remove(track.id)
+      ..[track.id] = track;
+    if (_sent.length > 200) _sent.remove(_sent.keys.first);
+  }
+
+  void _played(Json message) {
+    final id = '${message['track'] ?? ''}';
+    if (plays == null || !videoId.hasMatch(id)) return;
+    plays!.report(
+      _sent[id] ??
+          Track.fromJson({
+            'id': id,
+            'title': '${message['title']}',
+            'artist': '${message['artist'] ?? ''}',
+          }),
+      '${message['kind']}',
+      integer(message['offset']),
+    );
+  }
 
   Future<void> _link(SocketSession socket, String id, String track) async {
     final token = CancelToken();
