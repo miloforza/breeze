@@ -82,7 +82,7 @@ class _AlexaPanelState extends State<AlexaPanel> {
             ),
             AlexaPhase.connecting => t('Connecting to Alexa…'),
             _ => t(
-              'Say “Alexa, abre o Breeze” and type the code it tells you.',
+              'Say “Alexa, abre minha vitrola” and type the code it tells you.',
             ),
           }, style: text),
           const SizedBox(height: 8),

@@ -1,6 +1,8 @@
 # Breeze on Alexa
 
-An experiment, not part of any release: "Alexa, pede pro Breeze tocar Marisa Monte".
+An experiment, not part of any release: "Alexa, abre minha vitrola", then "toca Marisa Monte".
+
+The skill is called "minha vitrola" because Alexa takes "abre Breeze" for songs of that name.
 
 1. Alexa sends the words to a Cloudflare Worker (`src/`).
 2. The Worker asks the paired Breeze over a WebSocket it keeps open.

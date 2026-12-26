@@ -18,8 +18,8 @@ const extrasPortuguese = <String, String>{
   'No chapters here.': 'Sem capítulos aqui.',
   // Alexa
   'Ask an Echo for a song': 'Peça uma música a um Echo',
-  'Say “Alexa, abre o Breeze” and type the code it tells you.':
-      'Diga “Alexa, abre o Breeze” e digite o código que ela falar.',
+  'Say “Alexa, abre minha vitrola” and type the code it tells you.':
+      'Diga “Alexa, abre minha vitrola” e digite o código que ela falar.',
   'Code': 'Código',
   'That code is wrong or too old. Ask Alexa for a new one.':
       'Esse código está errado ou venceu. Peça um novo à Alexa.',

@@ -1,7 +1,7 @@
 {
   "interactionModel": {
     "languageModel": {
-      "invocationName": "breeze",
+      "invocationName": "minha vitrola",
       "intents": [
         {
           "name": "PlayIntent",
