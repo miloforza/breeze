@@ -1,0 +1,62 @@
+name: Start Android release
+
+# A new stableVersionName in main starts its own release: this makes the tag
+# v<stableVersionName> and runs release-apk.yml on it. A version that already has
+# a tag is left alone. Signing and publishing still wait for whatever approval
+# the breeze-android-signing environment asks for.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'breeze-next/android/version.properties'
+      - 'release-notes/v*.md'
+      - '.github/workflows/start-android-release.yml'
+
+permissions: {}
+
+concurrency:
+  group: breeze-start-android-release
+  cancel-in-progress: false
+
+jobs:
+  start:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write # makes the tag
+      actions: write # starts release-apk.yml
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Tag a new version and start its release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          version=$(sed -nE 's/^stableVersionName=(.*)$/\1/p' breeze-next/android/version.properties)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          tag="v$version"
+          # matching-refs answers with a list, so a failed request is not taken for "no tag".
+          tagged=$(gh api "repos/$GH_REPO/git/matching-refs/tags/$tag" \
+            --jq "[.[] | select(.ref == \"refs/tags/$tag\")] | length")
+          if [[ "$tagged" != 0 ]]; then
+            echo "$tag already exists, so there is nothing to start." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          if [[ ! -s "release-notes/$tag.md" ]]; then
+            echo "::error::$tag needs release-notes/$tag.md before it can be released."
+            exit 1
+          fi
+          gh api "repos/$GH_REPO/git/refs" -f ref="refs/tags/$tag" -f sha="$GITHUB_SHA" --silent
+          # GitHub starts nothing for a tag made with this token, so ask for the run.
+          for wait in 5 15 30 0; do
+            if gh workflow run release-apk.yml --ref "$tag"; then
+              echo "Started the release of $tag." | tee -a "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            sleep "$wait"
+          done
+          echo "::error::$tag exists but its release did not start. Run \"Breeze Android release\" on that tag from the Actions page."
+          exit 1

@@ -1,7 +1,8 @@
 name: Breeze Android release
 
 # Breeze itself (app.melo.music.next): a tag v<stableVersionName> becomes the
-# latest release, which installed copies update to. Betas have their own workflow.
+# latest release, which installed copies update to. start-android-release.yml makes
+# that tag when main gets a new version. Betas have their own workflow.
 on:
   pull_request:
     branches: [main]
@@ -10,7 +11,8 @@ on:
       - '.github/workflows/release-apk.yml'
   push:
     tags: ['v*']
-  # Builds and tests without signing or publishing.
+  # On a v* tag this is a release, the same as pushing the tag. On a branch it
+  # builds and tests without signing or publishing.
   workflow_dispatch:
 
 permissions: {}
@@ -117,7 +119,7 @@ jobs:
 
   sign:
     needs: [build, test]
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && vars.BREEZE_SIGN_IN_ACTIONS == 'true'
+    if: startsWith(github.ref, 'refs/tags/v') && vars.BREEZE_SIGN_IN_ACTIONS == 'true'
     runs-on: ubuntu-24.04
     environment: breeze-android-signing
     permissions:
