@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../src/json.dart';
 import '../i18n/i18n.dart';
+import '../state/breeze_scope.dart';
 import '../state/phone_actions.dart';
 import '../theme/tokens.dart';
 
@@ -133,7 +134,9 @@ class _PhoneSupportState extends State<PhoneSupport> {
   );
 
   Widget _content(BuildContext context, UpdateStatus status) {
-    final palette = widget.palette, update = _update, phone = widget.phone;
+    final palette = widget.palette, phone = widget.phone;
+    // Breeze may have found one by itself already.
+    final update = _update ?? BreezeScope.of(context).phoneUpdates?.found;
     final running =
         status.phase == UpdatePhase.downloading ||
         status.phase == UpdatePhase.waiting;
@@ -148,6 +151,10 @@ class _PhoneSupportState extends State<PhoneSupport> {
         'The APK did not pass verification. Try downloading it again.',
       ),
       UpdatePhase.failed => t('The update could not be downloaded. Try again.'),
+      UpdatePhase.idle when _update == null && update != null => t(
+        '{app} {version} is available.',
+        {'app': phone.appName, 'version': update.version},
+      ),
       UpdatePhase.idle => null,
     };
     return Column(

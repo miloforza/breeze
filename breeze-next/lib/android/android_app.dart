@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:ui' show PlatformDispatcher;
 import 'package:dio/dio.dart';
 import 'package:drift/native.dart';
+import 'package:flutter/foundation.dart' show kReleaseMode;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:path_provider/path_provider.dart';
@@ -16,6 +17,7 @@ import '../src/storage.dart';
 import '../src/youtube_extractor.dart';
 import '../ui/theme/liquid_glass.dart';
 import '../ui/shells/breeze_app.dart';
+import '../ui/state/phone_updates.dart';
 import 'android_engine.dart';
 import 'android_host.dart';
 
@@ -40,12 +42,27 @@ Future<void> runBreezeAndroid() async {
     mediaControls: false,
     systemLanguage: locale.languageCode == 'pt' ? 'pt-BR' : 'en',
   );
+  var putOff = await app.db.state('update');
+  final updates = PhoneUpdates(
+    phone: host,
+    remembered: () => putOff,
+    remember: (value) {
+      putOff = value;
+      app.db.saveState('update', value).ignore();
+    },
+  );
+  app.ui.phoneUpdates = updates;
   if (!brought) await OldAppImport.startedWithout(app.db, app.ui.settingsJson);
   app.ui
     ..playOpening()
     ..offerNews();
   await LiquidGlass.load();
   runApp(BreezeApp(controller: app.ui));
+  if (kReleaseMode) {
+    updates.start();
+    // Android often keeps Breeze running, so coming back counts as opening.
+    AppLifecycleListener(onResume: updates.look);
+  }
 }
 
 /// On the first start after updating from Breeze 0.6: takes over its library,

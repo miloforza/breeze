@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../i18n/i18n.dart';
 import '../state/breeze_scope.dart';
 import '../state/computer_updates.dart';
+import '../state/phone_actions.dart';
+import '../state/phone_updates.dart';
 import '../state/ui_controller.dart';
 import '../theme/glass_surface.dart';
 import '../theme/tokens.dart';
@@ -74,20 +76,66 @@ String? updateText(ComputerUpdates updates) {
       ),
     };
 
-/// A small glass card that slides in when a computer has a newer Breeze to
-/// get. Everything behind it stays usable and the music plays on.
+/// The same for Android, which downloads and installs updates its own way.
+String phoneUpdateText(PhoneUpdates updates) {
+  final version = {'app': updates.phone.appName, 'version': updates.version};
+  return switch (updates.phase) {
+    UpdatePhase.idle => t('{app} {version} is available.', version),
+    UpdatePhase.waiting => t('Waiting for a connection…'),
+    UpdatePhase.downloading => t('Downloading update… {percent}%', {
+      'percent': (updates.progress * 100).round(),
+    }),
+    UpdatePhase.ready => t('{app} {version} is ready to install.', version),
+    UpdatePhase.damaged => t(
+      'The download did not pass verification. Try again.',
+    ),
+    UpdatePhase.failed => t('The update could not be downloaded. Try again.'),
+  };
+}
+
+({String label, VoidCallback run}) phoneUpdateAction(PhoneUpdates updates) =>
+    switch (updates.phase) {
+      UpdatePhase.waiting || UpdatePhase.downloading => (
+        label: t('Cancel'),
+        run: () => unawaited(updates.cancel()),
+      ),
+      final phase => (
+        label: t(switch (phase) {
+          UpdatePhase.ready => 'Install update',
+          UpdatePhase.damaged || UpdatePhase.failed => 'Try again',
+          _ => 'Update now',
+        }),
+        run: () => unawaited(updates.update()),
+      ),
+    };
+
+/// What the card shows; [progress] is null while there is none to show.
+typedef _Notice = ({
+  bool wanted,
+  String text,
+  ({String label, VoidCallback run})? action,
+  bool running,
+  double? progress,
+  VoidCallback later,
+});
+
+/// A small glass card that slides in when a computer or phone has a newer
+/// Breeze to get. Everything behind it stays usable and the music plays on.
 class BreezeUpdateNotice extends StatelessWidget {
   const BreezeUpdateNotice({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final ui = BreezeScope.of(context), updates = ui.updates;
+    final ui = BreezeScope.of(context);
+    final computer = ui.updates, phone = ui.phoneUpdates;
+    final Listenable? updates = computer ?? phone;
     if (updates == null) return const SizedBox.shrink();
     return ListenableBuilder(
       listenable: updates,
       builder: (context, _) {
+        final notice = computer != null ? _computer(computer) : _phone(phone!);
         final visible =
-            updates.noticed &&
+            notice.wanted &&
             ui.activeSheet == null &&
             ui.opening == null &&
             ui.headsetCandidates.isEmpty;
@@ -115,7 +163,7 @@ class BreezeUpdateNotice extends StatelessWidget {
             alignment: Alignment.topCenter,
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 420),
-              child: _card(ui, updates),
+              child: _card(ui, notice),
             ),
           ),
         );
@@ -123,11 +171,28 @@ class BreezeUpdateNotice extends StatelessWidget {
     );
   }
 
-  Widget _card(BreezeUiController ui, ComputerUpdates updates) {
-    final palette = ui.palette, action = updateAction(updates);
-    final downloading = updates.phase == ComputerUpdatePhase.downloading;
+  static _Notice _computer(ComputerUpdates updates) => (
+    wanted: updates.noticed,
+    text: updateText(updates) ?? '',
+    action: updateAction(updates),
+    running: updates.phase == ComputerUpdatePhase.downloading,
+    progress: updates.progress,
+    later: updates.later,
+  );
+
+  static _Notice _phone(PhoneUpdates updates) => (
+    wanted: updates.noticed,
+    text: phoneUpdateText(updates),
+    action: phoneUpdateAction(updates),
+    running: updates.running,
+    progress: updates.phase == UpdatePhase.waiting ? null : updates.progress,
+    later: updates.later,
+  );
+
+  Widget _card(BreezeUiController ui, _Notice notice) {
+    final palette = ui.palette, action = notice.action;
     return Semantics(
-      liveRegion: !downloading,
+      liveRegion: !notice.running,
       container: true,
       child: BreezeGlassSurface(
         key: const ValueKey('update-notice'),
@@ -147,7 +212,7 @@ class BreezeUpdateNotice extends StatelessWidget {
                   const SizedBox(width: 12),
                   Expanded(
                     child: Text(
-                      updateText(updates) ?? '',
+                      notice.text,
                       style: TextStyle(
                         color: palette.ink,
                         fontSize: 13.5,
@@ -172,7 +237,7 @@ class BreezeUpdateNotice extends StatelessWidget {
                     key: const ValueKey('update-later'),
                     visualDensity: VisualDensity.compact,
                     tooltip: t('Later'),
-                    onPressed: updates.later,
+                    onPressed: notice.later,
                     icon: Icon(
                       Icons.close_rounded,
                       size: 18,
@@ -181,11 +246,11 @@ class BreezeUpdateNotice extends StatelessWidget {
                   ),
                 ],
               ),
-              if (downloading)
+              if (notice.running)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(0, 6, 6, 4),
                   child: LinearProgressIndicator(
-                    value: updates.progress,
+                    value: notice.progress,
                     color: palette.accent,
                     backgroundColor: palette.hairline,
                     borderRadius: BorderRadius.circular(4),

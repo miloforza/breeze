@@ -661,7 +661,7 @@ class _TvSettingsState extends State<TvSettings> {
   }
 
   Widget _updates(PhoneActions phone, UpdateStatus status) {
-    final update = _update;
+    final update = _update ?? BreezeScope.of(context).phoneUpdates?.found;
     final (title, note, run) = switch (status.phase) {
       UpdatePhase.waiting => (
         t('Cancel'),
