@@ -400,7 +400,12 @@ class StreamResolver implements SourceResolver {
         mimeType: track.radio?['hls'] == true ? 'application/x-mpegURL' : '',
       );
     if (track.source == 'podcast')
-      return AudioSource(Uri.parse(track.url), label: 'Original podcast audio');
+      return AudioSource(
+        Uri.parse(track.url),
+        label: track.recitation == null
+            ? 'Original podcast audio'
+            : 'mp3quran.net',
+      );
     if (track.source != 'youtube') throw UnsupportedError(track.source);
     final key = '${track.id}:${quality.name}', entry = _cache[key];
     if (!refresh &&

@@ -7,6 +7,7 @@ import '../state/breeze_scope.dart';
 import '../state/ui_controller.dart';
 import '../theme/slow_clock.dart';
 import '../theme/tokens.dart';
+import 'quran_reader.dart';
 
 /// Large bold synced lyrics that follow the song, word by word where the
 /// source times words. The second voice of a duet sits on the right, backing
@@ -74,7 +75,9 @@ class _SyncedLyricsViewState extends State<SyncedLyricsView> {
 
   @override
   Widget build(BuildContext context) =>
-      PlaybackProgress(select: _currentLine, builder: _view);
+      BreezeScope.of(context).currentTrack?.kind == 'quran'
+      ? QuranReader(compact: widget.compact, tvScale: widget.tvScale)
+      : PlaybackProgress(select: _currentLine, builder: _view);
 
   Widget _view(BuildContext context, BreezeUiController ui) {
     final palette = ui.palette;

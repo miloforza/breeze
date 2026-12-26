@@ -1,10 +1,12 @@
 import 'dart:async';
+import 'dart:io';
 import 'package:breeze_next/breeze_next.dart';
 import 'package:breeze_next/ui/components/qr_code.dart';
 import 'package:breeze_next/ui/state/cloud_actions.dart';
 import 'package:breeze_next/ui/state/phone_actions.dart';
 import 'package:breeze_next/ui/state/radio_state.dart';
 import 'package:breeze_next/ui/tv/tv_focus.dart';
+import 'package:dio/dio.dart' show Dio;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart' hide Page;
 import 'package:flutter/services.dart';
@@ -58,6 +60,37 @@ class _Cloud implements BreezeCloudActions {
 
   @override
   dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
+}
+
+/// The Arabic only, and times for recitations that have them.
+class _Quran extends QuranClient {
+  _Quran() : super(Dio(), Directory('nowhere'), () async => '');
+  @override
+  Stream<QuranPage> open(Surah surah, String language, {String? code}) {
+    final verses = uthmaniVerses(
+      File('assets/quran/quran-uthmani.txt').readAsStringSync(),
+      surah.number,
+    );
+    return Stream.value(
+      QuranPage(
+        surah,
+        verses,
+        times: code == null
+            ? null
+            : RecitationTimes([
+                for (final v in verses)
+                  if (v.number > 0)
+                    (
+                      verse: v.number,
+                      word: 1,
+                      ms: v.number * 1000,
+                      endMs: v.number * 1000 + 900,
+                    ),
+              ]),
+        complete: true,
+      ),
+    );
+  }
 }
 
 const up = LogicalKeyboardKey.arrowUp, down = LogicalKeyboardKey.arrowDown;
@@ -463,6 +496,74 @@ void main() {
     await tester.back();
     expect(ui.bigPlayerOpen, isFalse);
     expect(focused(), 'tv-home-playing');
+  });
+
+  testWidgets('Quran: recitations first, and a surah to read', (tester) async {
+    final video = Track.fromJson({...song(40).toJson(), 'kind': 'quran'});
+    final (ui, _) = await tv(tester);
+    ui
+      ..quran = _Quran()
+      ..onBrowseMode = ((_, _) async => [video])
+      ..setModeEnabled('quran', true)
+      ..setQuranReciter('shatri')
+      ..setRoute(BreezeRoute.quran);
+    await tester.rest();
+    await tester.reach('tv-surah-1', down);
+    await tester.send(ok);
+    expect(key('tv-recitation-shatri'), findsOneWidget);
+    await tester.reach('tv-recitation-shatri', down);
+    await tester.send(down);
+    expect(focused(), 'tv-recitation-${reciters.first.id}');
+    expect(ui.surahOf(video)?.number, 1);
+
+    // Timed: it moves by itself, so Down brings the controls back.
+    final timed = recitationOf(surahs[1], reciters.first);
+    unawaited(ui.playTrack(timed));
+    await tester.rest();
+    ui
+      ..setBigPlayerRegion(BigPlayerRegion.lyrics)
+      ..openBigPlayer();
+    await tester.rest();
+    expect(find.text('Read'), findsWidgets);
+    expect(key('quran-reader'), findsOneWidget);
+    await tester.send(down);
+    await tester.reach('tv-quran-translation', right);
+    await tester.send(ok);
+    expect(ui.quranTranslated, isFalse);
+    await tester.send(left);
+    expect(focused(), 'tv-quran-romanized');
+    await tester.send(ok);
+    expect(ui.quranRomanized, isFalse);
+    await tester.send(up);
+    await tester.reach('tv-full', right);
+    await tester.send(ok);
+    expect(focused(), 'tv-full-view');
+    await tester.send(down);
+    expect(focused(), isNot('tv-full-view'));
+
+    // Not timed: Down and Up turn the pages until the top is reached.
+    ui.setSurahOf([video], surahs[1], picked: true);
+    unawaited(ui.playTrack(video));
+    await tester.rest();
+    await tester.tap(key('tv-full'));
+    await tester.rest();
+    expect(focused(), 'tv-full-view');
+    final first = key('quran-arabic-1');
+    expect(first, findsOneWidget);
+    final top = tester.getTopLeft(first).dy;
+    await tester.send(down);
+    expect(focused(), 'tv-full-view');
+    expect(
+      first.evaluate().isEmpty || tester.getTopLeft(first).dy < top,
+      isTrue,
+    );
+    await tester.send(up);
+    expect(tester.getTopLeft(first).dy, closeTo(top, 1));
+    await tester.send(up);
+    expect(focused(), isNot('tv-full-view'));
+    await ui.togglePlayPause();
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 11));
   });
 
   testWidgets('Now Playing goes back to Play/Pause when left alone', (

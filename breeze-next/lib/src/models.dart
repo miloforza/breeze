@@ -155,6 +155,12 @@ Json? _podcast(Json p, bool rss, String kind) {
   };
 }
 
+/// The feed recitations from mp3quran.net belong to. They are stored and synced
+/// like podcast episodes, which every version of Breeze can play and keep; this
+/// address is how this one knows them for what they are.
+const quranFeed = 'https://www.mp3quran.net/';
+final _recitation = RegExp(r'^([a-z0-9-]{1,60}/r\d{1,2})/(\d{1,3})$');
+
 class Track {
   final String id, title, artist, thumbnail, kind, source, url;
   final num duration;
@@ -247,7 +253,11 @@ class Track {
       duration,
       _image(image, rss),
       rss ? 'podcast' : 'youtube',
-      rss ? 'podcasts' : kind,
+      !rss
+          ? kind
+          : p['feedUrl'] == quranFeed
+          ? 'quran'
+          : 'podcasts',
       url,
       rss ? null : _catalog(object(j['catalog'])),
       _podcast(p, rss, kind),
@@ -257,6 +267,16 @@ class Track {
   /// A radio station: it has no end, no place to seek to, and stays on this
   /// device. Libraries, rooms and other devices never get one.
   bool get live => source == 'radio';
+
+  /// The recording and surah of a recitation whose words are timed. Null for
+  /// all else, recitations on YouTube included.
+  ({String code, int surah})? get recitation {
+    if (kind != 'quran' || source != 'podcast') return null;
+    final m = _recitation.firstMatch('${podcast?['guid']}');
+    final surah = int.tryParse(m?[2] ?? '') ?? 0;
+    return surah < 1 || surah > 114 ? null : (code: m![1]!, surah: surah);
+  }
+
   bool get officialAudio =>
       kind == 'music' &&
       catalog?['provider'] == 'youtube-music' &&
@@ -270,7 +290,7 @@ class Track {
     'thumbnail': thumbnail,
     'url': url,
     'source': source,
-    'kind': kind,
+    'kind': source == 'podcast' ? 'podcasts' : kind,
     if (catalog != null) 'catalog': catalog,
     if (podcast != null) 'podcast': podcast,
     if (radio != null) 'radio': radio,

@@ -9,6 +9,7 @@ import 'package:dio/dio.dart';
 import 'package:drift/drift.dart' show QueryExecutor;
 import 'package:drift/native.dart';
 import 'package:flutter/painting.dart' show FileImage;
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:media_kit/media_kit.dart' as mk;
 import 'package:riverpod/riverpod.dart';
 import 'package:sqlite3/open.dart';
@@ -27,6 +28,7 @@ import '../src/podcasts.dart';
 import '../src/profile.dart';
 import '../src/providers.dart';
 import '../src/queue.dart';
+import '../src/quran_text.dart';
 import '../src/region.dart';
 import '../src/search.dart';
 import '../src/storage.dart';
@@ -254,6 +256,21 @@ class DesktopBreeze {
         if (entry.status == DownloadStatus.complete || removed) {
           _offlineArtwork(offline, entry.track, removed: removed);
         }
+        // The words and their times belong to a recitation kept offline.
+        if (entry.status == DownloadStatus.complete && !removed) {
+          final surah = ui.surahOf(entry.track);
+          if (surah != null) {
+            unawaited(
+              ui.quran
+                  ?.keep(
+                    surah,
+                    currentLanguage,
+                    code: entry.track.recitation?.code,
+                  )
+                  .catchError((Object _) {}),
+            );
+          }
+        }
       },
     );
     final cloud = Cloud(
@@ -443,6 +460,14 @@ class DesktopBreeze {
   // ---- Hooks: UI → core ----
   void _wireHooks() {
     ui
+      ..quran = QuranClient(
+        http,
+        Directory('${dataDir.path}${Platform.pathSeparator}quran'),
+        () => rootBundle.loadString(
+          'assets/quran/quran-uthmani.txt',
+          cache: false,
+        ),
+      )
       ..onCatalogSearch = _search
       ..onSearchMore = _searchMore
       ..onSearchFilter = _searchFilter
@@ -1469,6 +1494,9 @@ class DesktopBreeze {
         ...tl.entries.take(tl.index),
     ];
     final next = inRoom
+        ? null
+        // Another surah is no stand-in for the one that was chosen.
+        : connected && track.recitation != null
         ? null
         : connected && _skippedInARow < 5
         ? ahead.firstOrNull

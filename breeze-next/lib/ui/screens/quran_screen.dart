@@ -27,22 +27,26 @@ class BreezeQuranScreen extends StatefulWidget {
 
 class _BreezeQuranScreenState extends State<BreezeQuranScreen> {
   Surah? _surah;
+  Reciter? _first;
   List<Track> _found = const [];
   bool _loading = false;
   String? _error;
 
   Future<void> _open(Surah surah, Reciter? reciter) async {
-    final browse = BreezeScope.of(context).onBrowseMode;
+    final ui = BreezeScope.of(context), browse = ui.onBrowseMode;
     if (browse == null) return;
     setState(() {
       _surah = surah;
+      _first = reciter;
       _found = const [];
       _loading = true;
       _error = null;
     });
     try {
       final found = await browse(surahQuery(surah, reciter), 'quran');
-      if (mounted && _surah == surah) setState(() => _found = found);
+      if (!mounted || _surah != surah) return;
+      ui.setSurahOf(found, surah);
+      setState(() => _found = found);
     } catch (_) {
       if (mounted) setState(() => _error = t('Could not load this page.'));
     } finally {
@@ -135,11 +139,30 @@ class _BreezeQuranScreenState extends State<BreezeQuranScreen> {
                   ),
                 ),
                 const SizedBox(height: 10),
+                Text(t('Follow along, word by word'), style: muted),
+                for (final r in [
+                  ?_first,
+                  ...reciters.where((r) => r != _first),
+                ])
+                  TrackListRow(
+                    key: ValueKey('recitation-${r.id}'),
+                    track: recitationOf(opened, r),
+                    contextTracks: const [],
+                    loadNetworkImage: widget.loadNetworkImage,
+                    onTap: () => unawaited(
+                      ui.playTrack(
+                        recitationOf(opened, r),
+                        contextTracks: recitationsBy(r),
+                      ),
+                    ),
+                  ),
+                const SizedBox(height: 18),
+                Text(t('On YouTube, to read at your own pace'), style: muted),
                 if (_loading || _error != null)
                   CatalogStatus(
                     loading: _loading,
                     error: _error,
-                    onRetry: () => _open(opened, reciter),
+                    onRetry: () => _open(opened, _first),
                   ),
               ],
             ],

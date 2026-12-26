@@ -1,1 +1,3 @@
 android/gradlew text eol=lf
+# The Quran text is kept byte for byte, as Tanzil asks.
+breeze-next/assets/quran/quran-uthmani.txt -text

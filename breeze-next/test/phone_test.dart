@@ -474,6 +474,21 @@ void main() {
       await tester.pumpAndSettle();
       expect(asked, startsWith('quran Surah Al-Fatihah'));
       expect(asked, contains('Husary'));
+      // The recordings to follow along with come before those on YouTube.
+      expect(
+        tester.getTopLeft(key('recitation-husary')).dy,
+        lessThan(tester.getTopLeft(key('recitation-minshawi')).dy),
+      );
+      expect(ui.surahOf(Track.fromJson({...song(1).toJson(), 'kind': 'quran'})),
+          surahs.first);
+      unawaited(ui.playTrack(recitationOf(surahs.first, reciters.first),
+          contextTracks: recitationsBy(reciters.first)));
+      await tester.pump();
+      expect(ui.currentTrack!.title, 'Al-Fatihah');
+      expect(ui.timeline.entries, hasLength(114));
+      expect(ui.wordsLabel, 'Read');
+      await ui.togglePlayPause();
+      await tester.pump(const Duration(seconds: 11));
     });
 
     testWidgets('the category switcher stays put from page to page', (tester) async {

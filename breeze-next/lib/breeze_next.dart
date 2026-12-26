@@ -8,6 +8,8 @@ export 'src/interests.dart';
 export 'src/json.dart' show Json, decodeObject, rows, object;
 export 'src/listening.dart';
 export 'src/lyrics.dart';
+export 'src/quran.dart';
+export 'src/quran_text.dart';
 export 'src/media_kit_engine.dart';
 export 'src/models.dart';
 export 'src/platform.dart';

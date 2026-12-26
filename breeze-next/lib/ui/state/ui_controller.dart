@@ -689,6 +689,10 @@ class BreezeUiController extends ChangeNotifier
   List<String> get recentSearches => List.unmodifiable(_recentSearches);
   @override
   Lyrics? get lyrics => _lyrics;
+
+  /// What the page with the words is called: a recitation is read, not sung.
+  String get wordsLabel =>
+      currentTrack?.kind == 'quran' ? i18n.t('Read') : i18n.t('Lyrics');
   double get lyricsDelaySec => _lyricsDelaySec;
 
   BreezeSheetType? get activeSheet => _activeSheet;

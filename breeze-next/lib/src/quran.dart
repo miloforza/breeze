@@ -1,19 +1,24 @@
+import 'models.dart';
+
 /// Surahs and reciters, copied from `public/discovery.js` and
 /// `public/domain.js` (chapter data: Quran.com public API, 2026-10-24).
 typedef Surah = ({int number, String name, String arabic, int verses});
-typedef Reciter = ({String id, String name, String query});
+
+/// [code] names the reciter's complete Hafs recording at mp3quran.net. Codes
+/// are permanent there; the numbers next to them are not.
+typedef Reciter = ({String id, String name, String query, String code});
 
 const reciters = <Reciter>[
-  (id: 'husary', name: 'Mahmoud Khalil Al-Husary', query: 'Mahmoud Khalil Al Husary'),
-  (id: 'minshawi', name: 'Muhammad Siddiq Al-Minshawi', query: 'Muhammad Siddiq Al Minshawi'),
-  (id: 'abdulbasit', name: 'Abdul Basit Abdus Samad', query: 'Abdul Basit Abdus Samad'),
-  (id: 'alafasy', name: 'Mishary Rashid Alafasy', query: 'Mishary Rashid Alafasy'),
-  (id: 'sudais', name: 'Abdur-Rahman As-Sudais', query: 'Abdur Rahman Sudais'),
-  (id: 'shuraim', name: 'Saud Ash-Shuraim', query: 'Saud Shuraim'),
-  (id: 'ghamdi', name: 'Saad Al-Ghamdi', query: 'Saad Al Ghamdi'),
-  (id: 'shatri', name: 'Abu Bakr Al-Shatri', query: 'Abu Bakr Al Shatri'),
-  (id: 'maher', name: 'Maher Al-Muaiqly', query: 'Maher Al Muaiqly'),
-  (id: 'dussary', name: 'Yasser Ad-Dussary', query: 'Yasser Al Dossari'),
+  (id: 'husary', name: 'Mahmoud Khalil Al-Husary', query: 'Mahmoud Khalil Al Husary', code: 'mahmoud-husary/r1'),
+  (id: 'minshawi', name: 'Muhammad Siddiq Al-Minshawi', query: 'Muhammad Siddiq Al Minshawi', code: 'muhammad-minshawi/r1'),
+  (id: 'abdulbasit', name: 'Abdul Basit Abdus Samad', query: 'Abdul Basit Abdus Samad', code: 'abdulbasit-abdulsamad/r3'),
+  (id: 'alafasy', name: 'Mishary Rashid Alafasy', query: 'Mishary Rashid Alafasy', code: 'mishary-alafasy/r1'),
+  (id: 'sudais', name: 'Abdur-Rahman As-Sudais', query: 'Abdur Rahman Sudais', code: 'abdulrahman-sudais/r1'),
+  (id: 'shuraim', name: 'Saud Ash-Shuraim', query: 'Saud Shuraim', code: 'saud-shuraim/r1'),
+  (id: 'ghamdi', name: 'Saad Al-Ghamdi', query: 'Saad Al Ghamdi', code: 'saad-ghamdi/r1'),
+  (id: 'shatri', name: 'Abu Bakr Al-Shatri', query: 'Abu Bakr Al Shatri', code: 'abubakr-shatri/r1'),
+  (id: 'maher', name: 'Maher Al-Muaiqly', query: 'Maher Al Muaiqly', code: 'maher-muaiqly/r1'),
+  (id: 'dussary', name: 'Yasser Ad-Dussary', query: 'Yasser Al Dossari', code: 'yasser-dosari/r1'),
 ];
 
 Reciter? reciterById(String id) {
@@ -22,6 +27,32 @@ Reciter? reciterById(String id) {
   }
   return null;
 }
+
+/// [reciter] reciting [surah], in the recording the word times were made for.
+Track recitationOf(Surah surah, Reciter reciter) {
+  final guid = '${reciter.code}/${surah.number}';
+  return Track.fromJson({
+    'id': 'pod-${mediaHash('$quranFeed\n$guid')}',
+    'title': surah.name,
+    'artist': reciter.name,
+    'source': 'podcast',
+    'mediaUrl':
+        'https://cdn.mp3quran.net/audio/${reciter.code}/'
+        '${'${surah.number}'.padLeft(3, '0')}.mp3',
+    'podcast': {
+      'feedId': 'feed-${mediaHash(quranFeed)}',
+      'feedUrl': quranFeed,
+      'feedTitle': 'Quran',
+      'guid': guid,
+      'mimeType': 'audio/mpeg',
+    },
+  });
+}
+
+/// The whole Quran by [reciter], so the next surah follows by itself.
+List<Track> recitationsBy(Reciter reciter) => [
+  for (final s in surahs) recitationOf(s, reciter),
+];
 
 String surahQuery(Surah surah, Reciter? reciter) =>
     'Surah ${surah.name} ${surah.arabic} ${reciter?.query ?? ''} full Quran recitation'

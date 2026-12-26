@@ -8,6 +8,7 @@ import '../components/artwork_box.dart';
 import '../components/catalog_widgets.dart' show formatDuration;
 import '../components/chapter_widgets.dart';
 import '../components/station_widgets.dart';
+import '../components/quran_reader.dart';
 import '../components/synced_lyrics_view.dart';
 import '../i18n/i18n.dart';
 import '../shells/tv_shell.dart';
@@ -499,6 +500,7 @@ class _Side extends StatelessWidget {
     final ui = BreezeScope.of(context), lyrics = ui.lyrics;
     // The phone's "cover" view is the queue here; the cover never leaves.
     final words = ui.bigPlayerRegion == BigPlayerRegion.lyrics;
+    final quran = ui.currentTrack?.kind == 'quran';
     void show(BigPlayerRegion region) {
       if (ui.bigPlayerRegion != region) ui.setBigPlayerRegion(region);
     }
@@ -517,7 +519,7 @@ class _Side extends StatelessWidget {
             const SizedBox(width: 10),
             TvButton(
               key: const ValueKey('tv-tab-lyrics'),
-              label: t('Lyrics'),
+              label: ui.wordsLabel,
               selected: words,
               onSelect: () => show(BigPlayerRegion.lyrics),
             ),
@@ -533,7 +535,56 @@ class _Side extends StatelessWidget {
         ),
         const SizedBox(height: 10),
         if (words) ...[
-          if (lyrics != null &&
+          if (quran)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: Row(
+                children: [
+                  TvIconButton(
+                    key: const ValueKey('tv-quran-arabic'),
+                    icon: Icons.menu_book_rounded,
+                    label: t('Show Arabic'),
+                    on: ui.quranArabic,
+                    size: 40,
+                    onSelect: () => ui.setQuranArabic(!ui.quranArabic),
+                  ),
+                  const SizedBox(width: 10),
+                  TvIconButton(
+                    key: const ValueKey('tv-quran-romanized'),
+                    icon: Icons.abc_rounded,
+                    label: t('Show romanization'),
+                    on: ui.quranRomanized,
+                    size: 40,
+                    onSelect: () => ui.setQuranRomanized(!ui.quranRomanized),
+                  ),
+                  const SizedBox(width: 10),
+                  TvIconButton(
+                    key: const ValueKey('tv-quran-translation'),
+                    icon: Icons.translate_rounded,
+                    label: t('Show translation'),
+                    on: ui.quranTranslated,
+                    size: 40,
+                    onSelect: () => ui.setQuranTranslated(!ui.quranTranslated),
+                  ),
+                  if (ui.currentTrack?.recitation != null &&
+                      ui.quranArabic &&
+                      ui.quranRomanized) ...[
+                    const SizedBox(width: 10),
+                    TvIconButton(
+                      key: const ValueKey('tv-quran-follow-romanized'),
+                      icon: Icons.vertical_align_center_rounded,
+                      label: t('Follow the romanized line'),
+                      on: ui.quranFollowRomanized,
+                      size: 40,
+                      onSelect: () => ui.setQuranFollowRomanized(
+                        !ui.quranFollowRomanized,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            )
+          else if (lyrics != null &&
               (lyrics.lines.isNotEmpty || lyrics.plain.isNotEmpty))
             Padding(
               padding: const EdgeInsets.only(bottom: 6),
@@ -713,6 +764,8 @@ class _QueueState extends State<_Queue> {
   }
 }
 
+final _reader = GlobalKey<QuranReaderState>();
+
 /// Only the lyrics, or only the cover, over the colours of the song. OK
 /// pauses, Left and Right seek, and any other button brings the controls back.
 class _Full extends StatelessWidget {
@@ -723,11 +776,12 @@ class _Full extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ui = BreezeScope.of(context), track = ui.currentTrack!;
-    final lyrics = ui.lyrics;
+    final lyrics = ui.lyrics, quran = track.kind == 'quran';
     final words =
         ui.bigPlayerRegion == BigPlayerRegion.lyrics &&
-        lyrics != null &&
-        (lyrics.lines.isNotEmpty || lyrics.plain.isNotEmpty);
+        (quran ||
+            lyrics != null &&
+                (lyrics.lines.isNotEmpty || lyrics.plain.isNotEmpty));
     return TvFocusable(
       key: const ValueKey('tv-full-view'),
       tag: tvEntry,
@@ -742,6 +796,13 @@ class _Full extends StatelessWidget {
           case TraversalDirection.right:
             unawaited(ui.seekBy(const Duration(seconds: 10)));
           default:
+            // A surah without times does not move by itself: Up and Down turn
+            // the page, and Up at its start brings the controls back.
+            final reader = quran && words ? _reader.currentState : null;
+            final down = direction == TraversalDirection.down;
+            if (reader != null && !reader.timed) {
+              if (reader.scrollBy(down ? 0.6 : -0.6) || down) return true;
+            }
             full.value = false;
         }
         return true;
@@ -780,11 +841,13 @@ class _Full extends StatelessWidget {
                       ),
                   ],
                 ),
-                const Expanded(
+                Expanded(
                   child: Center(
                     child: SizedBox(
                       width: 760,
-                      child: SyncedLyricsView(tvScale: 1.9),
+                      child: quran
+                          ? QuranReader(key: _reader, tvScale: 1.7)
+                          : const SyncedLyricsView(tvScale: 1.9),
                     ),
                   ),
                 ),

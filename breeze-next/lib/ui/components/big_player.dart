@@ -61,7 +61,7 @@ class BreezeBigPlayer extends StatelessWidget {
     final headerTitle = switch (region) {
       BigPlayerRegion.cover => t('Now Playing'),
       BigPlayerRegion.queue => t('Queue'),
-      BigPlayerRegion.lyrics => t('Lyrics'),
+      BigPlayerRegion.lyrics => ui.wordsLabel,
     };
 
     final pinnedControls = Column(
@@ -424,7 +424,7 @@ class BreezeBigPlayer extends StatelessWidget {
                       Icon(Icons.lyrics_outlined, size: 16, color: palette.ink),
                       const SizedBox(width: 6),
                       Text(
-                        t('Lyrics'),
+                        ui.wordsLabel,
                         style: TextStyle(
                           color: palette.ink,
                           fontSize: 13,
@@ -502,7 +502,7 @@ class BreezeBigPlayer extends StatelessWidget {
                                   for (final (r, label) in [
                                     (BigPlayerRegion.cover, t('Player')),
                                     (BigPlayerRegion.queue, t('Queue')),
-                                    (BigPlayerRegion.lyrics, t('Lyrics')),
+                                    (BigPlayerRegion.lyrics, ui.wordsLabel),
                                   ])
                                     (r, label, 'full-player-tab-${r.name}'),
                                 ],
