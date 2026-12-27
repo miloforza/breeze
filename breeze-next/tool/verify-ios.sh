@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Checks an IPA before anyone gets it: the right app and version, all four
 # icons, and nothing that says who built it.
-#   tool/verify-ios.sh Breeze-0.7.0.ipa 0.7.0 700
+#   tool/verify-ios.sh Breeze-0.7.0.ipa 0.7.0 700 [app id]
 set -euo pipefail
 
-ipa=$1 version=$2 number=$3
+ipa=$1 version=$2 number=$3 id=${4:-app.melo.music.ios}
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 fail() { echo "error: $*" >&2; exit 1; }
@@ -15,7 +15,7 @@ unzip -q "$ipa" -d "$work"
 app="$work/Payload/Runner.app"
 
 info() { plutil -extract "$1" raw "$app/Info.plist"; }
-[[ "$(info CFBundleIdentifier)" == app.melo.music.ios ]] || fail 'wrong app id'
+[[ "$(info CFBundleIdentifier)" == "$id" ]] || fail 'wrong app id'
 [[ "$(info CFBundleShortVersionString)" == "$version" ]] || fail 'wrong version'
 [[ "$(info CFBundleVersion)" == "$number" ]] || fail 'wrong build number'
 

@@ -19,6 +19,10 @@ on:
         description: 'With a tag: the run of this workflow that built and tested that same commit. Its IPA is published, and nothing is built again.'
         type: string
         default: ''
+      beta:
+        description: 'Only builds Breeze Beta, which installs next to Breeze and is never published. Not with a tag.'
+        type: boolean
+        default: false
 
 permissions: {}
 
@@ -98,19 +102,38 @@ jobs:
 
       - name: Build and check the unsigned IPA
         if: matrix.part == 'ipa'
+        env:
+          BETA: ${{ inputs.beta }}
         run: |
           set -euo pipefail
           # The same version as Breeze on Android; pubspec.yaml has the PC's.
           version=$(sed -nE 's/^stableVersionName=(.*)$/\1/p' android/version.properties)
           number=$(sed -nE 's/^stableVersionCode=(.*)$/\1/p' android/version.properties)
           [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && "$number" =~ ^[0-9]+$ ]]
+          id=app.melo.music.ios file="Breeze-$version" options=()
+          if [[ "$BETA" == true ]]; then
+            [[ -z "$TAG" ]]
+            beta=$(sed -nE 's/^versionName=(.*)$/\1/p' android/version.properties)
+            number=$(sed -nE 's/^versionCode=(.*)$/\1/p' android/version.properties)
+            [[ "$beta" =~ ^[0-9]+\.[0-9]+\.[0-9]+-beta\.[0-9]+$ && "$number" =~ ^[0-9]+$ ]]
+            # iOS takes only numbers for a version.
+            version=${beta%-beta.*} id=app.melo.music.ios.beta file="Breeze-Beta-$beta"
+            options=(--dart-define=BREEZE_BETA=true)
+            sed -i '' 's/PRODUCT_BUNDLE_IDENTIFIER = app\.melo\.music\.ios;/PRODUCT_BUNDLE_IDENTIFIER = app.melo.music.ios.beta;/' \
+              ios/Runner.xcodeproj/project.pbxproj
+            plist=ios/Runner/Info.plist
+            plutil -replace CFBundleDisplayName -string 'Breeze Beta' "$plist"
+            plutil -replace CFBundleName -string 'Breeze Beta' "$plist"
+            plutil -replace CFBundleURLTypes.0.CFBundleURLName -string "$id" "$plist"
+            plutil -replace CFBundleURLTypes.0.CFBundleURLSchemes.0 -string breeze-beta "$plist"
+          fi
           flutter build ios --release --no-codesign \
-            --build-name="$version" --build-number="$number"
+            --build-name="$version" --build-number="$number" ${options[@]+"${options[@]}"}
           mkdir -p build/ipa/Payload
           ditto --norsrc --noextattr build/ios/iphoneos/Runner.app build/ipa/Payload/Runner.app
-          (cd build/ipa && zip -qryX "Breeze-$version.ipa" Payload && rm -r Payload)
-          tool/verify-ios.sh "build/ipa/Breeze-$version.ipa" "$version" "$number"
-          (cd build/ipa && shasum -a 256 "Breeze-$version.ipa" | tee SHA256SUMS.txt)
+          (cd build/ipa && zip -qryX "$file.ipa" Payload && rm -r Payload)
+          tool/verify-ios.sh "build/ipa/$file.ipa" "$version" "$number" "$id"
+          (cd build/ipa && shasum -a 256 "$file.ipa" | tee SHA256SUMS.txt)
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: matrix.part == 'ipa'
