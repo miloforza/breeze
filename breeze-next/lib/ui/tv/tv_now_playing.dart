@@ -115,7 +115,7 @@ class _Controls extends StatelessWidget {
               constraints: const BoxConstraints(maxHeight: 250),
               child: BreezeArtworkBox(
                 track: track,
-                moving: true,
+                moving: ui.movingCovers,
                 borderRadius: 22,
                 loadNetworkImage: loadNetworkImage,
               ),

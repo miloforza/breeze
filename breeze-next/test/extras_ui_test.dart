@@ -594,6 +594,50 @@ void main() {
     await tester.pump(const Duration(seconds: 6));
   });
 
+  testWidgets('the side player has a moving cover only when chosen', (
+    tester,
+  ) async {
+    final a = await _start(tester);
+    a.ui
+      ..sideCoverPossible = true
+      ..movingCoverKept = ((_) => File('/nowhere/1.mp4'))
+      ..onFindMovingCover = ((_) async => File('/nowhere/1.mp4'))
+      ..movingCoverView = (file, {required playing, required onReady}) =>
+          const SizedBox.expand(key: ValueKey('clip'));
+    await a.ui.playTrack(song(1));
+    a.engine.signals.add(AudioEvent(a.engine.generation, Signal.ready));
+    await _settle(tester);
+    expect(a.ui.sideCover, isFalse);
+    expect(_key('clip'), findsNothing);
+
+    // It has its own switch, whatever the big player does.
+    a.ui
+      ..setMovingCovers(false)
+      ..setSideCover(true);
+    await _settle(tester);
+    final inPanel = find.descendant(
+      of: _key('wide-right-panel'),
+      matching: _key('clip'),
+    );
+    expect(inPanel, findsOneWidget);
+    a.ui.openBigPlayer();
+    await _settle(tester);
+    expect(_key('clip'), findsNothing, reason: 'nothing moves behind it');
+    a.ui.closeBigPlayer();
+    await _settle(tester);
+    expect(inPanel, findsOneWidget);
+    a.ui.setRightTab(RightPanelTab.queue);
+    await _settle(tester);
+    expect(_key('clip'), findsNothing);
+    a.ui.setRightTab(RightPanelTab.player);
+    a.ui.sideCoverPossible = false;
+    a.ui.setMovingCovers(true);
+    await _settle(tester);
+    expect(_key('clip'), findsNothing, reason: 'only on a computer');
+    await a.ui.player.clear();
+    await tester.pump(const Duration(seconds: 6));
+  });
+
   test('moving covers wait to be turned on on a TV', () {
     final box = ProviderContainer();
     addTearDown(box.dispose);

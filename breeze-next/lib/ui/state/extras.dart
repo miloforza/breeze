@@ -391,6 +391,17 @@ mixin BreezeExtras on ChangeNotifier {
     saveExtras();
   }
 
+  /// Host: a computer, whose side player can have a moving cover too.
+  bool sideCoverPossible = false;
+  bool _sideCover = false;
+
+  /// Off until chosen: the side player is on screen all the time.
+  bool get sideCover => sideCoverPossible && _sideCover;
+  void setSideCover(bool value) {
+    _sideCover = value;
+    saveExtras();
+  }
+
   // ---- Last.fm and ListenBrainz ----
   /// Set by the host.
   Scrobbler? scrobbler;
@@ -466,6 +477,7 @@ mixin BreezeExtras on ChangeNotifier {
     'discord': _discord,
     'smartDownloads': _smartDownloads,
     'movingCovers': ?_movingCovers,
+    'sideCover': _sideCover,
     'smartCap': _smartCap,
     'smartRemoved': _smartRemoved,
   };
@@ -500,6 +512,7 @@ mixin BreezeExtras on ChangeNotifier {
     _discord = s['discord'] == true;
     _smartDownloads = s['smartDownloads'] == true;
     _movingCovers = s['movingCovers'] as bool?;
+    _sideCover = s['sideCover'] == true;
     final cap = integer(s['smartCap']);
     _smartCap = smartCaps.any((c) => c.$1 == cap) ? cap : smartCaps[1].$1;
     _smartRemoved = [

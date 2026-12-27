@@ -248,6 +248,16 @@ class BreezeSettingsScreen extends StatelessWidget {
                 ui.movingCovers,
                 ui.setMovingCovers,
               ),
+            if (ui.movingCoverView != null && ui.sideCoverPossible)
+              option(
+                'settings-side-cover',
+                t('Animated cover in the side player'),
+                t(
+                  'The cover in the side player moves too. Uses a little more power while music plays.',
+                ),
+                ui.sideCover,
+                ui.setSideCover,
+              ),
             choice<String>(
               t('Opening animation'),
               'settings-opening',

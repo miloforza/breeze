@@ -20,6 +20,9 @@ const extrasPortuguese = <String, String>{
   'Animated covers': 'Capas animadas',
   'Some albums have a cover that moves, shown in the big player. The song’s name is looked up on Apple Music, and each clip takes about 2 MB once.':
       'Alguns álbuns têm uma capa que se move, mostrada no player grande. O nome da música é procurado no Apple Music, e cada clipe usa cerca de 2 MB uma vez.',
+  'Animated cover in the side player': 'Capa animada no player lateral',
+  'The cover in the side player moves too. Uses a little more power while music plays.':
+      'A capa do player lateral também se move. Gasta um pouco mais de energia enquanto a música toca.',
   'Moves the covers of some albums. Uses more memory; best left off on a small TV box.':
       'Anima as capas de alguns álbuns. Usa mais memória; melhor deixar desligado em uma TV box simples.',
   // Last.fm and ListenBrainz
