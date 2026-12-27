@@ -3,8 +3,8 @@ name: Start desktop release
 # A new version in breeze-next/pubspec.yaml, once in main, starts its own
 # release for computers: this makes the tag desktop-v<version> and runs
 # release-desktop.yml on it. A version that already has a tag is left alone.
-# Publishing waits for an approval in the breeze-desktop-release environment,
-# and nothing starts while that environment has no required reviewer.
+# It goes public by itself once built and tested, unless the
+# breeze-desktop-release environment has required reviewers: then it waits for one.
 on:
   push:
     branches: [main]
@@ -24,7 +24,7 @@ jobs:
     runs-on: ubuntu-24.04
     permissions:
       contents: write # makes the tag
-      actions: write # reads the environment and starts release-desktop.yml
+      actions: write # starts release-desktop.yml
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -50,19 +50,11 @@ jobs:
             echo "::error::$tag needs release-notes/$tag.md before it can be released."
             exit 1
           fi
-          # GitHub makes a missing environment by itself, without any reviewer,
-          # and the release would then go out without asking.
-          reviewers=$(gh api "repos/$GH_REPO/environments/breeze-desktop-release" \
-            --jq '[.protection_rules[]? | select(.type == "required_reviewers") | .reviewers[]?] | length') || reviewers=0
-          if [[ ! "$reviewers" =~ ^[1-9][0-9]*$ ]]; then
-            echo "::error::Nobody is asked before $tag goes public. Add Required reviewers to the breeze-desktop-release environment (Settings > Environments), then run this again."
-            exit 1
-          fi
           gh api "repos/$GH_REPO/git/refs" -f ref="refs/tags/$tag" -f sha="$GITHUB_SHA" --silent
           # GitHub starts nothing for a tag made with this token, so ask for the run.
           for wait in 5 15 30 0; do
             if gh workflow run release-desktop.yml --ref "$tag"; then
-              echo "Started the release of $tag. It asks for approval before publishing." | tee -a "$GITHUB_STEP_SUMMARY"
+              echo "Started the release of $tag." | tee -a "$GITHUB_STEP_SUMMARY"
               exit 0
             fi
             sleep "$wait"

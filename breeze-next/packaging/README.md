@@ -78,9 +78,9 @@ makes the tag `desktop-vX.Y.Z` and runs
 version that already has its tag is left alone. Pushing the tag by hand
 still works.
 
-The built packages wait in the `breeze-desktop-release` environment until one of
-its required reviewers approves. Without a required reviewer there, a new
-version in main starts nothing. A tag pushed by hand does not check that.
+Once built and tested, the packages go public by themselves. With required
+reviewers in the `breeze-desktop-release` environment, they wait there until one
+of them approves.
 
 The publish job uses `--verify-tag --latest=false` to preserve Android's
 latest release. It has no Android signing step or signing environment.
