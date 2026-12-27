@@ -790,7 +790,38 @@ void main() {
       find.descendant(of: card, matching: find.byIcon(Icons.more_horiz_rounded)),
       findsOneWidget,
     );
-    await tester.tapAt(tester.getTopLeft(card) + const Offset(20, 20));
+    // Under a mouse the heart likes and unlikes, and nothing starts playing.
+    final before = h.controller.currentTrack?.id;
+    final empty = find.descendant(
+      of: card,
+      matching: find.byKey(ValueKey('empty-heart-${track.id}')),
+    );
+    if (h.controller.reactionFor(track.id) == Reaction.like) {
+      h.controller.toggleLike(track);
+      await tester.pump();
+    }
+    expect(empty, findsNothing);
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    addTearDown(mouse.removePointer);
+    await mouse.addPointer(location: tester.getCenter(card));
+    await tester.pumpAndSettle();
+    expect(empty, findsOneWidget);
+    for (final on in [true, false]) {
+      final at = tester.getCenter(find.byKey(ValueKey('heart-button-${track.id}')));
+      await mouse.moveTo(at);
+      await mouse.down(at);
+      await mouse.up();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(h.controller.reactionFor(track.id) == Reaction.like, on);
+      expect(heart, on ? findsOneWidget : findsNothing);
+      expect(h.controller.currentTrack?.id, before);
+    }
+    await mouse.moveTo(Offset.zero);
+    await tester.pumpAndSettle();
+    expect(empty, findsNothing);
+
+    // A finger on the same corner plays the song.
+    await tester.tapAt(tester.getTopRight(card) + const Offset(-20, 20));
     await tester.pump(const Duration(milliseconds: 100));
     expect(h.controller.currentTrack?.id, track.id);
   });

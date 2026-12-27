@@ -12,7 +12,8 @@ import 'liked_heart.dart';
 /// Clean editorial album/track cover card:
 /// - No buttons at rest; a click anywhere on the card plays the song.
 /// - A context menu button under the pointer on desktop only.
-/// - A small glass heart in the corner of a liked song.
+/// - A small glass heart in the corner of a liked song, and under the pointer
+///   a heart to like or unlike it with.
 /// - Breeze soundwave indicator overlaid when this track is active.
 class EditorialCoverCard extends StatefulWidget {
   final Track track;
@@ -92,6 +93,7 @@ class _EditorialCoverCardState extends State<EditorialCoverCard> {
                 borderRadius: BorderRadius.circular(12),
                 child: LikedCover(
                   track: widget.track,
+                  hovered: showHover,
                   child: Stack(
                     children: [
                       AnimatedScale(
@@ -161,7 +163,8 @@ class _EditorialCoverCardState extends State<EditorialCoverCard> {
               ),
             ),
             const SizedBox(height: 2),
-            ArtistLine(track: widget.track,
+            ArtistLine(
+              track: widget.track,
               style: TextStyle(color: palette.inkMuted, fontSize: 12),
             ),
           ],
