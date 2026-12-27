@@ -138,6 +138,9 @@ class PlayerToolButton extends StatelessWidget {
   /// For screen readers, where [name] says too little.
   final String label;
   final String name;
+
+  /// On a narrow phone [name] gets a little smaller instead of being cut off.
+  final bool wholeName;
   final Widget icon;
   final bool active;
   final BreezePalette palette;
@@ -147,6 +150,7 @@ class PlayerToolButton extends StatelessWidget {
     super.key,
     required this.label,
     required this.name,
+    this.wholeName = false,
     required this.icon,
     this.active = false,
     required this.palette,
@@ -154,47 +158,57 @@ class PlayerToolButton extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) => Semantics(
-    button: true,
-    selected: active,
-    label: label,
-    excludeSemantics: true,
-    onTap: onTap,
-    child: InkWell(
+  Widget build(BuildContext context) {
+    final text = Text(
+      name,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: TextStyle(
+        color: active ? palette.accent : palette.inkMuted,
+        fontSize: 12,
+        height: 1.25,
+        fontWeight: FontWeight.w600,
+      ),
+    );
+    return Semantics(
+      button: true,
+      selected: active,
+      label: label,
+      excludeSemantics: true,
       onTap: onTap,
-      borderRadius: BorderRadius.circular(14),
-      child: Ink(
-        decoration: BoxDecoration(
-          color: active ? palette.accent.withValues(alpha: 0.22) : null,
-          borderRadius: BorderRadius.circular(14),
-        ),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minWidth: 52, minHeight: 48),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(8, 8, 8, 6),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                SizedBox(
-                  height: 24,
-                  child: Center(widthFactor: 1, child: icon),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: active ? palette.accent : palette.inkMuted,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: Ink(
+          decoration: BoxDecoration(
+            color: active ? palette.accent.withValues(alpha: 0.22) : null,
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minWidth: 52, minHeight: 48),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(4, 8, 4, 6),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  SizedBox(
+                    height: 24,
+                    child: Center(widthFactor: 1, child: icon),
                   ),
-                ),
-              ],
+                  const SizedBox(height: 4),
+                  // One height for all, so a smaller name stays in line.
+                  SizedBox(
+                    height: MediaQuery.textScalerOf(context).scale(12) * 1.25,
+                    child: wholeName
+                        ? FittedBox(fit: BoxFit.scaleDown, child: text)
+                        : text,
+                  ),
+                ],
+              ),
             ),
           ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }

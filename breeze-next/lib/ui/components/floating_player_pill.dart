@@ -427,7 +427,10 @@ class _FloatingPlayerPillState extends State<FloatingPlayerPill> {
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  if (ui.qualityTag case final tag?) ...[
+                  // Beside `Breeze Together` there is room for it only from here.
+                  if (ui.qualityTag case final tag?
+                      when !widget.showTogether ||
+                          constraints.maxWidth >= 640) ...[
                     Tooltip(
                       message: ui.qualityLabel,
                       child: Text(
@@ -457,7 +460,7 @@ class _FloatingPlayerPillState extends State<FloatingPlayerPill> {
                     _PillChipButton(
                       key: const ValueKey('desktop-pill-together'),
                       icon: Icons.groups_2_outlined,
-                      label: tightDesktop ? '' : t('Together'),
+                      label: tightDesktop ? '' : t('Breeze Together'),
                       active: ui.togetherActive,
                       palette: palette,
                       onTap: () => ui.openSheet(BreezeSheetType.together),

@@ -281,8 +281,10 @@ class BreezeBigPlayer extends StatelessWidget {
         // a playlist and downloading are in the song's own menu.
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 4,
           children: [
             Expanded(
+              flex: 4,
               child: Center(
                 child: _BottomToolButton(
                   key: const ValueKey('big-player-tool-queue'),
@@ -295,7 +297,7 @@ class BreezeBigPlayer extends StatelessWidget {
               ),
             ),
             Expanded(
-              flex: 2,
+              flex: 5,
               child: Center(
                 child: switch (ui.phone) {
                   final ApplePhone phone when !wide && ui.remote == null =>
@@ -305,12 +307,12 @@ class BreezeBigPlayer extends StatelessWidget {
               ),
             ),
             Expanded(
+              flex: 4,
               child: Center(
                 child: _BottomToolButton(
                   key: const ValueKey('big-player-tool-together'),
                   icon: Icons.groups_2_outlined,
-                  name: t('Together'),
-                  tooltip: t('Breeze Together'),
+                  name: t('Breeze Together'),
                   active: ui.togetherActive,
                   palette: palette,
                   onTap: () => ui.openSheet(BreezeSheetType.together),
@@ -661,8 +663,6 @@ class _BottomToolButton extends StatelessWidget {
   final IconData icon;
   final String name;
 
-  /// The full name, when [name] is a short one.
-  final String? tooltip;
   final bool active;
   final BreezePalette palette;
   final VoidCallback onTap;
@@ -671,7 +671,6 @@ class _BottomToolButton extends StatelessWidget {
     super.key,
     required this.icon,
     required this.name,
-    this.tooltip,
     required this.active,
     required this.palette,
     required this.onTap,
@@ -679,8 +678,9 @@ class _BottomToolButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => PlayerToolButton(
-    label: tooltip ?? name,
+    label: name,
     name: name,
+    wholeName: true,
     icon: Icon(icon, size: 24, color: active ? palette.accent : palette.ink),
     active: active,
     palette: palette,

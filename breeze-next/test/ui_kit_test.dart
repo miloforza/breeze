@@ -399,7 +399,7 @@ void main() {
         expect(at(tool).height, greaterThanOrEqualTo(48));
         final name = find.descendant(
           of: key(tool),
-          matching: find.text(['Queue', 'Play on', 'Together'][i]),
+          matching: find.text(['Queue', 'Play on', 'Breeze Together'][i]),
         );
         expect(tester.widget<Text>(name).style!.fontSize, 12);
         expect(at(tool).top, at(tools.first).top);
@@ -440,7 +440,13 @@ void main() {
         find.descendant(of: key('desktop-floating-pill'), matching: find.text('Só Pra Contrariar')),
         findsOneWidget,
       );
-      expect(tester.widget<Text>(key('desktop-pill-quality')).data, '160k');
+      // The full name goes before the quality where both do not fit.
+      expect(find.text('Breeze Together'), findsOneWidget, reason: '$width');
+      if (width == 900) {
+        expect(key('desktop-pill-quality'), findsNothing);
+      } else {
+        expect(tester.widget<Text>(key('desktop-pill-quality')).data, '160k');
+      }
     }
     await _setSurface(tester, const Size(390, 844));
     await tester.pumpAndSettle();
