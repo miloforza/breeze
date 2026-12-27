@@ -6,6 +6,7 @@ import '../../src/models.dart';
 import '../../src/search.dart' show searchRefused;
 import '../components/artwork_box.dart';
 import '../components/catalog_widgets.dart' show formatDuration;
+import '../components/liked_heart.dart';
 import '../i18n/i18n.dart';
 import '../state/breeze_scope.dart';
 import '../state/ui_controller.dart';
@@ -405,12 +406,15 @@ class TvCard extends StatelessWidget {
     required bool loadNetworkImage,
     VoidCallback? onSelect,
     this.tag = '',
-  }) : art = ((size) => BreezeArtworkBox(
+  }) : art = ((size) => LikedCover(
          track: track,
-         size: size,
-         borderRadius: 14,
-         decodeHeight: TvEntityArt.decode,
-         loadNetworkImage: loadNetworkImage,
+         child: BreezeArtworkBox(
+           track: track,
+           size: size,
+           borderRadius: 14,
+           decodeHeight: TvEntityArt.decode,
+           loadNetworkImage: loadNetworkImage,
+         ),
        )),
        title = track.title,
        subtitle = track.artist,

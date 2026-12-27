@@ -762,6 +762,39 @@ void main() {
     },
   );
 
+  testWidgets('a liked cover gets a heart, and a click on a cover plays it', (
+    tester,
+  ) async {
+    await _setSurface(tester, const Size(1440, 900));
+    final h = _Harness.create();
+    addTearDown(h.dispose);
+    await tester.pumpWidget(BreezeApp(controller: h.controller, loadNetworkImage: false));
+    await tester.pump(const Duration(milliseconds: 420));
+    final card = find.byType(EditorialCoverCard).first;
+    final track = tester.widget<EditorialCoverCard>(card).track;
+    final heart = find.descendant(
+      of: card,
+      matching: find.byKey(ValueKey('liked-heart-${track.id}')),
+    );
+    final liked = h.controller.reactionFor(track.id) == Reaction.like;
+    expect(heart, liked ? findsOneWidget : findsNothing);
+    h.controller.toggleLike(track);
+    await tester.pump();
+    expect(heart, liked ? findsNothing : findsOneWidget);
+
+    expect(
+      find.descendant(of: card, matching: find.byIcon(Icons.play_arrow_rounded)),
+      findsNothing,
+    );
+    expect(
+      find.descendant(of: card, matching: find.byIcon(Icons.more_horiz_rounded)),
+      findsOneWidget,
+    );
+    await tester.tapAt(tester.getTopLeft(card) + const Offset(20, 20));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(h.controller.currentTrack?.id, track.id);
+  });
+
   testWidgets('Visual verification screenshots at 1440x900, 1024x700, and 390x844', (
     tester,
   ) async {
