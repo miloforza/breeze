@@ -179,7 +179,7 @@ class PlayerToolButton extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(14),
-        child: Ink(
+        child: DecoratedBox(
           decoration: BoxDecoration(
             color: active ? palette.accent.withValues(alpha: 0.22) : null,
             borderRadius: BorderRadius.circular(14),
