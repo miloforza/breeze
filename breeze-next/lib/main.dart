@@ -18,6 +18,7 @@ import 'desktop/window_state.dart';
 import 'ios/ios_app.dart';
 import 'src/json.dart';
 import 'src/platform.dart' show desktopVersion;
+import 'ui/components/update_notice.dart';
 import 'ui/i18n/i18n.dart';
 import 'ui/state/computer_updates.dart';
 
@@ -134,14 +135,18 @@ Future<void> main() async {
     // The television layout has no card for it.
     var told = '';
     updates.addListener(() {
-      if (updates.phase == ComputerUpdatePhase.available &&
+      final ready = updates.phase == ComputerUpdatePhase.ready;
+      final news = '${updates.version} $ready';
+      if ((ready || updates.phase == ComputerUpdatePhase.available) &&
           updates.noticed &&
-          told != updates.version) {
-        told = updates.version;
+          told != news) {
+        told = news;
         app.ui.showToast(
-          t('Breeze {version} is out. Get it in Settings → Updates.', {
-            'version': told,
-          }),
+          ready
+              ? updateText(updates)!
+              : t('Breeze {version} is out. Get it in Settings → Updates.', {
+                  'version': updates.version,
+                }),
           stays: const Duration(seconds: 8),
         );
       }

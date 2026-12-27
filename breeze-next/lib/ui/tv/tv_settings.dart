@@ -8,7 +8,8 @@ import '../components/account_sheet.dart' show deviceName, deviceSeen;
 import '../components/profile_avatar.dart';
 import '../components/region_options.dart';
 import '../components/scrobble_sheet.dart' show scrobbleStatus;
-import '../components/update_notice.dart' show updateAction, updateText;
+import '../components/update_notice.dart'
+    show automaticUpdatesDetail, updateAction, updateText;
 import '../components/whats_new.dart' show openWebsite, supportBreeze;
 import '../i18n/i18n.dart';
 import '../shells/tv_shell.dart';
@@ -616,6 +617,18 @@ class _TvSettingsState extends State<TvSettings> {
                 );
               },
             ),
+            if (updates.installsItself)
+              ListenableBuilder(
+                listenable: updates,
+                builder: (context, _) => toggle(
+                  'automatic-updates',
+                  Icons.downloading_rounded,
+                  'Automatic updates',
+                  updates.automatic,
+                  (on) => updates.automatic = on,
+                  automaticUpdatesDetail,
+                ),
+              ),
           ],
         ),
       section(
