@@ -7,10 +7,13 @@ import '../theme/breeze_brand.dart';
 import '../theme/tokens.dart';
 import 'artist_line.dart';
 import 'artwork_box.dart';
+import 'liked_heart.dart';
 
 /// Clean editorial album/track cover card:
-/// - Zero corner `+` or `play` stamps at rest (especially on mobile).
-/// - Subtle pointer-hover play & context menu controls on desktop only.
+/// - No buttons at rest; a click anywhere on the card plays the song.
+/// - A context menu button under the pointer on desktop only.
+/// - A small glass heart in the corner of a liked song, and under the pointer
+///   a heart to like or unlike it with.
 /// - Breeze soundwave indicator overlaid when this track is active.
 class EditorialCoverCard extends StatefulWidget {
   final Track track;
@@ -49,10 +52,19 @@ class _EditorialCoverCardState extends State<EditorialCoverCard> {
     final showHover = widget.desktopHover && _hovered;
 
     final card = MouseRegion(
-      cursor: SystemMouseCursors.click,
-      onEnter: widget.desktopHover ? (_) => setState(() => _hovered = true) : null,
-      onExit: widget.desktopHover ? (_) => setState(() => _hovered = false) : null,
-      child: GestureDetector(
+      onEnter: widget.desktopHover
+          ? (_) => setState(() => _hovered = true)
+          : null,
+      onExit: widget.desktopHover
+          ? (_) => setState(() => _hovered = false)
+          : null,
+      child: InkWell(
+        mouseCursor: SystemMouseCursors.click,
+        // The cover answers the pointer; only the keyboard's focus shows here.
+        hoverColor: Colors.transparent,
+        highlightColor: Colors.transparent,
+        splashColor: Colors.transparent,
+        borderRadius: BorderRadius.circular(12),
         onTap: () => unawaited(
           ui.playTrack(widget.track, contextTracks: widget.contextTracks),
         ),
@@ -79,77 +91,62 @@ class _EditorialCoverCardState extends State<EditorialCoverCard> {
               ),
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(12),
-                child: Stack(
-                  children: [
-                    AnimatedScale(
-                      duration: hoverDur,
-                      curve: Curves.easeOutCubic,
-                      scale: (!reduced && showHover) ? 1.045 : 1.0,
-                      child: BreezeArtworkBox(
-                        track: widget.track,
-                        borderRadius: 12,
-                        loadNetworkImage: widget.loadNetworkImage,
-                        overlay: isCurrent
-                            ? Center(
-                                child: BreezeSoundwaveBadge(
-                                  playing: ui.isPlaying,
-                                  size: 32,
-                                ),
-                              )
-                            : null,
+                child: LikedCover(
+                  track: widget.track,
+                  hovered: showHover,
+                  child: Stack(
+                    children: [
+                      AnimatedScale(
+                        duration: hoverDur,
+                        curve: Curves.easeOutCubic,
+                        scale: (!reduced && showHover) ? 1.045 : 1.0,
+                        child: BreezeArtworkBox(
+                          track: widget.track,
+                          borderRadius: 12,
+                          loadNetworkImage: widget.loadNetworkImage,
+                          overlay: isCurrent
+                              ? Center(
+                                  child: BreezeSoundwaveBadge(
+                                    playing: ui.isPlaying,
+                                    size: 32,
+                                  ),
+                                )
+                              : null,
+                        ),
                       ),
-                    ),
-                    if (widget.desktopHover)
-                      Positioned.fill(
-                        child: IgnorePointer(
-                          ignoring: !showHover,
-                          child: AnimatedOpacity(
-                            duration: hoverDur,
-                            curve: Curves.easeOutCubic,
-                            opacity: showHover ? 1.0 : 0.0,
-                            child: Container(
-                              color: Colors.black.withValues(alpha: 0.30),
-                              padding: const EdgeInsets.all(8),
-                              child: Align(
-                                alignment: Alignment.bottomRight,
-                                child: AnimatedSlide(
-                                  duration: hoverDur,
-                                  curve: Curves.easeOutCubic,
-                                  offset: (showHover || reduced)
-                                      ? Offset.zero
-                                      : const Offset(0, 0.25),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      _HoverCircleButton(
-                                        icon: Icons.more_horiz_rounded,
-                                        tooltip: t('More options'),
-                                        onTap: () =>
-                                            ui.openContextMenu(widget.track),
-                                      ),
-                                      const SizedBox(width: 6),
-                                      _HoverCircleButton(
-                                        icon: Icons.play_arrow_rounded,
-                                        tooltip: t('Play'),
-                                        filled: true,
-                                        accent: palette.accent,
-                                        accentInk: palette.accentInk,
-                                        onTap: () => unawaited(
-                                          ui.playTrack(
-                                            widget.track,
-                                            contextTracks: widget.contextTracks,
-                                          ),
-                                        ),
-                                      ),
-                                    ],
+                      if (widget.desktopHover)
+                        Positioned.fill(
+                          child: IgnorePointer(
+                            ignoring: !showHover,
+                            child: AnimatedOpacity(
+                              duration: hoverDur,
+                              curve: Curves.easeOutCubic,
+                              opacity: showHover ? 1.0 : 0.0,
+                              child: Container(
+                                color: Colors.black.withValues(alpha: 0.30),
+                                padding: const EdgeInsets.all(8),
+                                child: Align(
+                                  alignment: Alignment.bottomRight,
+                                  child: AnimatedSlide(
+                                    duration: hoverDur,
+                                    curve: Curves.easeOutCubic,
+                                    offset: (showHover || reduced)
+                                        ? Offset.zero
+                                        : const Offset(0, 0.25),
+                                    child: _HoverCircleButton(
+                                      icon: Icons.more_horiz_rounded,
+                                      tooltip: t('More options'),
+                                      onTap: () =>
+                                          ui.openContextMenu(widget.track),
+                                    ),
                                   ),
                                 ),
                               ),
                             ),
                           ),
                         ),
-                      ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -166,7 +163,8 @@ class _EditorialCoverCardState extends State<EditorialCoverCard> {
               ),
             ),
             const SizedBox(height: 2),
-            ArtistLine(track: widget.track,
+            ArtistLine(
+              track: widget.track,
               style: TextStyle(color: palette.inkMuted, fontSize: 12),
             ),
           ],
@@ -185,17 +183,11 @@ class _HoverCircleButton extends StatelessWidget {
   final IconData icon;
   final String tooltip;
   final VoidCallback onTap;
-  final bool filled;
-  final Color? accent;
-  final Color? accentInk;
 
   const _HoverCircleButton({
     required this.icon,
     required this.tooltip,
     required this.onTap,
-    this.filled = false,
-    this.accent,
-    this.accentInk,
   });
 
   @override
@@ -210,15 +202,9 @@ class _HoverCircleButton extends StatelessWidget {
           height: 34,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            color: filled
-                ? (accent ?? Colors.white)
-                : Colors.black.withValues(alpha: 0.55),
+            color: Colors.black.withValues(alpha: 0.55),
           ),
-          child: Icon(
-            icon,
-            size: 18,
-            color: filled ? (accentInk ?? Colors.black) : Colors.white,
-          ),
+          child: Icon(icon, size: 18, color: Colors.white),
         ),
       ),
     );

@@ -762,6 +762,70 @@ void main() {
     },
   );
 
+  testWidgets('a liked cover gets a heart, and a click on a cover plays it', (
+    tester,
+  ) async {
+    await _setSurface(tester, const Size(1440, 900));
+    final h = _Harness.create();
+    addTearDown(h.dispose);
+    await tester.pumpWidget(BreezeApp(controller: h.controller, loadNetworkImage: false));
+    await tester.pump(const Duration(milliseconds: 420));
+    final card = find.byType(EditorialCoverCard).first;
+    final track = tester.widget<EditorialCoverCard>(card).track;
+    final heart = find.descendant(
+      of: card,
+      matching: find.byKey(ValueKey('liked-heart-${track.id}')),
+    );
+    final liked = h.controller.reactionFor(track.id) == Reaction.like;
+    expect(heart, liked ? findsOneWidget : findsNothing);
+    h.controller.toggleLike(track);
+    await tester.pump();
+    expect(heart, liked ? findsNothing : findsOneWidget);
+
+    expect(
+      find.descendant(of: card, matching: find.byIcon(Icons.play_arrow_rounded)),
+      findsNothing,
+    );
+    expect(
+      find.descendant(of: card, matching: find.byIcon(Icons.more_horiz_rounded)),
+      findsOneWidget,
+    );
+    // Under a mouse the heart likes and unlikes, and nothing starts playing.
+    final before = h.controller.currentTrack?.id;
+    final empty = find.descendant(
+      of: card,
+      matching: find.byKey(ValueKey('empty-heart-${track.id}')),
+    );
+    if (h.controller.reactionFor(track.id) == Reaction.like) {
+      h.controller.toggleLike(track);
+      await tester.pump();
+    }
+    expect(empty, findsNothing);
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    addTearDown(mouse.removePointer);
+    await mouse.addPointer(location: tester.getCenter(card));
+    await tester.pumpAndSettle();
+    expect(empty, findsOneWidget);
+    for (final on in [true, false]) {
+      final at = tester.getCenter(find.byKey(ValueKey('heart-button-${track.id}')));
+      await mouse.moveTo(at);
+      await mouse.down(at);
+      await mouse.up();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(h.controller.reactionFor(track.id) == Reaction.like, on);
+      expect(heart, on ? findsOneWidget : findsNothing);
+      expect(h.controller.currentTrack?.id, before);
+    }
+    await mouse.moveTo(Offset.zero);
+    await tester.pumpAndSettle();
+    expect(empty, findsNothing);
+
+    // A finger on the same corner plays the song.
+    await tester.tapAt(tester.getTopRight(card) + const Offset(-20, 20));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(h.controller.currentTrack?.id, track.id);
+  });
+
   testWidgets('Visual verification screenshots at 1440x900, 1024x700, and 390x844', (
     tester,
   ) async {

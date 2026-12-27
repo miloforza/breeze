@@ -9,6 +9,7 @@ const Map<String, String> desktopPortuguese = {
   'Nothing playing': 'Nada tocando',
   'Pick a song to start': 'Escolha uma música para começar',
   'Like': 'Curtir',
+  'Liked': 'Curtida',
   'Repeat': 'Repetir',
   'EQ': 'EQ',
   'Collapse player': 'Recolher player',
