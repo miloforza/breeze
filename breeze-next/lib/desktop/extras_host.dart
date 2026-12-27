@@ -263,6 +263,7 @@ class ExtrasHost {
     );
     ui
       ..movingCoverView = _coverView
+      ..sideCoverPossible = _desktop && !_tv
       ..onFindMovingCover = _covers.find
       ..movingCoverKept = _covers.kept
       ..scrobbler = scrobbler

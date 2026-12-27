@@ -409,6 +409,16 @@ Future<void> main() async {
     }
     ui.closeBigPlayer();
     await _wait(600);
+    if (Platform.environment['BENCH_COVER'] case final clip?) {
+      ui.setSideCover(false);
+      await _load('playing in the side player', ui);
+      ui.setSideCover(true);
+      await _load('playing in the side player with a moving cover', ui);
+      stdout.writeln('SMOOTH side cover on screen: ${_find('moving-cover-$clip') != null}');
+      await ui.togglePlayPause();
+      await _load('playing paused with a moving side cover', ui);
+      ui.setSideCover(false);
+    }
   }
   final tabs = _find('right-tab-player') ?? _find('panel-tab-player');
   final last = _find('right-tab-lyrics') ?? _find('panel-tab-lyrics');

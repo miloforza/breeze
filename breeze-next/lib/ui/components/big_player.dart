@@ -6,7 +6,6 @@ import '../state/breeze_scope.dart';
 import '../state/phone_actions.dart';
 import '../state/ui_controller.dart';
 import '../theme/breeze_brand.dart';
-import '../theme/glass_surface.dart';
 import '../theme/tokens.dart';
 import 'context_menu.dart';
 import 'artwork_box.dart';
@@ -401,44 +400,10 @@ class BreezeBigPlayer extends StatelessWidget {
           ),
           child: SongMenuArea(track: track, child: BreezeArtworkBox(
           track: track,
-          moving: true,
+          moving: ui.movingCovers,
           sharp: true,
           borderRadius: 20,
           loadNetworkImage: loadNetworkImage,
-          overlay: Align(
-            alignment: Alignment.bottomCenter,
-            child: Padding(
-              padding: const EdgeInsets.only(bottom: 14),
-              child: GestureDetector(
-                key: const ValueKey('big-player-lyrics-pill'),
-                onTap: () => ui.setBigPlayerRegion(BigPlayerRegion.lyrics),
-                child: BreezeGlassSurface(
-                  borderRadius: BorderRadius.circular(999),
-                  appearance: ui.glassAppearance,
-                  themeMode: ui.themeMode,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 7,
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.lyrics_outlined, size: 16, color: palette.ink),
-                      const SizedBox(width: 6),
-                      Text(
-                        ui.wordsLabel,
-                        style: TextStyle(
-                          color: palette.ink,
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
         ),),
       ),
     ),

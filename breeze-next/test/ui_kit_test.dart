@@ -284,7 +284,6 @@ void main() {
     final requiredKeys = [
       'big-player-collapse',
       'big-player-cover-region',
-      'big-player-lyrics-pill',
       'big-player-like',
       'big-player-dislike',
       'big-player-status',
@@ -355,10 +354,10 @@ void main() {
     await _pumpAnim(tester, 100);
     expect(find.textContaining('AutoPlay'), findsWidgets);
 
-    // Switch back to Cover, then tap Lyrics pill -> lyrics render & delay adjusts
+    // Switch back to Cover, then to the Lyrics tab -> lyrics render & delay adjusts
     await tester.tap(find.byKey(const ValueKey('big-player-tool-queue')));
     await _pumpAnim(tester);
-    await tester.tap(find.byKey(const ValueKey('big-player-lyrics-pill')));
+    await tester.tap(find.byKey(const ValueKey('big-player-tab-lyrics')));
     await _pumpAnim(tester);
     expect(find.byKey(const ValueKey('big-player-lyrics-region')), findsOneWidget);
     expect(find.byKey(const ValueKey('big-player-pinned-controls')), findsOneWidget);

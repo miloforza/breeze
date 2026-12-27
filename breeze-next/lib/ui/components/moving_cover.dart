@@ -91,9 +91,7 @@ class _MovingCoverState extends State<MovingCover>
   Widget build(BuildContext context) {
     final ui = BreezeScope.of(context), view = ui.movingCoverView;
     final shown = TickerMode.valuesOf(context).enabled;
-    if (!ui.movingCovers ||
-        view == null ||
-        BreezeTokens.isReducedMotion(context)) {
+    if (view == null || BreezeTokens.isReducedMotion(context)) {
       _look(ui, null);
       return const SizedBox.shrink();
     }

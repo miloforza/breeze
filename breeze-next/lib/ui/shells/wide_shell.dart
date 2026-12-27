@@ -26,7 +26,6 @@ import '../state/breeze_scope.dart';
 import '../state/ui_controller.dart';
 import '../theme/glass_backdrop.dart';
 import '../theme/breeze_brand.dart';
-import '../theme/glass_surface.dart';
 import '../theme/tokens.dart';
 
 /// Desktop wide shell (`>= 840 px`):
@@ -534,7 +533,6 @@ class _DesktopRightPanel extends StatefulWidget {
 }
 
 class _DesktopRightPanelState extends State<_DesktopRightPanel> {
-  final GlassBackdrop _behindLyrics = GlassBackdrop();
   int _lastTabIndex = 0;
   int _slideDirection = 1;
 
@@ -635,50 +633,10 @@ class _DesktopRightPanelState extends State<_DesktopRightPanel> {
                               ),
                               child: BreezeArtworkBox(
                                 track: track,
-                                backdrop: _behindLyrics,
+                                // The big player covers it and has its own.
+                                moving: ui.sideCover && !ui.bigPlayerOpen,
                                 borderRadius: 18,
                                 loadNetworkImage: widget.loadNetworkImage,
-                                overlay: Align(
-                                  alignment: Alignment.bottomCenter,
-                                  child: Padding(
-                                    padding: const EdgeInsets.only(bottom: 10),
-                                    child: GestureDetector(
-                                      onTap: () =>
-                                          ui.setRightTab(RightPanelTab.lyrics),
-                                      child: BreezeGlassSurface(
-                                        borderRadius: BorderRadius.circular(
-                                          999,
-                                        ),
-                                        backdrop: _behindLyrics,
-                                        appearance: ui.glassAppearance,
-                                        themeMode: ui.themeMode,
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 12,
-                                          vertical: 5,
-                                        ),
-                                        child: Row(
-                                          mainAxisSize: MainAxisSize.min,
-                                          children: [
-                                            Icon(
-                                              Icons.lyrics_outlined,
-                                              size: 14,
-                                              color: palette.ink,
-                                            ),
-                                            const SizedBox(width: 5),
-                                            Text(
-                                              ui.wordsLabel,
-                                              style: TextStyle(
-                                                color: palette.ink,
-                                                fontSize: 12,
-                                                fontWeight: FontWeight.w600,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ),
                               ),
                             )),
                             const SizedBox(height: 14),
