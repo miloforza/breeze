@@ -6,6 +6,7 @@ import '../../src/smart_downloads.dart' show smartCaps;
 import '../components/context_menu.dart';
 import '../components/download_tap.dart';
 import '../components/glass_menu.dart';
+import '../components/artist_line.dart';
 import '../components/artwork_box.dart';
 import '../components/swipe_actions.dart';
 import '../i18n/i18n.dart';
@@ -232,10 +233,9 @@ class _BreezeOfflineScreenState extends State<BreezeOfflineScreen> {
             overflow: TextOverflow.ellipsis,
             style: TextStyle(color: palette.ink, fontWeight: FontWeight.w600),
           ),
-          subtitle: Text(
-            status,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
+          subtitle: ArtistLine(// While choosing songs, a click anywhere chooses.
+            track: selected == null ? track : null,
+            text: status,
             style: TextStyle(color: palette.inkMuted, fontSize: 12),
           ),
           trailing: selected != null

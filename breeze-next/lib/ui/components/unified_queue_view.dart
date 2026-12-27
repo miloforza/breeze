@@ -7,6 +7,7 @@ import '../state/breeze_scope.dart';
 import '../state/ui_controller.dart';
 import '../theme/breeze_brand.dart';
 import '../theme/tokens.dart';
+import 'artist_line.dart';
 import 'artwork_box.dart';
 
 /// Unified scrollable queue timeline (`History ↑ → Current Track → Continue Playing / ∞ AutoPlay`).
@@ -486,10 +487,8 @@ class _QueueTrackRow extends StatelessWidget {
                         fontWeight: FontWeight.w600,
                       ),
                     ),
-                    Text(
-                      queueSubtitle(BreezeScope.of(context), entry),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                    ArtistLine(track: entry.track,
+                      text: queueSubtitle(BreezeScope.of(context), entry),
                       style: TextStyle(color: palette.inkMuted, fontSize: 12),
                     ),
                   ],

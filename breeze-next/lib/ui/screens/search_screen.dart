@@ -7,6 +7,7 @@ import '../../src/catalog.dart' show CatalogEntity, EntityKind, animeGenre;
 import '../../src/models.dart';
 import '../../src/search.dart';
 import '../../src/youtube_extractor.dart';
+import '../components/artist_line.dart';
 import '../components/artwork_box.dart';
 import '../components/catalog_widgets.dart';
 import '../components/filter_chips.dart';
@@ -1027,15 +1028,13 @@ class _SearchResultRow extends StatelessWidget {
                       children: [
                         if (isExplicit(track)) _Explicit(palette: palette),
                         Flexible(
-                          child: Text(
-                            t(
+                          child: ArtistLine(track: track,
+                            text: t(
                               video
                                   ? 'Music video · {artist}'
                                   : 'Song · {artist}',
                               {'artist': track.artist},
                             ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               color: palette.inkMuted,
                               fontSize: 12,

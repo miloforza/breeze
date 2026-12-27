@@ -298,6 +298,50 @@ class Track {
   };
 }
 
+/// An artist's name within [Track.artist]. Without an [id], their page has to be
+/// looked up.
+typedef ArtistLink = ({int start, int end, String id, String name});
+
+/// The names in [Track.artist] that can lead to an artist's page. A name that
+/// the catalogue has no page for is left out, unless it has none at all: a song
+/// saved long ago, or from another app, can lack what it would say today.
+List<ArtistLink> artistLinks(Track track) {
+  final text = track.artist;
+  if (track.source != 'youtube' ||
+      track.kind != 'music' ||
+      const {'', 'youtube', 'youtube music', 'unknown'}.contains(
+        text.toLowerCase(),
+      )) {
+    return const [];
+  }
+  final artists = rows(track.catalog?['artists']);
+  final known = [for (final a in artists) if ('${a['id'] ?? ''}' != '') a];
+  if (known.isEmpty) {
+    // Whoever put a video up has a channel, not an artist's page.
+    if (artists.isNotEmpty && track.catalog?['evidence'] == 'catalog-video') {
+      return const [];
+    }
+    return [(start: 0, end: text.length, id: '', name: text)];
+  }
+  final links = <ArtistLink>[];
+  var at = 0;
+  for (final a in artists) {
+    final id = '${a['id'] ?? ''}', name = '${a['name'] ?? ''}';
+    final start = name.isEmpty ? -1 : text.indexOf(name, at);
+    if (start < 0) continue;
+    at = start + name.length;
+    if (id.isNotEmpty) links.add((start: start, end: at, id: id, name: name));
+  }
+  // The only artist, under a name that is written another way.
+  if (links.isEmpty && artists.length == 1) {
+    final only = artists.first;
+    return [
+      (start: 0, end: text.length, id: '${only['id']}', name: '${only['name']}'),
+    ];
+  }
+  return links;
+}
+
 enum Reaction { like, dislike }
 
 enum Scope { catalog, library }

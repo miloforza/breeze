@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../src/models.dart';
 import '../../src/catalog.dart';
 import '../components/context_menu.dart';
+import '../components/artist_line.dart';
 import '../components/artwork_box.dart';
 import '../components/catalog_widgets.dart';
 import '../components/editorial_cover.dart';
@@ -144,10 +145,7 @@ class _BreezeHomeScreenState extends State<BreezeHomeScreen> {
                                   fontWeight: FontWeight.w600,
                                 ),
                               ),
-                              Text(
-                                track.artist,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
+                              ArtistLine(track: track,
                                 style: TextStyle(
                                   color: palette.inkMuted,
                                   fontSize: 12,

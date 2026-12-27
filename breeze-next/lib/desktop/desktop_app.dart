@@ -479,6 +479,7 @@ class DesktopBreeze {
       ..onSuggest = ((query, token) => catalog.suggest(query, token: token))
       ..onRefreshHome = _refreshHome
       ..onOpenEntity = _openEntity
+      ..onFindArtist = ((track) => catalog.artistOf(track.id))
       ..onImportLink = _importLink
       ..onLibraryChanged = (library) {
         _librarySave?.cancel();

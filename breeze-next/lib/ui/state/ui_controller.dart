@@ -301,6 +301,7 @@ class BreezeUiController extends ChangeNotifier
   Future<void> Function(bool guestsCanControl)? onGuestControlChanged;
   Future<void> Function()? onRefreshHome;
   Future<void> Function(CatalogEntity entity)? onOpenEntity;
+  Future<CatalogEntity?> Function(Track track)? onFindArtist;
   Future<void> Function(String text)? onImportLink;
   Future<void> Function(Track track)? onRemoveDownload;
   Future<void> Function(Track track)? onPauseDownload;
@@ -2761,16 +2762,49 @@ class BreezeUiController extends ChangeNotifier
     ));
   }
 
-  void openTrackArtist(Track track) {
-    final artist = rows(track.catalog?['artists'])
-        .where((a) => '${a['id'] ?? ''}'.startsWith('UC'))
-        .firstOrNull;
-    if (artist == null) return;
-    openEntity(CatalogEntity(
-      '${artist['id']}',
-      '${artist['name'] ?? track.artist}',
-      kind: EntityKind.artist,
-    ));
+  /// Opens the page of the artist [id] of this song, or else of its first one.
+  /// An old copy of a song may not say who that is, so it is looked up.
+  Future<void> openTrackArtist(Track track, {String id = ''}) async {
+    final links = artistLinks(track);
+    final link =
+        links.where((a) => a.id == id && id.isNotEmpty).firstOrNull ??
+        links.firstOrNull;
+    if (link == null) return;
+    if (link.id.isNotEmpty) {
+      _openArtist(CatalogEntity(link.id, link.name, kind: EntityKind.artist));
+      return;
+    }
+    if (onFindArtist == null) return;
+    closeContextMenu();
+    final asked = ++_artistAsked, route = _route, depth = _details.length;
+    CatalogEntity? found;
+    try {
+      found = await onFindArtist!(track);
+    } catch (_) {}
+    // Something else was opened in the meantime.
+    if (asked != _artistAsked || route != _route || depth != _details.length) {
+      return;
+    }
+    if (found == null) {
+      showToast(i18n.t('Could not find this artist.'));
+    } else {
+      _openArtist(found);
+    }
+  }
+
+  int _artistAsked = 0;
+
+  void _openArtist(CatalogEntity artist) {
+    // Their page is already there, perhaps under the player.
+    if (_route == BreezeRoute.detail &&
+        _details.lastOrNull?.entity.id == artist.id) {
+      _activeSheet = null;
+      _contextMenuTrack = null;
+      _bigPlayerOpen = false;
+      notifyListeners();
+      return;
+    }
+    openEntity(artist);
   }
 
   Future<void> importLink(String text) async {
