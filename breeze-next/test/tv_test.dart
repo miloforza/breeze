@@ -33,7 +33,11 @@ class _Phone implements PhoneActions {
   @override
   Future<AppUpdate?> checkUpdate() async => update;
   @override
-  Future<void> startUpdate(AppUpdate u, {bool quiet = false}) async {
+  Future<void> startUpdate(
+    AppUpdate u, {
+    bool quiet = false,
+    UpdateNetwork network = UpdateNetwork.any,
+  }) async {
     log.add('update ${u.version}');
     updateStatus.value = UpdateStatus(
       UpdatePhase.downloading,
@@ -257,7 +261,7 @@ void main() {
   });
 
   testWidgets('a newer Breeze is offered in a panel, once', (tester) async {
-    Json? said;
+    Json? said = {'automatic': false};
     late PhoneUpdates updates;
     final (ui, phone) = await tv(
       tester,
@@ -315,9 +319,11 @@ void main() {
       ..openSettings.add('help');
     await tester.rest();
     await tester.reach('tv-settings-automatic-updates', down, most: 40);
-    expect(updates.automatic, isFalse);
+    expect(updates.wifi, isTrue);
     await tester.send(ok);
-    expect(updates.automatic, isTrue);
+    expect(updates.wifi, isFalse);
+    await tester.send(ok);
+    expect((updates.wifi, updates.mobile), (true, false));
     ui.setRoute(BreezeRoute.home);
     await tester.rest();
 

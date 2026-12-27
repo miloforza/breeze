@@ -36,6 +36,9 @@ class PhoneUpdates extends ChangeNotifier {
 
   /// Whether [_starting] is without having been asked.
   bool _quietly = false;
+
+  /// Whether the running quiet download has to start again.
+  bool _again = false;
   bool _looking = false, _starting = false, _failed = false, _closed = false;
   DateTime? _looked;
   Timer? _timer;
@@ -47,6 +50,8 @@ class PhoneUpdates extends ChangeNotifier {
       ? UpdatePhase.failed
       : _starting
       ? UpdatePhase.waiting
+      : _waitedLong
+      ? UpdatePhase.idle
       : phone.updateStatus.value.phase;
   double get progress => phone.updateStatus.value.progress;
 
@@ -58,21 +63,57 @@ class PhoneUpdates extends ChangeNotifier {
       running && (_starting ? _quietly : phone.updateStatus.value.quiet);
 
   /// Whether a new version is downloaded over Wi-Fi without asking, so that
-  /// only installing it is left. Off until the listener turns it on.
-  bool get automatic => remembered()?['automatic'] == true;
+  /// only installing it is left.
+  bool get wifi => remembered()?['automatic'] != false;
+  set wifi(bool on) => _choose(on, wifi, 'automatic');
 
-  set automatic(bool value) {
-    if (value == automatic) return;
-    if (value) {
-      // What was put off before is news again once it is downloaded.
-      remember(const {'automatic': true});
-      _refused = null;
-      unawaited(_found == null ? look() : _get());
-    } else {
-      remember({...?remembered()}..remove('automatic'));
+  /// The same over mobile data. Off until the listener turns it on.
+  bool get mobile => remembered()?['mobile'] == true;
+  set mobile(bool on) => _choose(on, mobile, 'mobile');
+
+  bool get automatic => wifi || mobile;
+
+  UpdateNetwork get _network => wifi && mobile
+      ? UpdateNetwork.any
+      : wifi
+      ? UpdateNetwork.wifi
+      : UpdateNetwork.mobile;
+
+  void _choose(bool on, bool before, String name) {
+    if (on == before) return;
+    // What was put off before is news again once it is downloaded.
+    remember({
+      ...(on ? _kept : {...?remembered()}),
+      name: on,
+    });
+    if (on) _refused = null;
+    if (!automatic) {
       if (_quiet) unawaited(cancel());
+    } else {
+      // A waiting download has to wait for something else now.
+      _again = _quiet;
+      unawaited(_found == null ? look() : _get());
     }
     _changed();
+  }
+
+  /// Everything but what "Later" left.
+  Json get _kept =>
+      {...?remembered()}
+        ..removeWhere((name, _) => name == 'version' || name == 'until');
+
+  /// After this long without the right connection, the listener is asked after
+  /// all: some never have Wi-Fi.
+  static const patience = Duration(days: 1);
+
+  bool get _waitedLong {
+    final said = remembered(), status = phone.updateStatus.value;
+    final since = said?['since'];
+    return status.waitsQuietly &&
+        _found?.version == status.version &&
+        said?['waits'] == status.version &&
+        since is int &&
+        now().millisecondsSinceEpoch - since >= patience.inMilliseconds;
   }
 
   /// What is on its way or waiting to be installed, else what was found.
@@ -151,25 +192,37 @@ class PhoneUpdates extends ChangeNotifier {
   /// was never installed. When that fails, the update is offered as if it had
   /// not been tried.
   Future<void> _get() async {
+    if (_starting) return;
     final found = _found, status = phone.updateStatus.value;
+    final again = _again && status.quiet && status.running;
+    _again = false;
     if (!automatic ||
         found == null ||
         found.version == _refused ||
-        _starting ||
         running && !_quiet ||
-        (status.running || status.phase == UpdatePhase.ready) &&
+        !again &&
+            (status.running || status.phase == UpdatePhase.ready) &&
             status.version == found.version) {
       return;
+    }
+    if (remembered()?['waits'] != found.version) {
+      remember({
+        ...?remembered(),
+        'waits': found.version,
+        'since': now().millisecondsSinceEpoch,
+      });
     }
     _failed = false;
     _starting = _quietly = true;
     _changed();
     try {
-      await phone.startUpdate(found, quiet: true);
+      await phone.startUpdate(found, quiet: true, network: _network);
     } catch (_) {
       _refused = found.version;
     }
     _starting = false;
+    // Another switch was turned meanwhile.
+    if (_again && automatic) return _get();
     _changed();
   }
 
@@ -177,7 +230,7 @@ class PhoneUpdates extends ChangeNotifier {
   Future<void> update() async {
     final ready = phase == UpdatePhase.ready, found = _found;
     if (running && !_quiet || !ready && found == null) return;
-    remember({if (automatic) 'automatic': true});
+    remember(_kept);
     _failed = _quietly = false;
     // Until Android tells how it goes.
     _starting = !ready;
@@ -202,7 +255,7 @@ class PhoneUpdates extends ChangeNotifier {
 
   void later() {
     remember({
-      if (automatic) 'automatic': true,
+      ..._kept,
       'version': version,
       'until': now().add(const Duration(days: 7)).millisecondsSinceEpoch,
     });

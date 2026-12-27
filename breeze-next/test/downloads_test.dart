@@ -128,7 +128,9 @@ class _Rig {
   /// Waits until the queue has stayed idle for a while.
   Future<void> settle() async {
     var idle = 0;
-    for (var i = 0; i < 600 && idle < 12; i++) {
+    // A busy build machine can stand still for seconds.
+    final waited = Stopwatch()..start();
+    while (idle < 12 && waited.elapsed < const Duration(seconds: 25)) {
       await Future<void>.delayed(const Duration(milliseconds: 5));
       final working = manager.busy && block == DownloadBlock.none;
       idle = working ? 0 : idle + 1;

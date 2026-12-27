@@ -10,8 +10,9 @@ import '../components/region_options.dart';
 import '../components/scrobble_sheet.dart' show scrobbleStatus;
 import '../components/update_notice.dart'
     show
-        automaticPhoneUpdatesDetail,
+        automaticTvUpdatesDetail,
         automaticUpdatesDetail,
+        quietWaitText,
         updateAction,
         updateText;
 import '../components/whats_new.dart' show openWebsite, supportBreeze;
@@ -581,9 +582,9 @@ class _TvSettingsState extends State<TvSettings> {
                   'automatic-updates',
                   Icons.downloading_rounded,
                   'Automatic updates',
-                  updates.automatic,
-                  (on) => updates.automatic = on,
-                  automaticPhoneUpdatesDetail,
+                  updates.wifi,
+                  (on) => updates.wifi = on,
+                  automaticTvUpdatesDetail,
                 ),
               ),
             TvTile(
@@ -694,12 +695,14 @@ class _TvSettingsState extends State<TvSettings> {
     final (title, note, run) = switch (status.phase) {
       UpdatePhase.waiting when status.quiet && update != null => (
         t('Download update'),
-        t('Waiting for Wi-Fi'),
+        quietWaitText(BreezeScope.of(context).phoneUpdates),
         () => phone.startUpdate(update),
       ),
       UpdatePhase.waiting => (
         t('Cancel'),
-        t(status.quiet ? 'Waiting for Wi-Fi' : 'Waiting for a connection…'),
+        status.quiet
+            ? quietWaitText(BreezeScope.of(context).phoneUpdates)
+            : t('Waiting for a connection…'),
         phone.cancelUpdate,
       ),
       UpdatePhase.downloading => (

@@ -17,6 +17,9 @@ class AppUpdate {
 
 enum UpdatePhase { idle, waiting, downloading, ready, damaged, failed }
 
+/// What an update may be downloaded over without asking. A cable is `wifi`.
+enum UpdateNetwork { any, wifi, mobile }
+
 /// The update Android is downloading or has finished, with Breeze open or not.
 class UpdateStatus {
   final UpdatePhase phase;
@@ -35,8 +38,8 @@ class UpdateStatus {
   bool get running =>
       phase == UpdatePhase.waiting || phase == UpdatePhase.downloading;
 
-  /// Until there is Wi-Fi; it can still be downloaded by hand.
-  bool get waitsForWifi => quiet && phase == UpdatePhase.waiting;
+  /// Until there is the right connection; it can still be downloaded by hand.
+  bool get waitsQuietly => quiet && phase == UpdatePhase.waiting;
 
   factory UpdateStatus.fromJson(Json j) => UpdateStatus(
     UpdatePhase.values.asNameMap()[j['phase']] ?? UpdatePhase.idle,
@@ -92,9 +95,13 @@ abstract interface class PhoneActions {
 
   /// Downloads in the background, then opens Android's installer, or leaves a
   /// notification that does when Breeze is not on screen. A [quiet] download
-  /// waits for Wi-Fi and never opens the installer by itself; when it fails,
+  /// waits for its [network] and never opens the installer by itself; when it fails,
   /// the status goes back to idle.
-  Future<void> startUpdate(AppUpdate update, {bool quiet = false});
+  Future<void> startUpdate(
+    AppUpdate update, {
+    bool quiet = false,
+    UpdateNetwork network = UpdateNetwork.any,
+  });
   Future<void> cancelUpdate();
   Future<void> installUpdate();
 

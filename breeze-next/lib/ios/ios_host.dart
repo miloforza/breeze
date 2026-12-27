@@ -384,7 +384,11 @@ class IosHost implements BreezeHost, ApplePhone {
     const UpdateStatus(),
   );
   @override
-  Future<void> startUpdate(AppUpdate update, {bool quiet = false}) async {}
+  Future<void> startUpdate(
+    AppUpdate update, {
+    bool quiet = false,
+    UpdateNetwork network = UpdateNetwork.any,
+  }) async {}
   @override
   Future<void> cancelUpdate() async {}
   @override

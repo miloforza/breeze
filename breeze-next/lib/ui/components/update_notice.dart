@@ -79,8 +79,13 @@ String? updateText(ComputerUpdates updates) {
 const automaticUpdatesDetail =
     'Downloads new versions in the background, then you restart when you like. Off: Breeze asks before downloading.';
 
-const automaticPhoneUpdatesDetail =
-    'Downloads new versions over Wi-Fi in the background, then you install when you like. Off: Breeze asks before downloading.';
+const automaticTvUpdatesDetail =
+    'Downloads new versions in the background, then you install when you like. Off: Breeze asks before downloading.';
+
+/// What a quiet download waits for.
+String quietWaitText(PhoneUpdates? updates) => t(
+  updates?.mobile ?? false ? 'Waiting for a connection…' : 'Waiting for Wi-Fi',
+);
 
 /// The same for Android, which downloads and installs updates its own way.
 String phoneUpdateText(PhoneUpdates updates) {
