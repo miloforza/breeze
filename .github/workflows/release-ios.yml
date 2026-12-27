@@ -1,12 +1,10 @@
 name: Breeze iPhone build
 
 # Makes the unsigned IPA that people install with AltStore or SideStore. No
-# Apple account, team or key is involved. Once a version is out for Android, this
-# adds its IPA to the same release and offers it in altstore-source.json.
+# Apple account, team or key is involved. Once a version is out for Android,
+# release-apk.yml starts this with its tag, which adds the IPA to the same release
+# and offers it in altstore-source.json.
 on:
-  workflow_run:
-    workflows: ['Breeze Android release']
-    types: [completed]
   push:
     branches: [github-ios-build]
   workflow_dispatch:
@@ -28,22 +26,17 @@ permissions: {}
 
 env:
   # Empty unless this run publishes.
-  TAG: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_branch || inputs.tag }}
+  TAG: ${{ inputs.tag }}
 
 concurrency:
-  group: breeze-ios-${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_branch || inputs.tag || github.run_id }}
+  group: breeze-ios-${{ inputs.tag || github.run_id }}
   cancel-in-progress: false
 
 jobs:
   build:
     name: ${{ matrix.part }}
-    # That workflow also checks pull requests and branches, which release nothing.
-    if: >-
-      (github.event_name != 'workflow_run' && inputs.run == '') ||
-      (github.event.workflow_run.conclusion == 'success' &&
-       github.event.workflow_run.event != 'pull_request' &&
-       github.event.workflow_run.head_repository.full_name == github.repository &&
-       startsWith(github.event.workflow_run.head_branch, 'v'))
+    # With an earlier run there is nothing to build.
+    if: inputs.run == ''
     # The Apple silicon ones can take longer than GitHub is ready to wait for.
     runs-on: macos-26-intel
     timeout-minutes: 60
@@ -148,7 +141,7 @@ jobs:
     # Without a tag there is nothing to publish. An earlier run is checked below.
     if: >-
       !cancelled() &&
-      (needs.build.result == 'success' && (github.event_name == 'workflow_run' || inputs.tag != '') ||
+      (needs.build.result == 'success' && inputs.tag != '' ||
        needs.build.result == 'skipped' && inputs.run != '' && inputs.tag != '')
     runs-on: ubuntu-24.04
     permissions:
