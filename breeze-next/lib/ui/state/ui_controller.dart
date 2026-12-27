@@ -831,14 +831,28 @@ class BreezeUiController extends ChangeNotifier
     if (src != null && src.bitrate > 0) {
       return '${_qualityName(player.quality)} · ${src.bitrate} kbps';
     }
-    final kbps = switch (player.quality) {
-      Quality.low => 64,
-      Quality.medium => 96,
-      Quality.high => 160,
-      Quality.ultra => 256,
-    };
-    return '${_qualityName(player.quality)} · $kbps kbps';
+    return '${_qualityName(player.quality)} · $_expectedKbps kbps';
   }
+
+  /// [qualityLabel] as short as it gets, such as `160k`. Null when there is
+  /// nothing to say: no song, a station that does not tell, or another device.
+  String? get qualityTag {
+    if (_remote != null || currentTrack == null) return null;
+    final kbps = isLive
+        ? integer(currentTrack!.radio?['bitrate'])
+        : switch (playback.source?.bitrate) {
+            final rate? when rate > 0 => rate,
+            _ => _expectedKbps,
+          };
+    return kbps > 0 ? '${kbps}k' : null;
+  }
+
+  int get _expectedKbps => switch (player.quality) {
+    Quality.low => 64,
+    Quality.medium => 96,
+    Quality.high => 160,
+    Quality.ultra => 256,
+  };
 
   static String _qualityName(Quality q) => switch (q) {
     Quality.low => i18n.t('Low'),

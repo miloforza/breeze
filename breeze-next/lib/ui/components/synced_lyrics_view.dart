@@ -183,6 +183,7 @@ class _SyncedLyricsViewState extends State<SyncedLyricsView> {
 
   Widget _toolbar(BreezeUiController ui, BreezePalette palette, Lyrics lyrics) {
     final synced = lyrics.lines.isNotEmpty;
+    final target = widget.compact ? 44.0 : 36.0;
     Widget tool(
       String id,
       IconData icon,
@@ -194,10 +195,22 @@ class _SyncedLyricsViewState extends State<SyncedLyricsView> {
       child: IconButton(
         key: ValueKey('lyrics-$id'),
         onPressed: onTap,
-        icon: Icon(icon, size: 18, color: on ? palette.accent : palette.ink),
+        icon: Icon(icon, size: 18),
         tooltip: t(label),
         padding: EdgeInsets.zero,
-        constraints: const BoxConstraints(minWidth: 34, minHeight: 32),
+        constraints: BoxConstraints(minWidth: target, minHeight: target),
+        // Just the icon, whatever is done to it. The keyboard's place shows in
+        // its colour.
+        style: ButtonStyle(
+          backgroundColor: const WidgetStatePropertyAll(Colors.transparent),
+          overlayColor: const WidgetStatePropertyAll(Colors.transparent),
+          foregroundColor: WidgetStateProperty.resolveWith(
+            (s) => on || s.contains(WidgetState.focused)
+                ? palette.accent
+                : palette.ink,
+          ),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        ),
       ),
     );
     return Padding(
@@ -371,18 +384,19 @@ class _SyncedLyricsViewState extends State<SyncedLyricsView> {
     final side = line.duet ? Alignment.centerRight : Alignment.centerLeft;
     final align = line.duet ? TextAlign.right : TextAlign.left;
     final (reading, meaning) = _extras(ui, i, line);
+    final light = palette.brightness == Brightness.light;
     final dim = isResult
         ? 0.88
         : i < activeIndex
-        ? 0.38
-        : 0.56;
+        ? (light ? 0.60 : 0.50)
+        : (light ? 0.76 : 0.70);
     Widget words(LyricLine line) => isActive && line.words.isNotEmpty
         ? _TimedWords(
             ui: ui,
             lyrics: lyrics,
             line: line,
             sung: palette.ink,
-            ahead: palette.ink.withValues(alpha: 0.42),
+            ahead: palette.ink.withValues(alpha: 0.54),
             align: align,
           )
         : Text(line.text.trim().isEmpty ? '♪' : line.text, textAlign: align);
@@ -484,7 +498,7 @@ class _SyncedLyricsViewState extends State<SyncedLyricsView> {
                             line: line,
                             reading: reading,
                             sung: palette.ink.withValues(alpha: 0.9),
-                            ahead: palette.ink.withValues(alpha: 0.38),
+                            ahead: palette.ink.withValues(alpha: 0.50),
                             align: align,
                           ),
                         ),

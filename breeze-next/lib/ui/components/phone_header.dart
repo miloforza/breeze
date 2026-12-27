@@ -63,16 +63,6 @@ class BreezePhoneHeader extends StatelessWidget {
                 ),
               ),
             const Spacer(),
-            IconButton(
-              key: const ValueKey('home-together-btn'),
-              onPressed: () => ui.openSheet(BreezeSheetType.together),
-              icon: Icon(
-                Icons.groups_2_outlined,
-                color: ui.togetherActive ? palette.accent : palette.ink,
-              ),
-              tooltip: t('Breeze Together'),
-            ),
-            const SizedBox(width: 4),
             Semantics(
               button: true,
               label: t('Profile'),

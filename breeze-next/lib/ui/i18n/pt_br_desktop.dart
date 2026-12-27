@@ -5,6 +5,7 @@ const Map<String, String> desktopPortuguese = {
   // ---- Player, transport & playback status ----
   'Now Playing': 'Tocando agora',
   'Player': 'Player',
+  'Cover': 'Capa',
   'Nothing playing': 'Nada tocando',
   'Pick a song to start': 'Escolha uma música para começar',
   'Like': 'Curtir',
@@ -215,7 +216,7 @@ const Map<String, String> desktopPortuguese = {
   // ---- Profile footer & sheet ----
   'Profile': 'Perfil',
   'Local profile': 'Perfil local',
-  'Sign in or customize': 'Entrar ou personalizar',
+  'Sign in · Sync': 'Entrar · Sincronizar',
   'Choose photo': 'Escolher foto',
   'Change photo': 'Trocar foto',
   'Remove': 'Remover',

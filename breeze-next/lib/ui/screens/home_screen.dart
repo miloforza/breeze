@@ -6,14 +6,12 @@ import '../components/context_menu.dart';
 import '../components/artwork_box.dart';
 import '../components/catalog_widgets.dart';
 import '../components/editorial_cover.dart';
-import '../components/glass_menu.dart';
 import '../components/phone_header.dart';
 import '../i18n/genre_names.dart';
 import '../i18n/i18n.dart';
 import '../state/breeze_scope.dart';
-import '../theme/tokens.dart';
 
-/// Editorial Home screen preserving Breeze's Quick Picks + Breeze Together
+/// Editorial Home screen preserving Breeze's Quick Picks
 /// header while upgrading horizontal rows to independent peek carousels and
 /// clean borderless artwork.
 class BreezeHomeScreen extends StatefulWidget {
@@ -86,29 +84,7 @@ class _BreezeHomeScreenState extends State<BreezeHomeScreen> {
         if (!wide) ...[
           BreezePhoneHeader(loadNetworkImage: loadNetworkImage),
         ] else ...[
-          Row(
-            children: [
-              Text(
-                t('Home'),
-                style: Theme.of(context).textTheme.headlineMedium,
-              ),
-              const Spacer(),
-              BreezeGlassMenu<GlassAppearance>(
-                key: const ValueKey('home-glass-style'),
-                label: t('Glass style'),
-                options: [
-                  for (final (value, label) in const [
-                    (GlassAppearance.clearGlass, 'Clear Glass'),
-                    (GlassAppearance.frosted, 'Frosted'),
-                    (GlassAppearance.solidOled, 'Solid OLED'),
-                  ])
-                    (value: value, label: t(label), id: 'home-glass-$label'),
-                ],
-                selected: ui.glassAppearance,
-                onSelected: ui.setGlassAppearance,
-              ),
-            ],
-          ),
+          Text(t('Home'), style: Theme.of(context).textTheme.headlineMedium),
           const SizedBox(height: 14),
         ],
         if (quickPicks.isEmpty && (ui.homeLoading || ui.homeError != null))

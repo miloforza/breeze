@@ -93,7 +93,7 @@ class _OutputButtonState extends State<OutputButton> {
     unawaited(_draw(look));
     final png = _drawn[look.symbols.join(' ')];
     final name = t(output.name);
-    return _Output(
+    return PlayerToolButton(
       key: const ValueKey('big-player-output'),
       label: '${t('Audio output')}: $name',
       name: name,
@@ -121,7 +121,7 @@ class PlayOnButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = ui.palette, remote = ui.remote;
     final color = remote == null ? palette.ink : palette.accent;
-    return _Output(
+    return PlayerToolButton(
       key: const ValueKey('big-player-playon'),
       label: t('Play On · Audio Output'),
       name: remote?.deviceName ?? t('Play on'),
@@ -132,16 +132,23 @@ class PlayOnButton extends StatelessWidget {
   }
 }
 
-class _Output extends StatelessWidget {
-  final String label, name;
+/// One of the player's tools at the bottom: an icon with its name below. All of
+/// them are built alike, so icons and names line up.
+class PlayerToolButton extends StatelessWidget {
+  /// For screen readers, where [name] says too little.
+  final String label;
+  final String name;
   final Widget icon;
+  final bool active;
   final BreezePalette palette;
   final VoidCallback onTap;
-  const _Output({
+
+  const PlayerToolButton({
     super.key,
     required this.label,
     required this.name,
     required this.icon,
+    this.active = false,
     required this.palette,
     required this.onTap,
   });
@@ -149,29 +156,43 @@ class _Output extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Semantics(
     button: true,
+    selected: active,
     label: label,
     excludeSemantics: true,
+    onTap: onTap,
     child: InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(14),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(14, 10, 14, 5),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            SizedBox(height: 24, child: Center(widthFactor: 1, child: icon)),
-            const SizedBox(height: 4),
-            Text(
-              name,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                color: palette.inkMuted,
-                fontSize: 11.5,
-                fontWeight: FontWeight.w600,
-              ),
+      child: Ink(
+        decoration: BoxDecoration(
+          color: active ? palette.accent.withValues(alpha: 0.22) : null,
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: 52, minHeight: 48),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(8, 8, 8, 6),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                SizedBox(
+                  height: 24,
+                  child: Center(widthFactor: 1, child: icon),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: active ? palette.accent : palette.inkMuted,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     ),

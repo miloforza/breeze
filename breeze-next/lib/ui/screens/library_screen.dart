@@ -17,7 +17,8 @@ import '../components/glass_menu.dart';
 import 'offline_screen.dart';
 
 /// Upgraded Apple Music-inspired Library screen:
-/// - Hairline category rows (`Playlists`, `Artists`, `Albums`, `Songs`, `Downloaded`).
+/// - Hairline category rows (`Playlists`, `Artists`, `Albums`, `Songs`, `Downloaded`),
+///   or cards with their counts in a wide window.
 /// - `Recently Added` editorial cover grid.
 /// - Cover-first Albums grid and circular-avatar Artists list with A–Z jump rail.
 class BreezeLibraryScreen extends StatefulWidget {
@@ -85,17 +86,71 @@ class _BreezeLibraryScreenState extends State<BreezeLibraryScreen> {
       );
     }
 
-    final categories = <(LibrarySubView, IconData, String)>[
-      (LibrarySubView.playlists, Icons.playlist_play_rounded, t('Playlists')),
-      (LibrarySubView.liked, Icons.favorite_border_rounded, t('Liked songs')),
-      (
-        LibrarySubView.downloaded,
-        Icons.download_done_rounded,
-        t('Available offline'),
-      ),
-      (LibrarySubView.artists, Icons.mic_none_rounded, t('Artists')),
-      (LibrarySubView.albums, Icons.album_outlined, t('Albums')),
-      (LibrarySubView.songs, Icons.music_note_rounded, t('Songs')),
+    final artists = {for (final t in tracks) t.artist};
+    // Each count is that of the page it opens. Replay has nothing to count.
+    final categories = <(String, IconData, String, int?, VoidCallback)>[
+      for (final (view, icon, label, count) in [
+        (
+          LibrarySubView.playlists,
+          Icons.playlist_play_rounded,
+          t('Playlists'),
+          ui.library.playlists.length,
+        ),
+        (
+          LibrarySubView.liked,
+          Icons.favorite_border_rounded,
+          t('Liked songs'),
+          ui.likedTracks.length,
+        ),
+        (
+          LibrarySubView.downloaded,
+          Icons.download_done_rounded,
+          t('Available offline'),
+          ui.offlineTracks.length,
+        ),
+        (
+          LibrarySubView.artists,
+          Icons.mic_none_rounded,
+          t('Artists'),
+          artists.length,
+        ),
+        (
+          LibrarySubView.albums,
+          Icons.album_outlined,
+          t('Albums'),
+          tracks.length,
+        ),
+        (
+          LibrarySubView.songs,
+          Icons.music_note_rounded,
+          t('Songs'),
+          tracks.length,
+        ),
+      ])
+        (
+          'library-cat-${view.name}',
+          icon,
+          label,
+          count,
+          () => ui.setLibrarySubView(view),
+        ),
+      for (final (route, icon, label, count) in [
+        (BreezeRoute.replay, Icons.auto_awesome_rounded, t('Replay'), null),
+        (
+          BreezeRoute.releases,
+          Icons.new_releases_outlined,
+          t('Release Radar'),
+          // Empty also while it has not looked yet.
+          ui.releases.isEmpty ? null : ui.releases.length,
+        ),
+      ])
+        (
+          'library-open-${route.name}',
+          icon,
+          label,
+          count,
+          () => ui.setRoute(route),
+        ),
     ];
 
     return ListView(
@@ -109,33 +164,26 @@ class _BreezeLibraryScreenState extends State<BreezeLibraryScreen> {
       children: [
         Text(t('Library'), style: Theme.of(context).textTheme.headlineMedium),
         const SizedBox(height: 12),
-        for (final (view, icon, label) in categories) ...[
-          _category(
-            palette,
-            ValueKey('library-cat-${view.name}'),
-            icon,
-            label,
-            () => ui.setLibrarySubView(view),
-          ),
-          Divider(color: palette.hairline, height: 1),
-        ],
-        for (final (route, icon, label) in [
-          (BreezeRoute.replay, Icons.auto_awesome_rounded, t('Replay')),
-          (
-            BreezeRoute.releases,
-            Icons.new_releases_outlined,
-            t('Release Radar'),
-          ),
-        ]) ...[
-          _category(
-            palette,
-            ValueKey('library-open-${route.name}'),
-            icon,
-            label,
-            () => ui.setRoute(route),
-          ),
-          Divider(color: palette.hairline, height: 1),
-        ],
+        if (widget.wide)
+          GridView.builder(
+            key: const ValueKey('library-categories-grid'),
+            padding: EdgeInsets.zero,
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            itemCount: categories.length,
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 2,
+              mainAxisSpacing: 8,
+              crossAxisSpacing: 10,
+              mainAxisExtent: 48,
+            ),
+            itemBuilder: (context, i) => _categoryCard(palette, categories[i]),
+          )
+        else
+          for (final (id, icon, label, _, onTap) in categories) ...[
+            _category(palette, ValueKey(id), icon, label, onTap),
+            Divider(color: palette.hairline, height: 1),
+          ],
         const SizedBox(height: 22),
         Text(
           t('Recently Added'),
@@ -156,28 +204,35 @@ class _BreezeLibraryScreenState extends State<BreezeLibraryScreen> {
             ),
           )
         else
-          GridView.builder(
-            key: const ValueKey('library-recently-added-grid'),
-            padding: EdgeInsets.zero,
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            itemCount: tracks.length,
-            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: widget.wide ? 4 : 2,
-              mainAxisSpacing: 16,
-              crossAxisSpacing: 14,
-              childAspectRatio: 0.78,
-            ),
-            itemBuilder: (context, i) => EditorialCoverCard(
-              track: tracks[i],
-              contextTracks: tracks,
-              desktopHover: widget.wide,
-              loadNetworkImage: widget.loadNetworkImage,
-            ),
-          ),
+          _coverGrid(tracks, key: const ValueKey('library-recently-added-grid')),
       ],
     );
   }
+
+  Widget _coverGrid(List<Track> tracks, {Key? key}) => LayoutBuilder(
+    builder: (context, box) => GridView.builder(
+      key: key,
+      padding: EdgeInsets.zero,
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      itemCount: tracks.length,
+      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+        // Narrower than 156, a cover leaves too little room for its two lines.
+        crossAxisCount: widget.wide
+            ? ((box.maxWidth + 14) / (156 + 14)).floor().clamp(2, 4)
+            : 2,
+        mainAxisSpacing: 16,
+        crossAxisSpacing: 14,
+        childAspectRatio: 0.78,
+      ),
+      itemBuilder: (context, i) => EditorialCoverCard(
+        track: tracks[i],
+        contextTracks: tracks,
+        desktopHover: widget.wide,
+        loadNetworkImage: widget.loadNetworkImage,
+      ),
+    ),
+  );
 
   Widget _category(
     BreezePalette palette,
@@ -209,6 +264,64 @@ class _BreezeLibraryScreenState extends State<BreezeLibraryScreen> {
       ),
     ),
   );
+
+  Widget _categoryCard(
+    BreezePalette palette,
+    (String, IconData, String, int?, VoidCallback) category,
+  ) {
+    final (id, icon, label, count, onTap) = category;
+    return Material(
+      color: palette.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(color: palette.hairline),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        key: ValueKey(id),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          child: Row(
+            children: [
+              Icon(icon, size: 20, color: palette.accent),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: palette.ink,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              if (count == null)
+                Icon(
+                  Icons.chevron_right_rounded,
+                  size: 18,
+                  color: palette.inkMuted,
+                )
+              else
+                Text(
+                  '$count',
+                  key: ValueKey('$id-count'),
+                  style: TextStyle(
+                    color: palette.inkMuted,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 
   Widget _buildSubHeader(
     BuildContext context,
@@ -256,24 +369,7 @@ class _BreezeLibraryScreenState extends State<BreezeLibraryScreen> {
       children: [
         _buildSubHeader(context, ui, palette, 'Albums'),
         const SizedBox(height: 12),
-        GridView.builder(
-          padding: EdgeInsets.zero,
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          itemCount: tracks.length,
-          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: widget.wide ? 4 : 2,
-            mainAxisSpacing: 16,
-            crossAxisSpacing: 14,
-            childAspectRatio: 0.78,
-          ),
-          itemBuilder: (context, i) => EditorialCoverCard(
-            track: tracks[i],
-            contextTracks: tracks,
-            desktopHover: widget.wide,
-            loadNetworkImage: widget.loadNetworkImage,
-          ),
-        ),
+        _coverGrid(tracks),
       ],
     );
   }
