@@ -102,7 +102,7 @@ void main() {
     // By its real name: a Mac's temporary folder is a link.
     final made = await Directory.systemTemp.createTemp('breeze-updates');
     dir = Directory(await made.resolveSymbolicLinks());
-    remembered = null;
+    remembered = {'automatic': false};
     playing = false;
     quits = 0;
     launched.clear();
@@ -354,6 +354,104 @@ void main() {
     expect(updates.phase, ComputerUpdatePhase.ready);
   });
 
+  group('automatic updates', () {
+    setUp(() {
+      remembered = null;
+      github.add('0.8.2', every('0.8.2'));
+    });
+
+    test('download quietly and wait for the restart', () async {
+      final updates = updater(Installed.windowsSetup);
+      final seen = <(ComputerUpdatePhase, bool)>{};
+      updates.addListener(() => seen.add((updates.phase, updates.noticed)));
+      expect(updates.automatic, isTrue);
+      await updates.check();
+      expect(seen, {
+        (ComputerUpdatePhase.checking, false),
+        (ComputerUpdatePhase.downloading, false),
+        (ComputerUpdatePhase.ready, true),
+      });
+      // Nothing was playing, and still Breeze stays open.
+      expect(launched, isEmpty);
+      expect(quits, 0);
+      await updates.restart();
+      expect(launched, hasLength(1));
+      expect(quits, 1);
+    });
+
+    test('do not download a second time after a normal restart', () async {
+      await updater(Installed.windowsSetup).check();
+      github.asked.clear();
+      final next = updater(Installed.windowsSetup);
+      await next.check();
+      expect(next.phase, ComputerUpdatePhase.ready);
+      expect(github.asked.where((url) => url.endsWith('.exe')), isEmpty);
+    });
+
+    test('turned off, nothing downloads until asked, also later', () async {
+      updater(Installed.windowsSetup).automatic = false;
+      final updates = updater(Installed.windowsSetup);
+      expect(updates.automatic, isFalse);
+      await updates.check();
+      expect(updates.phase, ComputerUpdatePhase.available);
+      expect(updates.noticed, isTrue);
+      expect(github.asked, hasLength(1));
+      updates.later();
+      expect(updates.automatic, isFalse);
+
+      updates.automatic = true;
+      expect(updates.phase, ComputerUpdatePhase.downloading);
+      updates.automatic = false;
+      while (updates.phase == ComputerUpdatePhase.downloading) {
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+      }
+      expect(updates.phase, ComputerUpdatePhase.available);
+    });
+
+    test('cancelled, the same version is only offered', () async {
+      final updates = updater(Installed.windowsSetup);
+      void stop() {
+        if (updates.phase == ComputerUpdatePhase.downloading) updates.cancel();
+      }
+
+      updates.addListener(stop);
+      await updates.check();
+      updates.removeListener(stop);
+      expect(updates.phase, ComputerUpdatePhase.available);
+      await updates.check();
+      expect(updates.phase, ComputerUpdatePhase.available);
+      github.add('0.8.3', every('0.8.3'));
+      await updates.check();
+      expect(updates.phase, ComputerUpdatePhase.ready);
+      expect(updates.version, '0.8.3');
+    });
+
+    test('that fail leave the update on offer', () async {
+      github.files.removeWhere((url, _) => url.endsWith('.exe'));
+      final updates = updater(Installed.windowsSetup);
+      await updates.check();
+      expect(updates.phase, ComputerUpdatePhase.available);
+      expect(updates.noticed, isTrue);
+    });
+
+    test('ask for the password only at the restart', () async {
+      system = {...package};
+      final updates = updater(Installed.deb);
+      await updates.check();
+      expect(updates.phase, ComputerUpdatePhase.ready);
+      expect(ran, isEmpty);
+      await updates.restart();
+      expect(ran, hasLength(1));
+    });
+
+    test('never download what Breeze cannot install', () async {
+      final updates = updater(Installed.windowsZip);
+      await updates.check();
+      expect(updates.phase, ComputerUpdatePhase.available);
+      expect(github.asked, hasLength(1));
+    });
+  });
+
   group('an AppImage', () {
     late File image;
     late Map<String, String> env;
@@ -487,7 +585,7 @@ void main() {
     expect(find.text('Downloading update… 40%'), findsOneWidget);
     updates.set(ComputerUpdatePhase.ready);
     await tester.pump();
-    await tester.tap(find.text('Restart Breeze'));
+    await tester.tap(find.text('Restart to update'));
     expect(updates.calls, ['update', 'restart']);
 
     await tester.tap(find.byKey(const ValueKey('update-later')));
@@ -516,6 +614,13 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     expect(find.byKey(const ValueKey('settings-update')), findsOneWidget);
     expect(find.text('Breeze 0.8.2 is available.'), findsOneWidget);
+    final auto = find.byKey(const ValueKey('settings-automatic-updates'));
+    await tester.ensureVisible(auto);
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(auto);
+    await tester.pump();
+    expect(updates.automatic, isFalse);
+    expect(tester.widget<SwitchListTile>(auto).value, isFalse);
     await tester.pumpWidget(const SizedBox());
     ui.dispose();
     await tester.pump(const Duration(seconds: 1));
@@ -538,6 +643,15 @@ class _Fake extends ComputerUpdates {
   double get progress => 0.4;
   @override
   bool get installsItself => true;
+  bool _automatic = true;
+  @override
+  bool get automatic => _automatic;
+  @override
+  set automatic(bool value) {
+    _automatic = value;
+    notifyListeners();
+  }
+
   @override
   bool get reopens => true;
   @override

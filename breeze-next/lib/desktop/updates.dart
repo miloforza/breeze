@@ -57,8 +57,9 @@ enum Installed {
 
 typedef _Release = ({String version, String url, String sums, int bytes});
 
-/// Looks for a newer `desktop-v*` release on GitHub, downloads it when asked,
-/// checks it against the release's own SHA-256 list and puts it in place.
+/// Looks for a newer `desktop-v*` release on GitHub, downloads it by itself or
+/// when asked, checks it against the release's own SHA-256 list and puts it in
+/// place.
 class DesktopUpdates extends ComputerUpdates {
   static const repository = 'miloforza/breeze';
   static final _tag = RegExp(r'^desktop-v(\d+\.\d+\.\d+)$');
@@ -74,7 +75,8 @@ class DesktopUpdates extends ComputerUpdates {
   final Future<bool> Function(String url) open;
   final Map<String, String> environment;
 
-  /// "Later" keeps the notice away for a week, also after a restart.
+  /// "Later" keeps the notice away for a week, also after a restart. Whether
+  /// updates are automatic is kept in the same place.
   final Json? Function() remembered;
   final void Function(Json value) remember;
   final DateTime Function() now;
@@ -178,6 +180,30 @@ class DesktopUpdates extends ComputerUpdates {
   };
   bool _hidden = false;
 
+  /// Cancelled, or refused by the system: not downloaded again unasked.
+  String? _refused;
+
+  @override
+  bool get automatic => remembered()?['automatic'] != false;
+
+  @override
+  set automatic(bool value) {
+    if (value == automatic) return;
+    remember({...?remembered(), 'automatic': value});
+    if (!value) {
+      if (_quiet) _download?.cancel();
+    } else {
+      _refused = null;
+      if (_phase == ComputerUpdatePhase.available && installsItself) {
+        unawaited(_get(quiet: true));
+      }
+    }
+    if (!_closed) notifyListeners();
+  }
+
+  /// Whether the running download was started without asking.
+  bool _quiet = false;
+
   bool get _putOff {
     final said = remembered();
     final until = said?['until'];
@@ -227,6 +253,12 @@ class DesktopUpdates extends ComputerUpdates {
       final found = await _newest();
       if (_closed || _phase == ComputerUpdatePhase.downloading) return;
       _release = found;
+      if (found != null &&
+          automatic &&
+          installsItself &&
+          found.version != _refused) {
+        return await _get(quiet: true);
+      }
       _set(
         found != null
             ? ComputerUpdatePhase.available
@@ -321,9 +353,18 @@ class DesktopUpdates extends ComputerUpdates {
       if (await open(release.url)) later();
       return;
     }
+    await _get(quiet: false);
+  }
+
+  /// A [quiet] download only tells when it is ready, and never restarts Breeze
+  /// by itself. When it fails, the update is offered as if it had not been
+  /// tried.
+  Future<void> _get({required bool quiet}) async {
+    final release = _release!;
+    _quiet = quiet;
     final token = _download = CancelToken();
     _progress = 0;
-    _hidden = false;
+    _hidden = quiet;
     _file = null;
     _set(ComputerUpdatePhase.downloading);
     File? target;
@@ -344,7 +385,9 @@ class DesktopUpdates extends ComputerUpdates {
         await _fetch(release, target, token);
         if (!await _matches(target, release.bytes, hash)) {
           await _remove(target);
-          return _set(ComputerUpdatePhase.damaged);
+          return _set(
+            quiet ? ComputerUpdatePhase.available : ComputerUpdatePhase.damaged,
+          );
         }
       }
       if (token.isCancelled) throw token.cancelError!;
@@ -355,12 +398,13 @@ class DesktopUpdates extends ComputerUpdates {
         target = await target.rename(_image.path);
       }
       _file = target;
+      if (quiet) _hidden = false;
       _set(ComputerUpdatePhase.ready);
-      if (reopens && !playing()) await restart();
+      if (!quiet && reopens && !playing()) await restart();
     } catch (_) {
       if (target != null && _file == null) await _remove(target);
       _set(
-        token.isCancelled
+        quiet || token.isCancelled
             ? ComputerUpdatePhase.available
             : ComputerUpdatePhase.failed,
       );
@@ -430,12 +474,16 @@ class DesktopUpdates extends ComputerUpdates {
   }
 
   @override
-  void cancel() => _download?.cancel();
+  void cancel() {
+    _refused = version;
+    _download?.cancel();
+  }
 
   @override
   void later() {
     if (_phase == ComputerUpdatePhase.available) {
       remember({
+        ...?remembered(),
         'version': version,
         'until': now().add(const Duration(days: 7)).millisecondsSinceEpoch,
       });
@@ -468,7 +516,10 @@ class DesktopUpdates extends ComputerUpdates {
         // Nobody typed the password: it can still be done later.
         if (code == 126) return _set(ComputerUpdatePhase.ready);
         await _remove(file);
-        if (code != 0) return _set(ComputerUpdatePhase.notInstalled);
+        if (code != 0) {
+          _refused = version;
+          return _set(ComputerUpdatePhase.notInstalled);
+        }
         await _reopen('/usr/bin/breeze-desktop', environment);
       } else if (reopens) {
         await _reopen(file.path, outsideAppImage(environment));

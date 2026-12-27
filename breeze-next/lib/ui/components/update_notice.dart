@@ -65,7 +65,7 @@ String? updateText(ComputerUpdates updates) {
         run: () => unawaited(updates.update()),
       ),
       ComputerUpdatePhase.ready => (
-        label: t(updates.reopens ? 'Restart Breeze' : 'Close Breeze'),
+        label: t(updates.reopens ? 'Restart to update' : 'Close Breeze'),
         run: () => unawaited(updates.restart()),
       ),
       ComputerUpdatePhase.idle ||
@@ -75,6 +75,9 @@ String? updateText(ComputerUpdates updates) {
         run: () => unawaited(updates.check()),
       ),
     };
+
+const automaticUpdatesDetail =
+    'Downloads new versions in the background, then you restart when you like. Off: Breeze asks before downloading.';
 
 /// The same for Android, which downloads and installs updates its own way.
 String phoneUpdateText(PhoneUpdates updates) {
@@ -288,6 +291,21 @@ class UpdateSettings extends StatelessWidget {
             icon: const Icon(Icons.system_update_alt_rounded, size: 18),
             label: Text(action?.label ?? t('Check for updates')),
           ),
+          if (updates.installsItself)
+            SwitchListTile(
+              key: const ValueKey('settings-automatic-updates'),
+              contentPadding: EdgeInsets.zero,
+              value: updates.automatic,
+              onChanged: (on) => updates.automatic = on,
+              title: Text(
+                t('Automatic updates'),
+                style: TextStyle(color: palette.ink, fontSize: 14),
+              ),
+              subtitle: Text(
+                t(automaticUpdatesDetail),
+                style: TextStyle(color: palette.inkMuted, fontSize: 12),
+              ),
+            ),
           if (updates.phase == ComputerUpdatePhase.downloading)
             Padding(
               padding: const EdgeInsets.only(top: 10),

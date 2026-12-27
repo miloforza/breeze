@@ -54,7 +54,7 @@ void main() {
         playing: () => false,
         quit: () async {},
         open: (_) async => false,
-        remembered: () => null,
+        remembered: () => const {'automatic': false},
         remember: (Json _) {},
         environment: {
           ...Platform.environment,
@@ -93,7 +93,7 @@ void main() {
         playing: () => false,
         quit: () async => closed = true,
         open: (_) async => false,
-        remembered: () => null,
+        remembered: () => const {'automatic': false},
         remember: (Json _) {},
       );
       expect(updates.installsItself, isTrue);

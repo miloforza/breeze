@@ -33,6 +33,11 @@ abstract class ComputerUpdates extends ChangeNotifier {
   /// [update] opens the download.
   bool get installsItself;
 
+  /// Whether a new version is downloaded without asking, so that only the
+  /// restart is left. Means nothing where Breeze does not install itself.
+  bool get automatic;
+  set automatic(bool value);
+
   /// Whether [restart] opens Breeze again. In the Steam Deck's Game Mode it
   /// only closes, because Steam has to start it.
   bool get reopens;
