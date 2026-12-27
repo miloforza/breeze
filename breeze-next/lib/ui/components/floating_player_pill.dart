@@ -6,6 +6,7 @@ import '../state/ui_controller.dart';
 import '../theme/glass_backdrop.dart';
 import '../theme/glass_surface.dart';
 import '../theme/tokens.dart';
+import 'artist_line.dart';
 import 'artwork_box.dart';
 import 'mode_button.dart';
 import 'chapter_widgets.dart';
@@ -126,12 +127,10 @@ class _FloatingPlayerPillState extends State<FloatingPlayerPill> {
                               shadows: shadow,
                             ),
                           ),
-                          Text(
-                            track == null
+                          ArtistLine(track: track,
+                            text: track == null
                                 ? t('Pick a song to start')
                                 : ui.nowArtist,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               color: palette.ink.withValues(alpha: 0.78),
                               fontSize: 12,
@@ -257,10 +256,8 @@ class _FloatingPlayerPillState extends State<FloatingPlayerPill> {
                                   shadows: shadow,
                                 ),
                               ),
-                              Text(
-                                track == null ? 'Breeze' : ui.nowArtist,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
+                              ArtistLine(track: track,
+                                text: track == null ? 'Breeze' : ui.nowArtist,
                                 style: TextStyle(
                                   color: palette.ink.withValues(alpha: 0.78),
                                   fontSize: 12,

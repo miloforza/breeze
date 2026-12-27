@@ -122,6 +122,12 @@ void main() {
       expect(album.artistId, startsWith('UC'));
       expect(album.tracks.length, greaterThanOrEqualTo(10));
       expect(album.tracks.every((t) => t.id.length == 11), isTrue);
+      // Its songs lead to the artist too, though their rows do not name one.
+      expect(
+        album.tracks.expand(artistLinks).map((a) => a.id),
+        contains(album.artistId),
+      );
+      expect(album.tracks.every((t) => artistLinks(t).isNotEmpty), isTrue);
       expect(album.thumbnail, startsWith('https://'));
     });
 

@@ -175,14 +175,12 @@ class _BreezeContextMenuOverlayState extends State<BreezeContextMenuOverlay>
           'Go to Album',
           () => ui.openTrackAlbum(track),
         ),
-      if (rows(
-        track.catalog?['artists'],
-      ).any((a) => '${a['id'] ?? ''}'.startsWith('UC')))
+      if (artistLinks(track).isNotEmpty)
         row(
           'go-artist',
           Icons.person_rounded,
           'Go to Artist',
-          () => ui.openTrackArtist(track),
+          () => unawaited(ui.openTrackArtist(track)),
         ),
       row(
         'stats',

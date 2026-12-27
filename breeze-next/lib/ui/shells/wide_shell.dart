@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../../src/models.dart';
 import '../components/playlist_menu.dart';
 import '../components/glass_tabs.dart';
+import '../components/artist_line.dart';
 import '../components/artwork_box.dart';
 import '../components/big_player.dart';
 import '../components/floating_player_pill.dart';
@@ -701,10 +702,9 @@ class _DesktopRightPanelState extends State<_DesktopRightPanel> {
                                         ),
                                       ),
                                       const SizedBox(height: 2),
-                                      Text(
-                                        track == null ? 'Breeze' : ui.nowArtist,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
+                                      ArtistLine(track: track,
+                                        text: track == null ? 'Breeze' : ui.nowArtist,
+                                        touch: true,
                                         style: TextStyle(
                                           color: palette.inkMuted,
                                           fontSize: 13,

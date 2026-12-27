@@ -5,6 +5,7 @@ import '../i18n/i18n.dart';
 import '../state/breeze_scope.dart';
 import '../theme/breeze_brand.dart';
 import '../theme/tokens.dart';
+import 'artist_line.dart';
 import 'artwork_box.dart';
 import 'liked_heart.dart';
 
@@ -160,10 +161,7 @@ class _EditorialCoverCardState extends State<EditorialCoverCard> {
               ),
             ),
             const SizedBox(height: 2),
-            Text(
-              widget.track.artist,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
+            ArtistLine(track: widget.track,
               style: TextStyle(color: palette.inkMuted, fontSize: 12),
             ),
           ],

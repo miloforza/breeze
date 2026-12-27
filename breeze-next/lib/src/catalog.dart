@@ -79,7 +79,7 @@ CatalogPage parseCatalog(Json page, String filter, {String? seed}) {
                 object(node['continuationCommand'])['token'])
             as String?;
     final r = object(
-      seed != null
+      seed != null || filter == 'player'
           ? node['playlistPanelVideoRenderer']
           : filter == 'top'
           ? node['musicCardShelfRenderer']
@@ -377,6 +377,24 @@ class Catalog {
       for (final t in await _radio(song.id))
         if (t.id != seed.id) t,
     ];
+  }
+
+  /// The first artist with a page of their own that this very recording is by,
+  /// as the player's page says it. Searching for the name could find a namesake.
+  Future<CatalogEntity?> artistOf(String id) async {
+    if (!videoId.hasMatch(id)) return null;
+    final found = parseCatalog(await _request('next', {'videoId': id}), 'player');
+    final track = found.tracks.where((t) => t.id == id).firstOrNull;
+    final artist = rows(track?.catalog?['artists'])
+        .where((a) => '${a['id'] ?? ''}'.isNotEmpty)
+        .firstOrNull;
+    return artist == null
+        ? null
+        : CatalogEntity(
+            '${artist['id']}',
+            '${artist['name']}',
+            kind: EntityKind.artist,
+          );
   }
 
   Future<List<Track>> _radio(String id) async => parseCatalog(
@@ -838,13 +856,27 @@ Json _header(Json page) {
   return const {};
 }
 
-Track _withArt(Track t, String art, {Json? album, String? artist}) {
+Track _withArt(
+  Track t,
+  String art, {
+  Json? album,
+  String? artist,
+  String artistId = '',
+}) {
   final j = t.toJson();
   if (art.isNotEmpty) j['thumbnail'] = art;
   if (album != null && j['catalog'] is Json)
     (j['catalog'] as Json)['album'] = album;
   if (artist != null && artist.isNotEmpty && t.artist == 'YouTube Music')
     j['artist'] = artist;
+  // An album's songs do not repeat whose album it is.
+  if (artistId.isNotEmpty &&
+      j['artist'] == artist &&
+      j['catalog'] is Json &&
+      artistKeys(t).every((k) => !k.startsWith('id:')))
+    (j['catalog'] as Json)['artists'] = [
+      {'id': artistId, 'name': artist},
+    ];
   return Track.fromJson(j);
 }
 
@@ -1060,7 +1092,13 @@ extension CatalogDiscovery on Catalog {
       thumbnail: art,
       tracks: [
         for (final t in main?.tracks ?? const <Track>[])
-          _withArt(t, art, album: albumRef, artist: artist),
+          _withArt(
+            t,
+            art,
+            album: albumRef,
+            artist: artist,
+            artistId: artistRun == null ? '' : _find(artistRun, 'browseId'),
+          ),
       ],
       related: [
         for (final s in sections)

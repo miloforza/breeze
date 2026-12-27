@@ -9,6 +9,7 @@ import '../state/breeze_scope.dart';
 import '../theme/ambient_tint.dart';
 import '../theme/breeze_brand.dart';
 import '../theme/tokens.dart';
+import 'artist_line.dart';
 import 'artwork_box.dart';
 import 'swipe_actions.dart';
 
@@ -320,12 +321,10 @@ class TrackListRow extends StatelessWidget {
                       fontWeight: FontWeight.w600,
                     ),
                   ),
-                  Text(
-                    trailingNote == null
-                        ? track.artist
+                  ArtistLine(track: track,
+                    text: trailingNote == null
+                        ? null
                         : '${track.artist} · $trailingNote',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
                     style: TextStyle(color: palette.inkMuted, fontSize: 12.5),
                   ),
                 ],
