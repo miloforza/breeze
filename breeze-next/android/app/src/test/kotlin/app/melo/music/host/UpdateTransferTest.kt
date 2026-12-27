@@ -72,6 +72,17 @@ class UpdateTransferTest {
         assertArrayEquals(apk, UpdateTransfer.fetch(asset, dir, whole()).readBytes())
     }
 
+    @Test fun onlyTheWantedVersionStays() {
+        dir.mkdirs()
+        val newer = asset.copy(version = "0.7.0-beta.3", code = 700003, sha256 = "b".repeat(64))
+        listOf(asset, newer).forEach { UpdateTransfer.target(dir, it).writeText("a"); UpdateTransfer.part(dir, it).writeText("p") }
+        UpdateTransfer.keepOnly(dir, newer)
+        assertEquals(setOf(UpdateTransfer.target(dir, newer), UpdateTransfer.part(dir, newer)), dir.listFiles()!!.toSet())
+        UpdateTransfer.keepOnly(dir, null)
+        assertEquals(0, dir.list()!!.size)
+        UpdateTransfer.keepOnly(File(folder.root, "none"), null)
+    }
+
     @Test fun aLostConnectionContinuesWhereItEnded() {
         assertThrows(IOException::class.java) {
             UpdateTransfer.fetch(asset, dir, { UpdateTransfer.Reply(200, 0, Broken(apk, 150_000)) })

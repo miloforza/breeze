@@ -9,7 +9,11 @@ import '../components/profile_avatar.dart';
 import '../components/region_options.dart';
 import '../components/scrobble_sheet.dart' show scrobbleStatus;
 import '../components/update_notice.dart'
-    show automaticUpdatesDetail, updateAction, updateText;
+    show
+        automaticPhoneUpdatesDetail,
+        automaticUpdatesDetail,
+        updateAction,
+        updateText;
 import '../components/whats_new.dart' show openWebsite, supportBreeze;
 import '../i18n/i18n.dart';
 import '../shells/tv_shell.dart';
@@ -570,6 +574,18 @@ class _TvSettingsState extends State<TvSettings> {
               valueListenable: phone.updateStatus,
               builder: (context, status, _) => _updates(phone, status),
             ),
+            if (ui.phoneUpdates case final updates?)
+              ListenableBuilder(
+                listenable: updates,
+                builder: (context, _) => toggle(
+                  'automatic-updates',
+                  Icons.downloading_rounded,
+                  'Automatic updates',
+                  updates.automatic,
+                  (on) => updates.automatic = on,
+                  automaticPhoneUpdatesDetail,
+                ),
+              ),
             TvTile(
               key: const ValueKey('tv-settings-report'),
               icon: Icons.bug_report_outlined,
@@ -676,9 +692,14 @@ class _TvSettingsState extends State<TvSettings> {
   Widget _updates(PhoneActions phone, UpdateStatus status) {
     final update = _update ?? BreezeScope.of(context).phoneUpdates?.found;
     final (title, note, run) = switch (status.phase) {
+      UpdatePhase.waiting when status.quiet && update != null => (
+        t('Download update'),
+        t('Waiting for Wi-Fi'),
+        () => phone.startUpdate(update),
+      ),
       UpdatePhase.waiting => (
         t('Cancel'),
-        t('Waiting for a connection…'),
+        t(status.quiet ? 'Waiting for Wi-Fi' : 'Waiting for a connection…'),
         phone.cancelUpdate,
       ),
       UpdatePhase.downloading => (

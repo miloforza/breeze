@@ -5,6 +5,7 @@ import '../i18n/i18n.dart';
 import '../state/breeze_scope.dart';
 import '../state/phone_actions.dart';
 import '../theme/tokens.dart';
+import 'update_notice.dart' show automaticPhoneUpdatesDetail;
 
 /// Lock-screen player and the Android permissions Breeze can use.
 class PhoneOptions extends StatefulWidget {
@@ -137,11 +138,11 @@ class _PhoneSupportState extends State<PhoneSupport> {
     final palette = widget.palette, phone = widget.phone;
     // Breeze may have found one by itself already.
     final update = _update ?? BreezeScope.of(context).phoneUpdates?.found;
-    final running =
-        status.phase == UpdatePhase.downloading ||
-        status.phase == UpdatePhase.waiting;
+    final running = status.running && !(status.waitsForWifi && update != null);
+    final updates = BreezeScope.of(context).phoneUpdates;
     final version = {'app': phone.appName, 'version': status.version};
     final note = switch (status.phase) {
+      UpdatePhase.waiting when status.quiet => t('Waiting for Wi-Fi'),
       UpdatePhase.waiting => t('Waiting for a connection…'),
       UpdatePhase.downloading =>
         '${t('Downloading update… {percent}%', {'percent': (status.progress * 100).round()})}\n'
@@ -211,6 +212,24 @@ class _PhoneSupportState extends State<PhoneSupport> {
             ),
           ],
         ),
+        if (updates != null)
+          ListenableBuilder(
+            listenable: updates,
+            builder: (context, _) => SwitchListTile(
+              key: const ValueKey('phone-automatic-updates'),
+              contentPadding: EdgeInsets.zero,
+              value: updates.automatic,
+              onChanged: (on) => updates.automatic = on,
+              title: Text(
+                t('Automatic updates'),
+                style: TextStyle(color: palette.ink, fontSize: 14),
+              ),
+              subtitle: Text(
+                t(automaticPhoneUpdatesDetail),
+                style: TextStyle(color: palette.inkMuted, fontSize: 12),
+              ),
+            ),
+          ),
         if (running)
           Padding(
             padding: const EdgeInsets.only(top: 10),

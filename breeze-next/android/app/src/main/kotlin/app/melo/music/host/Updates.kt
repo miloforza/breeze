@@ -61,16 +61,24 @@ object Updates {
         )
     }
 
+    /** Whether the download was started by Breeze itself, with automatic updates on. */
+    fun quiet(context: Context) = prefs(context).getBoolean("quiet", false)
+
     /** `phase` is one of idle, waiting, downloading, ready, damaged and failed. */
     fun state(context: Context): Map<String, Any?> {
-        val asset = asset(context) ?: return mapOf("phase" to "idle")
+        val asset = asset(context)
+        if (asset == null) {
+            // A download cancelled in its last moment can leave its file.
+            UpdateTransfer.keepOnly(dir(context), null)
+            return mapOf("phase" to "idle")
+        }
         val phase = prefs(context).getString("phase", "waiting")
         // Installed meanwhile, or Android cleared the cache.
         if (!asset.allowed(BuildConfig.VERSION_CODE) || (phase == "ready" && !UpdateTransfer.target(dir(context), asset).exists())) {
             clear(context)
             return mapOf("phase" to "idle")
         }
-        return mapOf("phase" to phase, "version" to asset.version, "progress" to bytes.toDouble() / asset.size)
+        return mapOf("phase" to phase, "version" to asset.version, "progress" to bytes.toDouble() / asset.size, "quiet" to quiet(context))
     }
 
     fun set(context: Context, phase: String) {
@@ -78,15 +86,17 @@ object Updates {
         onChange?.invoke()
     }
 
-    fun start(context: Context, asset: UpdateAsset) {
+    /** A [quiet] download waits for Wi-Fi, shows no progress outside Breeze and never opens the installer by itself. */
+    fun start(context: Context, asset: UpdateAsset, quiet: Boolean) {
         require(asset.allowed(BuildConfig.VERSION_CODE)) { "This is not a newer Breeze." }
         bytes = 0
         context.getSystemService(NotificationManager::class.java).cancel(READY_ID)
         prefs(context).edit().putString("version", asset.version).putInt("code", asset.code).putString("url", asset.url)
-            .putString("sha256", asset.sha256).putLong("size", asset.size).commit()
+            .putString("sha256", asset.sha256).putLong("size", asset.size).putBoolean("quiet", quiet).commit()
+        UpdateTransfer.keepOnly(dir(context), asset)
         set(context, "waiting")
         val request = OneTimeWorkRequest.Builder(UpdateWorker::class.java)
-            .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+            .setConstraints(Constraints.Builder().setRequiredNetworkType(if (quiet) NetworkType.UNMETERED else NetworkType.CONNECTED).build())
             .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 15, TimeUnit.SECONDS).build()
         WorkManager.getInstance(context).enqueueUniqueWork(WORK, ExistingWorkPolicy.REPLACE, request)
     }
@@ -97,10 +107,13 @@ object Updates {
         onChange?.invoke()
     }
 
+    /** Forgets a quiet download that failed, so that Breeze offers the update as if it had not been tried. */
+    fun drop(context: Context) { clear(context); onChange?.invoke() }
+
     private fun clear(context: Context) {
         prefs(context).edit().clear().commit()
         context.getSystemService(NotificationManager::class.java).cancel(READY_ID)
-        dir(context).listFiles()?.forEach(File::delete)
+        UpdateTransfer.keepOnly(dir(context), null)
     }
 
     fun progress(value: Long) { bytes = value; onChange?.invoke() }
@@ -164,9 +177,17 @@ class UpdateCancelReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) = Updates.cancel(context.applicationContext)
 }
 
+/** Breeze was just updated: the installed file is deleted right away, not only when Breeze is opened. */
+class UpdateInstalledReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action == Intent.ACTION_MY_PACKAGE_REPLACED) Updates.state(context.applicationContext)
+    }
+}
+
 class UpdateWorker(context: Context, parameters: WorkerParameters) : Worker(context, parameters) {
     @Volatile private var connection: HttpURLConnection? = null
     private var shownAt = 0L
+    private val quiet = Updates.quiet(context)
 
     override fun doWork(): Result {
         val context = applicationContext
@@ -182,7 +203,8 @@ class UpdateWorker(context: Context, parameters: WorkerParameters) : Worker(cont
             if (isStopped) return Result.retry()
             Updates.progress(asset.size)
             Updates.set(context, "ready")
-            if (!Updates.visible || runCatching { Updates.install(context) }.isFailure) Updates.notifyReady(context, asset)
+            // On screen, Breeze itself tells that a quiet download is ready.
+            if (!Updates.visible || !quiet && runCatching { Updates.install(context) }.isFailure) Updates.notifyReady(context, asset)
             Result.success()
         } catch (failure: UpdateTransfer.Damaged) {
             fail("damaged")
@@ -201,7 +223,7 @@ class UpdateWorker(context: Context, parameters: WorkerParameters) : Worker(cont
     }
 
     private fun fail(phase: String): Result {
-        if (!isStopped) Updates.set(applicationContext, phase)
+        if (!isStopped) { if (quiet) Updates.drop(applicationContext) else Updates.set(applicationContext, phase) }
         return Result.failure()
     }
 
@@ -220,7 +242,7 @@ class UpdateWorker(context: Context, parameters: WorkerParameters) : Worker(cont
 
     /** Needs no notification permission to download; without it the progress shows only in Breeze. */
     private fun show(asset: UpdateAsset, bytes: Long) {
-        if (isStopped) return
+        if (isStopped || quiet) return
         val notification = Updates.progressNotification(applicationContext, asset, bytes)
         setForegroundAsync(
             if (Build.VERSION.SDK_INT >= 29) ForegroundInfo(Updates.PROGRESS_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)

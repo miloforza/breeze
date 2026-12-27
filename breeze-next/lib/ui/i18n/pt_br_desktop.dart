@@ -511,6 +511,8 @@ const Map<String, String> desktopPortuguese = {
   'Automatic updates': 'Atualizações automáticas',
   'Downloads new versions in the background, then you restart when you like. Off: Breeze asks before downloading.':
       'Baixa versões novas em segundo plano e você reinicia quando quiser. Desligado: o Breeze pergunta antes de baixar.',
+  'Downloads new versions over Wi-Fi in the background, then you install when you like. Off: Breeze asks before downloading.':
+      'Baixa versões novas pelo Wi-Fi em segundo plano e você instala quando quiser. Desligado: o Breeze pergunta antes de baixar.',
   'Close Breeze': 'Fechar o Breeze',
   '{app} {version} is ready.': 'O {app} {version} está pronto.',
   '{app} {version} is in place. Close Breeze and open it again.':

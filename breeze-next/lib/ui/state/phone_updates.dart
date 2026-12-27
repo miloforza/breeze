@@ -9,7 +9,8 @@ import 'phone_actions.dart';
 class PhoneUpdates extends ChangeNotifier {
   final PhoneActions phone;
 
-  /// "Later" keeps the question away for a week, also after a restart.
+  /// "Later" keeps the question away for a week, also after a restart. Whether
+  /// updates are automatic is kept in the same place.
   final Json? Function() remembered;
   final void Function(Json value) remember;
   final DateTime Function() now;
@@ -20,6 +21,7 @@ class PhoneUpdates extends ChangeNotifier {
     required this.remember,
     this.now = DateTime.now,
   }) {
+    _last = phone.updateStatus.value;
     phone.updateStatus.addListener(_onStatus);
   }
 
@@ -27,6 +29,13 @@ class PhoneUpdates extends ChangeNotifier {
   static const often = Duration(hours: 1);
 
   AppUpdate? _found;
+  late UpdateStatus _last;
+
+  /// Cancelled or failed: not downloaded again unasked.
+  String? _refused;
+
+  /// Whether [_starting] is without having been asked.
+  bool _quietly = false;
   bool _looking = false, _starting = false, _failed = false, _closed = false;
   DateTime? _looked;
   Timer? _timer;
@@ -44,10 +53,34 @@ class PhoneUpdates extends ChangeNotifier {
   bool get running =>
       phase == UpdatePhase.waiting || phase == UpdatePhase.downloading;
 
+  /// Whether the running download was started without asking.
+  bool get _quiet =>
+      running && (_starting ? _quietly : phone.updateStatus.value.quiet);
+
+  /// Whether a new version is downloaded over Wi-Fi without asking, so that
+  /// only installing it is left. Off until the listener turns it on.
+  bool get automatic => remembered()?['automatic'] == true;
+
+  set automatic(bool value) {
+    if (value == automatic) return;
+    if (value) {
+      // What was put off before is news again once it is downloaded.
+      remember(const {'automatic': true});
+      _refused = null;
+      unawaited(_found == null ? look() : _get());
+    } else {
+      remember({...?remembered()}..remove('automatic'));
+      if (_quiet) unawaited(cancel());
+    }
+    _changed();
+  }
+
   /// What is on its way or waiting to be installed, else what was found.
   String get version => switch (phone.updateStatus.value) {
     UpdateStatus(
-      phase: UpdatePhase.waiting || UpdatePhase.downloading || UpdatePhase.ready,
+      phase: UpdatePhase.waiting ||
+          UpdatePhase.downloading ||
+          UpdatePhase.ready,
       :final version,
     ) =>
       version,
@@ -55,7 +88,7 @@ class PhoneUpdates extends ChangeNotifier {
   };
 
   /// Whether to show it unasked; Settings always tells.
-  bool get noticed => version.isNotEmpty && !_putOff;
+  bool get noticed => version.isNotEmpty && !_putOff && !_quiet;
 
   bool get _putOff {
     final said = remembered();
@@ -66,6 +99,11 @@ class PhoneUpdates extends ChangeNotifier {
   }
 
   void _onStatus() {
+    final status = phone.updateStatus.value;
+    if (_last.quiet && _last.running && status.phase == UpdatePhase.idle) {
+      _refused = _last.version;
+    }
+    _last = status;
     _starting = _failed = false;
     _changed();
   }
@@ -89,15 +127,18 @@ class PhoneUpdates extends ChangeNotifier {
   /// again.
   Future<void> look() async {
     final last = _looked, at = now();
-    if (_looking || running || last != null && at.difference(last) < often) {
+    if (_looking ||
+        running && !_quiet ||
+        last != null && at.difference(last) < often) {
       return;
     }
     _looking = true;
     try {
       final found = await phone.checkUpdate();
       _looked = at;
-      if (_closed || running) return;
+      if (_closed || running && !_quiet) return;
       _found = found;
+      await _get();
       _changed();
     } catch (_) {
       // Offline, or GitHub is busy.
@@ -106,12 +147,38 @@ class PhoneUpdates extends ChangeNotifier {
     }
   }
 
+  /// Downloads what was found without asking, in place of an older version that
+  /// was never installed. When that fails, the update is offered as if it had
+  /// not been tried.
+  Future<void> _get() async {
+    final found = _found, status = phone.updateStatus.value;
+    if (!automatic ||
+        found == null ||
+        found.version == _refused ||
+        _starting ||
+        running && !_quiet ||
+        (status.running || status.phase == UpdatePhase.ready) &&
+            status.version == found.version) {
+      return;
+    }
+    _failed = false;
+    _starting = _quietly = true;
+    _changed();
+    try {
+      await phone.startUpdate(found, quiet: true);
+    } catch (_) {
+      _refused = found.version;
+    }
+    _starting = false;
+    _changed();
+  }
+
   /// Does what is next: downloads the update, or installs the finished one.
   Future<void> update() async {
     final ready = phase == UpdatePhase.ready, found = _found;
-    if (running || !ready && found == null) return;
-    remember(const {});
-    _failed = false;
+    if (running && !_quiet || !ready && found == null) return;
+    remember({if (automatic) 'automatic': true});
+    _failed = _quietly = false;
     // Until Android tells how it goes.
     _starting = !ready;
     _changed();
@@ -135,6 +202,7 @@ class PhoneUpdates extends ChangeNotifier {
 
   void later() {
     remember({
+      if (automatic) 'automatic': true,
       'version': version,
       'until': now().add(const Duration(days: 7)).millisecondsSinceEpoch,
     });

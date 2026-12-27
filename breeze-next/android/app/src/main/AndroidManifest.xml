@@ -64,6 +64,9 @@
 
         <receiver android:name=".host.SleepTimerReceiver" android:exported="false" />
         <receiver android:name=".host.UpdateCancelReceiver" android:exported="false" />
+        <receiver android:name=".host.UpdateInstalledReceiver" android:exported="false">
+            <intent-filter><action android:name="android.intent.action.MY_PACKAGE_REPLACED" /></intent-filter>
+        </receiver>
         <receiver android:name="${widgets}.BreezeWidgetProvider" android:exported="false" android:label="@string/widget_label_small">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_breeze_small_info" />
