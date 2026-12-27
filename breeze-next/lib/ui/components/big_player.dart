@@ -9,6 +9,7 @@ import '../theme/breeze_brand.dart';
 import '../theme/glass_surface.dart';
 import '../theme/tokens.dart';
 import 'context_menu.dart';
+import 'artist_line.dart';
 import 'artwork_box.dart';
 import 'chapter_widgets.dart';
 import 'mode_button.dart';
@@ -82,10 +83,9 @@ class BreezeBigPlayer extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 2),
-                  Text(
-                    track == null ? 'Breeze' : ui.nowArtist,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+                  ArtistLine(track: track,
+                    text: track == null ? 'Breeze' : ui.nowArtist,
+                    touch: true,
                     style: TextStyle(color: palette.inkMuted, fontSize: 13.5),
                   ),
                   if (ui.bigPlayerRegion != BigPlayerRegion.lyrics)

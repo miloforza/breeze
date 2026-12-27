@@ -163,6 +163,7 @@ const Map<String, String> desktopPortuguese = {
   'in Library': 'na Biblioteca',
   'Search the catalog': 'Buscar no catálogo',
   'Close search': 'Fechar busca',
+  'Could not find this artist.': 'Não foi possível encontrar este artista.',
   'Could not import that link.': 'Não foi possível importar esse link.',
 
   // ---- Podcasts ----

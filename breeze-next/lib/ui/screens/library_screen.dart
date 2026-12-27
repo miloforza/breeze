@@ -4,6 +4,7 @@ import '../../src/models.dart';
 import '../../src/playlist_folders.dart';
 import '../components/playlist_menu.dart';
 import '../components/context_menu.dart';
+import '../components/artist_line.dart';
 import '../components/artwork_box.dart';
 import '../components/editorial_cover.dart';
 import '../components/swipe_actions.dart';
@@ -774,10 +775,7 @@ class _BreezeLibraryScreenState extends State<BreezeLibraryScreen> {
                   fontWeight: FontWeight.w600,
                 ),
               ),
-              subtitle: Text(
-                t.artist,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+              subtitle: ArtistLine(track: t,
                 style: TextStyle(color: palette.inkMuted, fontSize: 12),
               ),
               trailing: Row(
