@@ -212,3 +212,25 @@ jobs:
             --verify-tag --draft --title "Breeze ${GITHUB_REF_NAME#v} for Android, TV and iPhone" --notes-file release-notes.md \
             Breeze-Android.apk Breeze-Android.apk.sha256 breeze-android.json
           gh release edit "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft=false --latest
+
+  # GitHub tells no other workflow about a run that start-android-release.yml began,
+  # so the iPhone build of the same version has to be asked for.
+  iphone:
+    needs: publish
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: write # starts release-ios.yml
+    steps:
+      - name: Start the iPhone release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          for wait in 5 15 30 0; do
+            if gh workflow run release-ios.yml --ref main -f tag="$GITHUB_REF_NAME"; then exit 0; fi
+            sleep "$wait"
+          done
+          echo "::error::$GITHUB_REF_NAME is out for Android, but its iPhone build did not start. Run \"Breeze iPhone build\" with that tag from the Actions page."
+          exit 1
