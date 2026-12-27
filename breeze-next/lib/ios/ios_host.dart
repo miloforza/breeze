@@ -303,7 +303,7 @@ class IosHost implements BreezeHost, ApplePhone {
   String get version => '${_status['version'] ?? ''}';
 
   @override
-  bool get beta => false;
+  bool get beta => const bool.fromEnvironment('BREEZE_BETA');
 
   /// iOS apps never send themselves away.
   @override

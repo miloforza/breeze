@@ -372,6 +372,109 @@ void main() {
     );
   });
 
+  testWidgets('the phone player goes between Cover, Queue and Lyrics from its header', (
+    tester,
+  ) async {
+    final h = _Harness.create();
+    addTearDown(h.dispose);
+    Finder key(String k) => find.byKey(ValueKey(k));
+    for (final size in const [Size(320, 568), Size(390, 844)]) {
+      await _setSurface(tester, size);
+      await tester.pumpWidget(BreezeApp(controller: h.controller, loadNetworkImage: false));
+      h.controller.openBigPlayer(region: BigPlayerRegion.cover);
+      await tester.pumpAndSettle();
+
+      // Tapping the open tab leaves it open.
+      for (final region in ['lyrics', 'lyrics', 'cover', 'queue', 'cover']) {
+        await tester.tap(key('big-player-tab-$region'));
+        await tester.pumpAndSettle();
+        expect(key('big-player-$region-region'), findsOneWidget);
+      }
+      Rect at(String k) => tester.getRect(key(k));
+      expect(at('big-player-tab-queue').center.dx, moreOrLessEquals(size.width / 2));
+
+      // The three tools line up, are large enough to hit and say what they are.
+      const tools = ['big-player-tool-queue', 'big-player-playon', 'big-player-tool-together'];
+      for (final (i, tool) in tools.indexed) {
+        expect(at(tool).height, greaterThanOrEqualTo(48));
+        final name = find.descendant(
+          of: key(tool),
+          matching: find.text(['Queue', 'Play on', 'Breeze Together'][i]),
+        );
+        expect(tester.widget<Text>(name).style!.fontSize, 12);
+        expect(at(tool).top, at(tools.first).top);
+        expect(at(tool).bottom, at(tools.first).bottom);
+      }
+
+      // Lyrics buttons: easy to hit, with nothing drawn around them.
+      h.controller.setBigPlayerRegion(BigPlayerRegion.lyrics);
+      await tester.pumpAndSettle();
+      for (final id in ['lyrics-search', 'lyrics-translate']) {
+        expect(tester.getSize(key(id)), const Size(44, 44));
+      }
+      h.controller.closeBigPlayer();
+      await tester.pumpAndSettle();
+    }
+  });
+
+  testWidgets('each control has one place on screen', (tester) async {
+    final h = _Harness.create();
+    addTearDown(h.dispose);
+    Finder key(String k) => find.byKey(ValueKey(k));
+    for (final (width, together) in [
+      (1440.0, 'right-panel-together'),
+      (980.0, 'right-panel-together'),
+      (979.0, 'desktop-pill-together'),
+      // The test font is about twice as wide as a real one: no less than this.
+      (900.0, 'desktop-pill-together'),
+    ]) {
+      await _setSurface(tester, Size(width, 800));
+      await tester.pumpWidget(BreezeApp(controller: h.controller, loadNetworkImage: false));
+      await tester.pumpAndSettle();
+      expect(find.byIcon(Icons.groups_2_outlined), findsOneWidget, reason: '$width');
+      expect(key(together), findsOneWidget, reason: '$width');
+      expect(key('desktop-pill-eq'), findsOneWidget);
+      expect(find.text('EQ').evaluate().length, lessThanOrEqualTo(1));
+      expect(key('home-glass-style'), findsNothing);
+      expect(
+        find.descendant(of: key('desktop-floating-pill'), matching: find.text('Só Pra Contrariar')),
+        findsOneWidget,
+      );
+      // The full name goes before the quality where both do not fit.
+      expect(find.text('Breeze Together'), findsOneWidget, reason: '$width');
+      if (width == 900) {
+        expect(key('desktop-pill-quality'), findsNothing);
+      } else {
+        expect(tester.widget<Text>(key('desktop-pill-quality')).data, '160k');
+      }
+    }
+    await _setSurface(tester, const Size(390, 844));
+    await tester.pumpAndSettle();
+    expect(key('home-profile-btn'), findsOneWidget);
+    expect(find.byIcon(Icons.groups_2_outlined), findsNothing);
+  });
+
+  testWidgets('a wide Library shows its categories as cards with counts', (tester) async {
+    final h = _Harness.create();
+    addTearDown(h.dispose);
+    h.controller.setRoute(BreezeRoute.library);
+    Finder key(String k) => find.byKey(ValueKey(k));
+    for (final width in [1440.0, 980.0, 900.0]) {
+      await _setSurface(tester, Size(width, 700));
+      await tester.pumpWidget(BreezeApp(controller: h.controller, loadNetworkImage: false));
+      await tester.pumpAndSettle();
+      for (final (id, count) in [('playlists', 2), ('liked', 0), ('artists', 3), ('songs', 3)]) {
+        expect(tester.widget<Text>(key('library-cat-$id-count')).data, '$count');
+      }
+      expect(key('library-open-replay'), findsOneWidget);
+      final grid = tester.getRect(key('library-recently-added-grid'));
+      expect(grid.top, lessThan(400), reason: 'above the fold at $width');
+    }
+    await tester.tap(key('library-cat-artists'));
+    await tester.pumpAndSettle();
+    expect(key('library-artists-view'), findsOneWidget);
+  });
+
   testWidgets('Animated glass sheets (Together, EQ, Timer, Playlist, Play On) and grouped Context Menu open & dismiss cleanly', (
     tester,
   ) async {
@@ -383,7 +486,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 50));
 
     // Breeze Together sheet
-    await tester.tap(find.byKey(const ValueKey('desktop-pill-together')));
+    await tester.tap(find.byKey(const ValueKey('right-panel-together')));
     await _pumpAnim(tester, 400);
     expect(find.byKey(const ValueKey('glass-sheet-together')), findsOneWidget);
     expect(h.controller.togetherFresh, isFalse);
@@ -1088,7 +1191,7 @@ void main() {
       final buttons = tester.getRect(find.byKey(const ValueKey('window-minimize')))
           .expandToInclude(tester.getRect(find.byKey(const ValueKey('window-close'))));
       expect(buttons.right, lessThan(width));
-      for (final tab in ['right-tab-lyrics', 'home-glass-style', 'home-profile-btn']) {
+      for (final tab in ['right-tab-lyrics', 'home-profile-btn']) {
         final f = find.byKey(ValueKey(tab));
         if (f.evaluate().isEmpty) continue;
         expect(tester.getRect(f).overlaps(buttons), isFalse, reason: '$tab at $width');

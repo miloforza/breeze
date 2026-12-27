@@ -69,11 +69,11 @@ class BreezePalette {
     ink: Color(0xFF0E1320),
     inkMuted: Color(0xFF5D667B),
     hairline: Color(0x1F0E1320),
-    accent: Color(0xFF3E6AE1),
+    accent: Color(0xFF2F5CD6),
     accentInk: Color(0xFFFFFFFF),
     brandDot: Color(0xFF1E9E7E),
-    likePink: Color(0xFFE04884),
-    playingGreen: Color(0xFF16A34A),
+    likePink: Color(0xFFC73570),
+    playingGreen: Color(0xFF12803B),
     dangerRed: Color(0xFFDC2626),
   );
 

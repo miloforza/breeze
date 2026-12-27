@@ -59,12 +59,6 @@ class BreezeBigPlayer extends StatelessWidget {
         track != null && ui.reactionFor(track.id) == Reaction.dislike;
     final downloaded = track != null && ui.isDownloaded(track.id);
 
-    final headerTitle = switch (region) {
-      BigPlayerRegion.cover => t('Now Playing'),
-      BigPlayerRegion.queue => t('Queue'),
-      BigPlayerRegion.lyrics => ui.wordsLabel,
-    };
-
     final pinnedControls = Column(
       key: const ValueKey('big-player-pinned-controls'),
       mainAxisSize: MainAxisSize.min,
@@ -287,13 +281,15 @@ class BreezeBigPlayer extends StatelessWidget {
         // a playlist and downloading are in the song's own menu.
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 4,
           children: [
             Expanded(
+              flex: 4,
               child: Center(
                 child: _BottomToolButton(
                   key: const ValueKey('big-player-tool-queue'),
                   icon: Icons.queue_music_rounded,
-                  tooltip: t('Queue'),
+                  name: t('Queue'),
                   active: region == BigPlayerRegion.queue,
                   palette: palette,
                   onTap: () => ui.setBigPlayerRegion(BigPlayerRegion.queue),
@@ -301,7 +297,7 @@ class BreezeBigPlayer extends StatelessWidget {
               ),
             ),
             Expanded(
-              flex: 2,
+              flex: 5,
               child: Center(
                 child: switch (ui.phone) {
                   final ApplePhone phone when !wide && ui.remote == null =>
@@ -311,11 +307,12 @@ class BreezeBigPlayer extends StatelessWidget {
               ),
             ),
             Expanded(
+              flex: 4,
               child: Center(
                 child: _BottomToolButton(
                   key: const ValueKey('big-player-tool-together'),
                   icon: Icons.groups_2_outlined,
-                  tooltip: t('Breeze Together'),
+                  name: t('Breeze Together'),
                   active: ui.togetherActive,
                   palette: palette,
                   onTap: () => ui.openSheet(BreezeSheetType.together),
@@ -483,7 +480,7 @@ class BreezeBigPlayer extends StatelessWidget {
           ),
           child: Column(
             children: [
-              // Header: ⌄ · Now Playing / Tabs · breeze.
+              // Header: ⌄ · Tabs · Sleep timer, and breeze. on a wide window
               Row(
                 children: [
                   IconButton(
@@ -516,13 +513,28 @@ class BreezeBigPlayer extends StatelessWidget {
                               ),
                             ),
                           )
-                        : Text(
-                            headerTitle,
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              color: palette.ink,
-                              fontSize: 14,
-                              fontWeight: FontWeight.w600,
+                        : Center(
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 260),
+                              child: BreezeGlassTabs(
+                                height: 36,
+                                still: true,
+                                tabs: [
+                                  for (final (r, label) in [
+                                    (BigPlayerRegion.cover, t('Cover')),
+                                    (BigPlayerRegion.queue, t('Queue')),
+                                    (BigPlayerRegion.lyrics, ui.wordsLabel),
+                                  ])
+                                    (r, label, 'big-player-tab-${r.name}'),
+                                ],
+                                selected: region,
+                                // Choosing the open one again would close it.
+                                onSelected: (r) {
+                                  if (r != ui.bigPlayerRegion) {
+                                    ui.setBigPlayerRegion(r);
+                                  }
+                                },
+                              ),
                             ),
                           ),
                   ),
@@ -540,7 +552,7 @@ class BreezeBigPlayer extends StatelessWidget {
                       'state': t(ui.sleepTimerLabel),
                     }),
                   ),
-                  BreezeWordmark(palette: palette, fontSize: 19),
+                  if (wide) BreezeWordmark(palette: palette, fontSize: 19),
                 ],
               ),
               const BreezeRemoteBanner(
@@ -646,9 +658,11 @@ class _EqButton extends StatelessWidget {
   }
 }
 
+/// Queue and Together, on either side of what the music plays on.
 class _BottomToolButton extends StatelessWidget {
   final IconData icon;
-  final String tooltip;
+  final String name;
+
   final bool active;
   final BreezePalette palette;
   final VoidCallback onTap;
@@ -656,33 +670,20 @@ class _BottomToolButton extends StatelessWidget {
   const _BottomToolButton({
     super.key,
     required this.icon,
-    required this.tooltip,
+    required this.name,
     required this.active,
     required this.palette,
     required this.onTap,
   });
 
   @override
-  Widget build(BuildContext context) => Tooltip(
-    message: tooltip,
-    child: InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(14),
-      child: Container(
-        width: 52,
-        height: 44,
-        decoration: BoxDecoration(
-          color: active
-              ? palette.accent.withValues(alpha: 0.22)
-              : Colors.transparent,
-          borderRadius: BorderRadius.circular(14),
-        ),
-        child: Icon(
-          icon,
-          size: 24,
-          color: active ? palette.accent : palette.ink.withValues(alpha: 0.85),
-        ),
-      ),
-    ),
+  Widget build(BuildContext context) => PlayerToolButton(
+    label: name,
+    name: name,
+    wholeName: true,
+    icon: Icon(icon, size: 24, color: active ? palette.accent : palette.ink),
+    active: active,
+    palette: palette,
+    onTap: onTap,
   );
 }

@@ -8,8 +8,6 @@ import '../components/artwork_box.dart';
 import '../components/big_player.dart';
 import '../components/floating_player_pill.dart';
 import '../components/remote_banner.dart';
-import '../components/station_widgets.dart';
-import '../components/chapter_widgets.dart';
 import '../components/context_menu.dart';
 import '../components/profile_avatar.dart';
 import '../components/synced_lyrics_view.dart';
@@ -33,10 +31,10 @@ import '../theme/tokens.dart';
 
 /// Desktop wide shell (`>= 840 px`):
 /// - Compact left sidebar (`Home`, `Search`, `Library`, `Downloads`, `Playlists`)
-///   with `Breeze Together` in header.
+///   under the wordmark.
 /// - Edge-to-edge main canvas with transparent Clear Glass floating bottom pill.
 /// - Tabbed right-hand panel (`Player | Queue | Lyrics`) keeping Breeze's
-///   player controls always within one click.
+///   player controls always within one click, and `Breeze Together` below.
 /// - Click-cover Full/Immersive Player overlay + keyboard shortcuts.
 class BreezeWideShell extends StatefulWidget {
   final bool loadNetworkImage;
@@ -189,38 +187,20 @@ class _BreezeWideShellState extends State<BreezeWideShell> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Row(
-                          children: [
-                            Expanded(
-                              child: BreezeWordmark(
-                                key: const ValueKey('sidebar-wordmark'),
-                                palette: palette,
-                                fontSize: 20,
-                                onTap: () {
-                                  ui.registerWordmarkTap();
-                                  ui.setRoute(BreezeRoute.home);
-                                },
-                              ),
+                        SizedBox(
+                          height: 32,
+                          child: Align(
+                            alignment: Alignment.centerLeft,
+                            child: BreezeWordmark(
+                              key: const ValueKey('sidebar-wordmark'),
+                              palette: palette,
+                              fontSize: 20,
+                              onTap: () {
+                                ui.registerWordmarkTap();
+                                ui.setRoute(BreezeRoute.home);
+                              },
                             ),
-                            IconButton(
-                              key: const ValueKey('sidebar-together-btn'),
-                              onPressed: () =>
-                                  ui.openSheet(BreezeSheetType.together),
-                              icon: Icon(
-                                Icons.groups_2_outlined,
-                                size: 20,
-                                color: ui.togetherActive
-                                    ? palette.accent
-                                    : palette.ink,
-                              ),
-                              tooltip: t('Breeze Together'),
-                              padding: EdgeInsets.zero,
-                              constraints: const BoxConstraints(
-                                minWidth: 32,
-                                minHeight: 32,
-                              ),
-                            ),
-                          ],
+                          ),
                         ),
                         const SizedBox(height: 16),
                         _SidebarNav(
@@ -480,6 +460,7 @@ class _BreezeWideShellState extends State<BreezeWideShell> {
                               ),
                               FloatingPlayerPill(
                                 wide: true,
+                                showTogether: !showRightPanel,
                                 backdrop: _behindPill,
                                 loadNetworkImage: widget.loadNetworkImage,
                               ),
@@ -799,45 +780,8 @@ class _DesktopRightPanelState extends State<_DesktopRightPanel> {
                                   ),
                                   const SizedBox(width: 8),
                                 ],
-                                InkWell(
-                                  onTap: () => ui.openSheet(BreezeSheetType.eq),
-                                  borderRadius: BorderRadius.circular(999),
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 9,
-                                      vertical: 4,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: ui.audioEnhancementActive
-                                          ? palette.accent.withValues(
-                                              alpha: 0.24,
-                                            )
-                                          : palette.ink.withValues(alpha: 0.12),
-                                      borderRadius: BorderRadius.circular(999),
-                                      border: Border.all(
-                                        color: ui.audioEnhancementActive
-                                            ? palette.accent.withValues(
-                                                alpha: 0.55,
-                                              )
-                                            : palette.hairline,
-                                      ),
-                                    ),
-                                    child: Text(
-                                      t('EQ'),
-                                      style: TextStyle(
-                                        color: ui.audioEnhancementActive
-                                            ? palette.accent
-                                            : palette.ink,
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                    ),
-                                  ),
-                                ),
                               ],
                             ),
-                            const SizedBox(height: 10),
-                            _RightPanelScrubber(palette: palette),
                           ],
                         ),
                       ),
@@ -939,6 +883,7 @@ class _DesktopRightPanelState extends State<_DesktopRightPanel> {
                     ),
                     Flexible(
                       child: InkWell(
+                        key: const ValueKey('right-panel-together'),
                         onTap: () => ui.openSheet(BreezeSheetType.together),
                         borderRadius: BorderRadius.circular(10),
                         child: Container(
@@ -1112,106 +1057,6 @@ class _SidebarNav extends StatelessWidget {
   }
 }
 
-class _RightPanelScrubber extends StatefulWidget {
-  final BreezePalette palette;
-
-  const _RightPanelScrubber({required this.palette});
-
-  @override
-  State<_RightPanelScrubber> createState() => _RightPanelScrubberState();
-}
-
-class _RightPanelScrubberState extends State<_RightPanelScrubber> {
-  bool _showRemaining = false;
-
-  static String _fmt(Duration d) {
-    final secs = d.inSeconds < 0 ? 0 : d.inSeconds;
-    final h = secs ~/ 3600;
-    final m = (secs % 3600) ~/ 60;
-    final s = secs % 60;
-    if (h > 0) {
-      return '$h:${m.toString().padLeft(2, '0')}:${s.toString().padLeft(2, '0')}';
-    }
-    return '$m:${s.toString().padLeft(2, '0')}';
-  }
-
-  @override
-  Widget build(BuildContext context) => BreezeScope.of(context).isLive
-      ? const SizedBox(height: 32, child: BreezeLiveBar())
-      : PlaybackProgress(builder: _bar);
-
-  Widget _bar(BuildContext context, BreezeUiController ui) {
-    final p = widget.palette;
-    final total = ui.totalDuration;
-    final pos = ui.playback.position;
-    final totalMs = total.inMilliseconds;
-    final progress = totalMs > 0
-        ? (pos.inMilliseconds / totalMs).clamp(0.0, 1.0)
-        : 0.0;
-    final remaining = total > pos ? total - pos : Duration.zero;
-    final rightLabel = totalMs <= 0
-        ? '--:--'
-        : (_showRemaining ? '-${_fmt(remaining)}' : _fmt(total));
-
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        SizedBox(
-          height: 18,
-          child: SliderTheme(
-            data: SliderTheme.of(context).copyWith(
-              trackHeight: 3,
-              thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 5),
-              overlayShape: const RoundSliderOverlayShape(overlayRadius: 10),
-              activeTrackColor: p.accent,
-              inactiveTrackColor: p.ink.withValues(alpha: 0.22),
-              thumbColor: p.accent,
-            ),
-            child: ChapterMarks(inset: 10, height: 3, child: Slider(
-              value: progress,
-              onChanged: totalMs > 0
-                  ? (v) => unawaited(
-                      ui.seekTo(Duration(milliseconds: (v * totalMs).round())),
-                    )
-                  : null,
-            )),
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 4),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                _fmt(pos),
-                style: TextStyle(
-                  color: p.inkMuted,
-                  fontSize: 11,
-                  fontFeatures: const [FontFeature.tabularFigures()],
-                ),
-              ),
-              GestureDetector(
-                onTap: () => setState(() => _showRemaining = !_showRemaining),
-                child: MouseRegion(
-                  cursor: SystemMouseCursors.click,
-                  child: Text(
-                    rightLabel,
-                    style: TextStyle(
-                      color: p.inkMuted,
-                      fontSize: 11,
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-}
-
 class _SidebarProfileFooter extends StatefulWidget {
   final BreezePalette palette;
   final bool loadNetworkImage;
@@ -1240,7 +1085,7 @@ class _SidebarProfileFooterState extends State<_SidebarProfileFooter> {
         ? t('Breeze Cloud')
         : (name.isNotEmpty || ui.profileAvatarPath != null)
         ? t('Local profile')
-        : t('Sign in or customize');
+        : t('Sign in · Sync');
     final dur = BreezeTokens.motion(context, const Duration(milliseconds: 180));
 
     return MouseRegion(

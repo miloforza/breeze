@@ -13,7 +13,8 @@ import 'station_widgets.dart';
 
 /// Shared transparent Clear Glass floating player pill:
 /// - Wide mode (Desktop): hovers cleanly over main browse canvas with track,
-///   transport, scrubber, EQ, Together, Lyrics, Queue, and volume.
+///   transport, scrubber, quality, EQ and Play On. `Breeze Together` joins them
+///   only while the right panel, its usual place, is hidden.
 /// - Compact mode (Mobile): floating mini-player above the floating nav pill.
 class FloatingPlayerPill extends StatefulWidget {
   final bool wide;
@@ -21,6 +22,9 @@ class FloatingPlayerPill extends StatefulWidget {
 
   /// Compact mode only: 1 above the menu, 0 squeezed between its buttons.
   final double unfolded;
+
+  /// Wide mode only: whether `Breeze Together` has no other place on screen.
+  final bool showTogether;
 
   /// What the glass lies over, if it can be drawn from a picture.
   final GlassBackdrop? backdrop;
@@ -30,6 +34,7 @@ class FloatingPlayerPill extends StatefulWidget {
     required this.wide,
     this.loadNetworkImage = true,
     this.unfolded = 1,
+    this.showTogether = false,
     this.backdrop,
   });
 
@@ -253,7 +258,7 @@ class _FloatingPlayerPillState extends State<FloatingPlayerPill> {
                                 ),
                               ),
                               Text(
-                                track == null ? 'Breeze' : ui.qualityLabel,
+                                track == null ? 'Breeze' : ui.nowArtist,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
@@ -418,10 +423,30 @@ class _FloatingPlayerPillState extends State<FloatingPlayerPill> {
                 ),
               ),
               const SizedBox(width: 12),
-              // Right tools: EQ, Together, Play On (Audio Output)
+              // Right tools: Quality, EQ, Together, Play On (Audio Output)
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
+                  // Beside `Breeze Together` there is room for it only from here.
+                  if (ui.qualityTag case final tag?
+                      when !widget.showTogether ||
+                          constraints.maxWidth >= 640) ...[
+                    Tooltip(
+                      message: ui.qualityLabel,
+                      child: Text(
+                        tag,
+                        key: const ValueKey('desktop-pill-quality'),
+                        style: TextStyle(
+                          color: palette.ink.withValues(alpha: 0.78),
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                          shadows: shadow,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                  ],
                   _PillChipButton(
                     key: const ValueKey('desktop-pill-eq'),
                     icon: Icons.tune_rounded,
@@ -430,15 +455,17 @@ class _FloatingPlayerPillState extends State<FloatingPlayerPill> {
                     palette: palette,
                     onTap: () => ui.openSheet(BreezeSheetType.eq),
                   ),
-                  const SizedBox(width: 6),
-                  _PillChipButton(
-                    key: const ValueKey('desktop-pill-together'),
-                    icon: Icons.groups_2_outlined,
-                    label: tightDesktop ? '' : t('Breeze Together'),
-                    active: ui.togetherActive,
-                    palette: palette,
-                    onTap: () => ui.openSheet(BreezeSheetType.together),
-                  ),
+                  if (widget.showTogether) ...[
+                    const SizedBox(width: 6),
+                    _PillChipButton(
+                      key: const ValueKey('desktop-pill-together'),
+                      icon: Icons.groups_2_outlined,
+                      label: tightDesktop ? '' : t('Breeze Together'),
+                      active: ui.togetherActive,
+                      palette: palette,
+                      onTap: () => ui.openSheet(BreezeSheetType.together),
+                    ),
+                  ],
                   if (!tightDesktop) ...[
                     const SizedBox(width: 4),
                     IconButton(
