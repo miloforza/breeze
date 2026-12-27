@@ -391,7 +391,11 @@ class AndroidHost implements BreezeHost, PhoneActions {
   ValueListenable<UpdateStatus> get updateStatus => _update;
 
   @override
-  Future<void> startUpdate(AppUpdate update, {bool quiet = false}) async {
+  Future<void> startUpdate(
+    AppUpdate update, {
+    bool quiet = false,
+    UpdateNetwork network = UpdateNetwork.any,
+  }) async {
     // Shows the progress outside Breeze; the download works without it too.
     if (!quiet) {
       await _call<bool>('requestNotifications').catchError((Object _) => false);
@@ -403,6 +407,7 @@ class AndroidHost implements BreezeHost, PhoneActions {
       'sha256': update.sha256,
       'size': update.bytes,
       'quiet': quiet,
+      'network': network.name,
     });
   }
 

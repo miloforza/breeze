@@ -62,12 +62,14 @@ class _Phone implements PhoneActions {
   Future<AppUpdate?> checkUpdate() async =>
       offline ? throw StateError('offline') : update;
   bool offline = false, broken = false;
+  UpdateNetwork? over;
   @override
   final ValueNotifier<UpdateStatus> updateStatus = ValueNotifier(const UpdateStatus());
   @override
-  Future<void> startUpdate(AppUpdate u, {bool quiet = false}) async {
+  Future<void> startUpdate(AppUpdate u, {bool quiet = false, UpdateNetwork network = UpdateNetwork.any}) async {
     if (broken) throw StateError('no');
     log.add('${quiet ? 'quiet ' : ''}update ${u.version}');
+    over = network;
     if (quiet) updateStatus.value = UpdateStatus(UpdatePhase.waiting, u.version, 0, true);
   }
 
@@ -1539,7 +1541,7 @@ void main() {
     );
     setUp(() {
       phone = _Phone();
-      said = null;
+      said = {'automatic': false};
       clock = DateTime(2026, 12, 26);
     });
 
@@ -1609,22 +1611,77 @@ void main() {
       void at(UpdatePhase phase, [String version = '0.7.0-beta.2']) =>
           phone.updateStatus.value = UpdateStatus(phase, version, 0, true);
       setUp(() {
-        said = {'automatic': true};
+        said = null;
         phone.update = newer;
       });
 
-      test('are off until turned on, and then start with what was found', () async {
-        said = null;
+      test('are on for Wi-Fi alone, and turning them on starts with what was found', () async {
+        final first = make();
+        expect((first.wifi, first.mobile), (true, false));
+        first
+          ..wifi = false
+          ..dispose();
         final updates = make();
         await updates.look();
-        expect((updates.automatic, updates.noticed), (false, true));
+        expect((updates.wifi, updates.noticed), (false, true));
         expect(phone.log, isEmpty);
         updates
           ..later()
-          ..automatic = true;
-        expect(phone.log, ['quiet update 0.7.0-beta.2']);
+          ..wifi = true;
+        expect((phone.log.single, phone.over), ('quiet update 0.7.0-beta.2', UpdateNetwork.wifi));
         at(UpdatePhase.ready);
         expect(updates.noticed, isTrue, reason: 'put off before, but news again');
+        updates.dispose();
+      });
+
+      test('a waiting download follows the switches', () async {
+        final updates = make();
+        await updates.look();
+        for (final (change, over) in [
+          (() => updates.mobile = true, UpdateNetwork.any),
+          (() => updates.wifi = false, UpdateNetwork.mobile),
+          (() => updates.wifi = true, UpdateNetwork.any),
+          (() => updates.mobile = false, UpdateNetwork.wifi),
+        ]) {
+          phone.log.clear();
+          change();
+          await pumpEventQueue();
+          expect((phone.log.single, phone.over), ('quiet update 0.7.0-beta.2', over));
+          expect(updates.noticed, isFalse);
+        }
+        // Both at once: the last one counts.
+        updates
+          ..mobile = true
+          ..wifi = false;
+        await pumpEventQueue();
+        expect(phone.over, UpdateNetwork.mobile);
+        // Finished, there is nothing to start again.
+        at(UpdatePhase.ready);
+        phone.log.clear();
+        updates.wifi = true;
+        await pumpEventQueue();
+        expect(phone.log, isEmpty);
+        updates.dispose();
+      });
+
+      test('without Wi-Fi for a day, Breeze asks after all', () async {
+        final first = make();
+        await first.look();
+        expect(first.noticed, isFalse);
+        first.dispose();
+        clock = clock.add(PhoneUpdates.patience);
+        final updates = make();
+        expect(updates.noticed, isFalse, reason: 'not looked yet');
+        await updates.look();
+        expect((updates.noticed, updates.phase), (true, UpdatePhase.idle));
+        expect(phone.log, ['quiet update 0.7.0-beta.2'], reason: 'still waits');
+        updates.later();
+        expect(updates.noticed, isFalse);
+        await updates.update();
+        expect((phone.log.last, phone.over), ('update 0.7.0-beta.2', UpdateNetwork.any));
+        // A download that runs is not a waiting one.
+        at(UpdatePhase.downloading);
+        expect(updates.noticed, isFalse);
         updates.dispose();
       });
 
@@ -1689,31 +1746,34 @@ void main() {
       test('turning them off stops the download, but not one asked for', () async {
         final updates = make();
         await updates.look();
-        updates.automatic = false;
+        updates.wifi = false;
         expect(phone.log.last, 'cancel');
         await Future<void>.value();
         expect((updates.automatic, updates.noticed), (false, true));
-        updates.automatic = true;
+        updates.wifi = true;
         phone.updateStatus.value = const UpdateStatus(UpdatePhase.downloading, '0.7.0-beta.2');
         phone.log.clear();
-        updates.automatic = false;
+        updates.wifi = false;
         expect(phone.log, isEmpty);
         expect(updates.noticed, isTrue);
         updates.dispose();
       });
 
-      testWidgets('Settings has the switch, and can download without Wi-Fi', (tester) async {
-        said = null;
+      testWidgets('Settings has the switches, and can download without Wi-Fi', (tester) async {
         final (ui, app) = await phoneApp(tester);
         phone = app..update = newer;
         final updates = ui.phoneUpdates = make();
-        await openSettings(tester, 'phone-automatic-updates');
-        expect(tester.widget<SwitchListTile>(key('phone-automatic-updates')).value, isFalse);
-        await tester.tap(key('phone-automatic-updates'));
+        await openSettings(tester, 'phone-updates-mobile');
+        bool on(String name) => tester.widget<SwitchListTile>(key('phone-updates-$name')).value;
+        expect((on('wifi'), on('mobile')), (true, false));
+        await tester.tap(key('phone-updates-mobile'));
         await tester.pumpAndSettle();
-        expect(tester.widget<SwitchListTile>(key('phone-automatic-updates')).value, isTrue);
-        expect(phone.log, ['quiet update 0.7.0-beta.2']);
-        expect(updates.automatic, isTrue);
+        expect((on('wifi'), on('mobile')), (true, true));
+        expect((phone.log.single, phone.over), ('quiet update 0.7.0-beta.2', UpdateNetwork.any));
+        expect(find.text('Waiting for a connection…'), findsOneWidget);
+        await tester.tap(key('phone-updates-mobile'));
+        await tester.pumpAndSettle();
+        expect((updates.mobile, phone.over), (false, UpdateNetwork.wifi));
         expect(find.text('Waiting for Wi-Fi'), findsOneWidget);
         expect(key('update-notice'), findsNothing);
         await tester.tap(key('phone-download-update'));

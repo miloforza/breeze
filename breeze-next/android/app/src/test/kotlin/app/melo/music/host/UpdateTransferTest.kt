@@ -1,5 +1,6 @@
 package app.melo.music.host
 
+import androidx.work.NetworkType
 import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.IOException
@@ -81,6 +82,13 @@ class UpdateTransferTest {
         UpdateTransfer.keepOnly(dir, null)
         assertEquals(0, dir.list()!!.size)
         UpdateTransfer.keepOnly(File(folder.root, "none"), null)
+    }
+
+    @Test fun onlyADownloadAskedForUsesAnyConnection() {
+        assertEquals(NetworkType.CONNECTED, Updates.network(quiet = false, name = "any"))
+        assertEquals(NetworkType.UNMETERED, Updates.network(quiet = true, name = "wifi"))
+        assertEquals(NetworkType.METERED, Updates.network(quiet = true, name = "mobile"))
+        assertEquals(NetworkType.NOT_ROAMING, Updates.network(quiet = true, name = "any"))
     }
 
     @Test fun aLostConnectionContinuesWhereItEnded() {

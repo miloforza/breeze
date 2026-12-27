@@ -86,8 +86,14 @@ object Updates {
         onChange?.invoke()
     }
 
-    /** A [quiet] download waits for Wi-Fi, shows no progress outside Breeze and never opens the installer by itself. */
-    fun start(context: Context, asset: UpdateAsset, quiet: Boolean) {
+    /** Held by the running download, so that one started in its place does not write the same file with it. */
+    val writing = Any()
+
+    /**
+     * A [quiet] download shows no progress outside Breeze and never opens the installer by itself. It waits for a
+     * [network]: `wifi`, which a cable counts as too, `mobile`, or `any`.
+     */
+    fun start(context: Context, asset: UpdateAsset, quiet: Boolean, network: String) {
         require(asset.allowed(BuildConfig.VERSION_CODE)) { "This is not a newer Breeze." }
         bytes = 0
         context.getSystemService(NotificationManager::class.java).cancel(READY_ID)
@@ -96,9 +102,17 @@ object Updates {
         UpdateTransfer.keepOnly(dir(context), asset)
         set(context, "waiting")
         val request = OneTimeWorkRequest.Builder(UpdateWorker::class.java)
-            .setConstraints(Constraints.Builder().setRequiredNetworkType(if (quiet) NetworkType.UNMETERED else NetworkType.CONNECTED).build())
+            .setConstraints(Constraints.Builder().setRequiredNetworkType(network(quiet, network)).build())
             .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 15, TimeUnit.SECONDS).build()
         WorkManager.getInstance(context).enqueueUniqueWork(WORK, ExistingWorkPolicy.REPLACE, request)
+    }
+
+    fun network(quiet: Boolean, name: String) = when {
+        !quiet -> NetworkType.CONNECTED
+        name == "wifi" -> NetworkType.UNMETERED
+        name == "mobile" -> NetworkType.METERED
+        // Abroad, only what was asked for.
+        else -> NetworkType.NOT_ROAMING
     }
 
     fun cancel(context: Context) {
@@ -189,7 +203,9 @@ class UpdateWorker(context: Context, parameters: WorkerParameters) : Worker(cont
     private var shownAt = 0L
     private val quiet = Updates.quiet(context)
 
-    override fun doWork(): Result {
+    override fun doWork(): Result = synchronized(Updates.writing) { if (isStopped) Result.failure() else download() }
+
+    private fun download(): Result {
         val context = applicationContext
         val asset = Updates.asset(context)?.takeIf { it.allowed(BuildConfig.VERSION_CODE) } ?: return Result.failure()
         show(asset, UpdateTransfer.part(Updates.dir(context), asset).length())
