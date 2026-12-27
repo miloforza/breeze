@@ -224,7 +224,7 @@ class DesktopUpdates extends ComputerUpdates {
     Duration every = const Duration(hours: 6),
   }) {
     _timer = Timer(first, () {
-      unawaited(_look(quiet: true));
+      unawaited(tidy().whenComplete(() => _look(quiet: true)));
       _timer = Timer.periodic(every, (_) => unawaited(_look(quiet: true)));
     });
   }
@@ -467,6 +467,35 @@ class DesktopUpdates extends ComputerUpdates {
     try {
       await for (final old in folder.list()) {
         if (old is File && old.path != except?.path) await _remove(old);
+      }
+    } on FileSystemException {
+      // No such folder yet.
+    }
+  }
+
+  /// Deletes what earlier updates left: installers of versions that are in
+  /// place by now, and a new AppImage whose download was cut off. A newer
+  /// installer stays, because it still waits for its restart.
+  Future<void> tidy() async {
+    if (installed == Installed.appImage) {
+      if (_phase == ComputerUpdatePhase.downloading) return;
+      try {
+        await _remove(File('${_image.path}.new'));
+      } on FileSystemException {
+        // The AppImage was moved while it runs.
+      }
+      return;
+    }
+    try {
+      await for (final old in folder.list()) {
+        final name = old.uri.pathSegments.last;
+        final version = RegExp(r'\d+\.\d+\.\d+').firstMatch(name)?.group(0);
+        if (old is File &&
+            version != null &&
+            name == installed.file(version) &&
+            !isNewer(version, installedVersion)) {
+          await _remove(old);
+        }
       }
     } on FileSystemException {
       // No such folder yet.

@@ -33,9 +33,14 @@ class _Phone implements PhoneActions {
   @override
   Future<AppUpdate?> checkUpdate() async => update;
   @override
-  Future<void> startUpdate(AppUpdate u) async {
+  Future<void> startUpdate(AppUpdate u, {bool quiet = false}) async {
     log.add('update ${u.version}');
-    updateStatus.value = UpdateStatus(UpdatePhase.downloading, u.version);
+    updateStatus.value = UpdateStatus(
+      UpdatePhase.downloading,
+      u.version,
+      0,
+      quiet,
+    );
   }
 
   @override
@@ -291,6 +296,54 @@ void main() {
     await tester.rest();
     expect(key('tv-choice'), findsNothing);
     expect(phone.background, 0);
+    await tester.pump(const Duration(seconds: 10));
+  });
+
+  testWidgets('an automatic update only asks to install', (tester) async {
+    Json? said;
+    late PhoneUpdates updates;
+    final (ui, phone) = await tv(
+      tester,
+      before: (ui) => updates = ui.phoneUpdates = PhoneUpdates(
+        phone: ui.phone!,
+        remembered: () => said,
+        remember: (v) => said = v,
+      ),
+    );
+    ui
+      ..setRoute(BreezeRoute.settings)
+      ..openSettings.add('help');
+    await tester.rest();
+    await tester.reach('tv-settings-automatic-updates', down, most: 40);
+    expect(updates.automatic, isFalse);
+    await tester.send(ok);
+    expect(updates.automatic, isTrue);
+    ui.setRoute(BreezeRoute.home);
+    await tester.rest();
+
+    phone.update = const AppUpdate(version: '0.9.0', url: 'u', sha256: 's');
+    updates.dispose();
+    updates = ui.phoneUpdates = PhoneUpdates(
+      phone: phone,
+      remembered: () => said,
+      remember: (v) => said = v,
+    );
+    ui.showToast('Rebuilds the shell');
+    await tester.rest();
+    await updates.look();
+    await tester.rest();
+    expect(phone.log, ['update 0.9.0']);
+    expect(key('tv-choice'), findsNothing);
+    phone.updateStatus.value = const UpdateStatus(
+      UpdatePhase.ready,
+      '0.9.0',
+      1,
+      true,
+    );
+    await tester.rest();
+    expect(find.text('Breeze Beta 0.9.0 is ready to install.'), findsOneWidget);
+    await tester.send(ok);
+    expect(phone.log.last, 'install');
     await tester.pump(const Duration(seconds: 10));
   });
 
@@ -891,7 +944,9 @@ void main() {
     expect(focused(), isNotNull);
   });
 
-  testWidgets('each part of Breeze has its own recently played', (tester) async {
+  testWidgets('each part of Breeze has its own recently played', (
+    tester,
+  ) async {
     final (ui, _) = await tv(tester);
     const feed = 'https://example.com/feed';
     final episode = Track.fromJson({
@@ -908,15 +963,28 @@ void main() {
       },
     });
     final recited = recitationOf(surahs[1], reciters.first);
-    final video = Track.fromJson({'id': 'vidSurah--1', 'title': 'Surah Al Baqarah (سورة البقره) Full', 'artist': 'Tilawah'});
-    final song = Track.fromJson({'id': 'aSong-----1', 'title': 'Havana', 'artist': 'Camila'});
+    final video = Track.fromJson({
+      'id': 'vidSurah--1',
+      'title': 'Surah Al Baqarah (سورة البقره) Full',
+      'artist': 'Tilawah',
+    });
+    final song = Track.fromJson({
+      'id': 'aSong-----1',
+      'title': 'Havana',
+      'artist': 'Camila',
+    });
     var library = ui.library;
     for (final t in [song, episode, recited, video]) {
       library = library.recordPlay(t);
     }
     ui.replaceLibrary(library);
     expect(ui.recentMusic.map((t) => t.title), contains('Havana'));
-    expect(ui.recentMusic.where((t) => [episode.id, recited.id, video.id].contains(t.id)), isEmpty);
+    expect(
+      ui.recentMusic.where(
+        (t) => [episode.id, recited.id, video.id].contains(t.id),
+      ),
+      isEmpty,
+    );
     expect(ui.recentPodcasts.map((t) => t.id), [episode.id]);
 
     ui.keepQuranStop(recited, const Duration(minutes: 9), verse: 42);
@@ -948,7 +1016,10 @@ void main() {
     await tester.reach('tv-settings-signout', down);
     // Anyone in the room sees a television: no email, no backup codes.
     expect(find.textContaining('mar@example.com'), findsNothing);
-    expect(find.textContaining(RegExp('backup', caseSensitive: false)), findsNothing);
+    expect(
+      find.textContaining(RegExp('backup', caseSensitive: false)),
+      findsNothing,
+    );
     await tester.reach('tv-settings-open-account', up);
     await tester.reach('tv-settings-devices', down);
     await tester.send(ok);

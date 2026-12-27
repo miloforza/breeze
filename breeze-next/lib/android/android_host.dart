@@ -391,15 +391,18 @@ class AndroidHost implements BreezeHost, PhoneActions {
   ValueListenable<UpdateStatus> get updateStatus => _update;
 
   @override
-  Future<void> startUpdate(AppUpdate update) async {
+  Future<void> startUpdate(AppUpdate update, {bool quiet = false}) async {
     // Shows the progress outside Breeze; the download works without it too.
-    await _call<bool>('requestNotifications').catchError((Object _) => false);
+    if (!quiet) {
+      await _call<bool>('requestNotifications').catchError((Object _) => false);
+    }
     await _call<void>('update.start', {
       'version': update.version,
       'code': update.code,
       'url': update.url,
       'sha256': update.sha256,
       'size': update.bytes,
+      'quiet': quiet,
     });
   }
 

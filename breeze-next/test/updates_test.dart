@@ -452,6 +452,55 @@ void main() {
     });
   });
 
+  group('old files', () {
+    Future<Set<String>> left(Installed installed, List<String> names) async {
+      final updates = updater(installed);
+      await updates.folder.create();
+      for (final name in names) {
+        await File('${updates.folder.path}/$name').writeAsString('x');
+      }
+      await updates.tidy();
+      return {
+        await for (final file in updates.folder.list())
+          file.uri.pathSegments.last,
+      };
+    }
+
+    test('go once their version is in place', () async {
+      for (final kind in [
+        Installed.windowsSetup,
+        Installed.deb,
+        Installed.rpm,
+      ]) {
+        expect(
+          await left(kind, [
+            kind.file('0.8.0'),
+            kind.file('0.8.1'),
+            kind.file('0.8.2'),
+            'mine-0.8.0.txt',
+          ]),
+          {kind.file('0.8.2'), 'mine-0.8.0.txt'},
+        );
+        await Directory('${dir.path}/updates').delete(recursive: true);
+      }
+    });
+
+    test('go before a newer version is downloaded', () async {
+      const kind = Installed.windowsSetup;
+      await left(kind, [kind.file('0.8.2')]);
+      github.add('0.8.3', every('0.8.3'));
+      final updates = updater(kind)..automatic = true;
+      await updates.check();
+      expect(updates.phase, ComputerUpdatePhase.ready);
+      expect(
+        [await for (final f in updates.folder.list()) f.uri.pathSegments.last],
+        [kind.file('0.8.3')],
+      );
+    });
+
+    test('no folder is fine', () => updater(Installed.deb).tidy());
+  });
+
   group('an AppImage', () {
     late File image;
     late Map<String, String> env;
@@ -480,6 +529,16 @@ void main() {
       expect(arguments.last, image.path);
       expect(environment, {'HOME': '/home/me', 'LD_LIBRARY_PATH': '/own/libs'});
       expect(quits, 1);
+    });
+
+    test('loses what a cut-off download left, and nothing else', () async {
+      await File('${image.path}.new').writeAsString('half');
+      final other = File('${dir.path}/Breeze-0.8.0-linux-x86_64.AppImage');
+      await other.writeAsString('kept by hand');
+      await updater(Installed.appImage, environment: env).tidy();
+      expect(await File('${image.path}.new').exists(), isFalse);
+      expect(await image.readAsString(), 'old');
+      expect(await other.exists(), isTrue);
     });
 
     test('waits for Steam in Game Mode', () async {

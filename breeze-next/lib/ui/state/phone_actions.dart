@@ -22,16 +22,27 @@ class UpdateStatus {
   final UpdatePhase phase;
   final String version;
   final double progress;
+
+  /// Started by automatic updates, not by the listener.
+  final bool quiet;
   const UpdateStatus([
     this.phase = UpdatePhase.idle,
     this.version = '',
     this.progress = 0,
+    this.quiet = false,
   ]);
+
+  bool get running =>
+      phase == UpdatePhase.waiting || phase == UpdatePhase.downloading;
+
+  /// Until there is Wi-Fi; it can still be downloaded by hand.
+  bool get waitsForWifi => quiet && phase == UpdatePhase.waiting;
 
   factory UpdateStatus.fromJson(Json j) => UpdateStatus(
     UpdatePhase.values.asNameMap()[j['phase']] ?? UpdatePhase.idle,
     '${j['version'] ?? ''}',
     ((j['progress'] as num?) ?? 0).toDouble().clamp(0, 1),
+    j['quiet'] == true,
   );
 }
 
@@ -80,8 +91,10 @@ abstract interface class PhoneActions {
   ValueListenable<UpdateStatus> get updateStatus;
 
   /// Downloads in the background, then opens Android's installer, or leaves a
-  /// notification that does when Breeze is not on screen.
-  Future<void> startUpdate(AppUpdate update);
+  /// notification that does when Breeze is not on screen. A [quiet] download
+  /// waits for Wi-Fi and never opens the installer by itself; when it fails,
+  /// the status goes back to idle.
+  Future<void> startUpdate(AppUpdate update, {bool quiet = false});
   Future<void> cancelUpdate();
   Future<void> installUpdate();
 

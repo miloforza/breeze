@@ -245,7 +245,7 @@ class HostBridge(private val app: Context, private val engine: FlutterEngine) : 
                 Updates.start(app, UpdateAsset(
                     call.argument<String>("version")!!, call.argument<Int>("code")!!, call.argument<String>("url")!!,
                     call.argument<String>("sha256")!!, call.argument<Number>("size")!!.toLong(),
-                ))
+                ), call.argument<Boolean>("quiet") == true)
             }
             "update.cancel" -> background(result) { Updates.cancel(app) }
             "update.install" -> background(result) { Updates.install(app) }

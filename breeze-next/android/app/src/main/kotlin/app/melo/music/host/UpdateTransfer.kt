@@ -40,6 +40,12 @@ object UpdateTransfer {
     fun target(dir: File, asset: UpdateAsset) = File(dir, "${asset.sha256}.apk")
     fun part(dir: File, asset: UpdateAsset) = File(dir, "${asset.sha256}.part")
 
+    /** Deletes every other version, finished or not. */
+    fun keepOnly(dir: File, asset: UpdateAsset?) {
+        val keep = asset?.let { setOf(target(dir, it), part(dir, it)) }.orEmpty()
+        dir.listFiles()?.forEach { if (it !in keep) it.delete() }
+    }
+
     fun matches(file: File, asset: UpdateAsset) =
         file.length() == asset.size && hex(MessageDigest.getInstance("SHA-256").also { feed(file, it) }) == asset.sha256
 
@@ -50,7 +56,7 @@ object UpdateTransfer {
         val target = target(dir, asset)
         val part = part(dir, asset)
         dir.mkdirs()
-        dir.listFiles()?.forEach { if (it != target && it != part) it.delete() }
+        keepOnly(dir, asset)
         if (target.exists()) {
             if (matches(target, asset)) return target
             target.delete()

@@ -65,8 +65,12 @@ class _Phone implements PhoneActions {
   @override
   final ValueNotifier<UpdateStatus> updateStatus = ValueNotifier(const UpdateStatus());
   @override
-  Future<void> startUpdate(AppUpdate u) async =>
-      broken ? throw StateError('no') : log.add('update ${u.version}');
+  Future<void> startUpdate(AppUpdate u, {bool quiet = false}) async {
+    if (broken) throw StateError('no');
+    log.add('${quiet ? 'quiet ' : ''}update ${u.version}');
+    if (quiet) updateStatus.value = UpdateStatus(UpdatePhase.waiting, u.version, 0, true);
+  }
+
   @override
   Future<void> cancelUpdate() async {
     log.add('cancel');
@@ -1598,6 +1602,124 @@ void main() {
       expect(phone.log, ['update 0.7.0-beta.2']);
       expect(updates.phase, UpdatePhase.idle);
       updates.dispose();
+    });
+
+    group('with automatic updates', () {
+      const next = AppUpdate(version: '0.7.0-beta.3', url: 'u', sha256: 's');
+      void at(UpdatePhase phase, [String version = '0.7.0-beta.2']) =>
+          phone.updateStatus.value = UpdateStatus(phase, version, 0, true);
+      setUp(() {
+        said = {'automatic': true};
+        phone.update = newer;
+      });
+
+      test('are off until turned on, and then start with what was found', () async {
+        said = null;
+        final updates = make();
+        await updates.look();
+        expect((updates.automatic, updates.noticed), (false, true));
+        expect(phone.log, isEmpty);
+        updates
+          ..later()
+          ..automatic = true;
+        expect(phone.log, ['quiet update 0.7.0-beta.2']);
+        at(UpdatePhase.ready);
+        expect(updates.noticed, isTrue, reason: 'put off before, but news again');
+        updates.dispose();
+      });
+
+      test('nothing is said until it is ready', () async {
+        final updates = make();
+        final noticed = <bool>{};
+        updates.addListener(() => noticed.add(updates.noticed));
+        await updates.look();
+        at(UpdatePhase.downloading);
+        expect(noticed, {false});
+        at(UpdatePhase.ready);
+        expect((updates.noticed, updates.phase), (true, UpdatePhase.ready));
+        updates.later();
+        expect((updates.noticed, updates.automatic), (false, true));
+        // Not fetched again while it waits.
+        clock = clock.add(PhoneUpdates.often);
+        await updates.look();
+        expect(phone.log, ['quiet update 0.7.0-beta.2']);
+        await updates.update();
+        expect(phone.log.last, 'install');
+        expect(updates.automatic, isTrue);
+        updates.dispose();
+      });
+
+      test('a newer version takes the place of one never installed', () async {
+        final updates = make();
+        for (final phase in [UpdatePhase.waiting, UpdatePhase.ready]) {
+          phone
+            ..log.clear()
+            ..update = next;
+          at(phase);
+          clock = clock.add(PhoneUpdates.often);
+          await updates.look();
+          expect(phone.log, ['quiet update 0.7.0-beta.3'], reason: '$phase');
+        }
+        updates.dispose();
+      });
+
+      test('cancelled or failed, that version is only offered', () async {
+        final updates = make();
+        await updates.look();
+        await updates.cancel();
+        expect((updates.phase, updates.noticed), (UpdatePhase.idle, true));
+        clock = clock.add(PhoneUpdates.often);
+        await updates.look();
+        expect(phone.log, ['quiet update 0.7.0-beta.2', 'cancel']);
+        phone.update = next;
+        clock = clock.add(PhoneUpdates.often);
+        await updates.look();
+        expect(phone.log.last, 'quiet update 0.7.0-beta.3');
+        updates.dispose();
+      });
+
+      test('one that cannot start is offered', () async {
+        phone.broken = true;
+        final updates = make();
+        await updates.look();
+        expect((updates.phase, updates.noticed), (UpdatePhase.idle, true));
+        updates.dispose();
+      });
+
+      test('turning them off stops the download, but not one asked for', () async {
+        final updates = make();
+        await updates.look();
+        updates.automatic = false;
+        expect(phone.log.last, 'cancel');
+        await Future<void>.value();
+        expect((updates.automatic, updates.noticed), (false, true));
+        updates.automatic = true;
+        phone.updateStatus.value = const UpdateStatus(UpdatePhase.downloading, '0.7.0-beta.2');
+        phone.log.clear();
+        updates.automatic = false;
+        expect(phone.log, isEmpty);
+        expect(updates.noticed, isTrue);
+        updates.dispose();
+      });
+
+      testWidgets('Settings has the switch, and can download without Wi-Fi', (tester) async {
+        said = null;
+        final (ui, app) = await phoneApp(tester);
+        phone = app..update = newer;
+        final updates = ui.phoneUpdates = make();
+        await openSettings(tester, 'phone-automatic-updates');
+        expect(tester.widget<SwitchListTile>(key('phone-automatic-updates')).value, isFalse);
+        await tester.tap(key('phone-automatic-updates'));
+        await tester.pumpAndSettle();
+        expect(tester.widget<SwitchListTile>(key('phone-automatic-updates')).value, isTrue);
+        expect(phone.log, ['quiet update 0.7.0-beta.2']);
+        expect(updates.automatic, isTrue);
+        expect(find.text('Waiting for Wi-Fi'), findsOneWidget);
+        expect(key('update-notice'), findsNothing);
+        await tester.tap(key('phone-download-update'));
+        await tester.pumpAndSettle();
+        expect(phone.log.last, 'update 0.7.0-beta.2');
+      });
     });
 
     testWidgets('the prompt downloads, installs and goes away', (tester) async {

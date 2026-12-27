@@ -79,6 +79,9 @@ String? updateText(ComputerUpdates updates) {
 const automaticUpdatesDetail =
     'Downloads new versions in the background, then you restart when you like. Off: Breeze asks before downloading.';
 
+const automaticPhoneUpdatesDetail =
+    'Downloads new versions over Wi-Fi in the background, then you install when you like. Off: Breeze asks before downloading.';
+
 /// The same for Android, which downloads and installs updates its own way.
 String phoneUpdateText(PhoneUpdates updates) {
   final version = {'app': updates.phone.appName, 'version': updates.version};
